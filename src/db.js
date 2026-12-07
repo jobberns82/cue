@@ -58,6 +58,19 @@ CREATE INDEX IF NOT EXISTS items_series ON items(series_id);
 CREATE INDEX IF NOT EXISTS items_season ON items(season_id);
 CREATE INDEX IF NOT EXISTS items_type ON items(type);
 
+CREATE TABLE IF NOT EXISTS libraries (
+  id TEXT PRIMARY KEY,
+  name TEXT UNIQUE COLLATE NOCASE,
+  kind TEXT,
+  paths TEXT,
+  created INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+
 CREATE TABLE IF NOT EXISTS userdata (
   user_id TEXT,
   item_id TEXT,
@@ -83,6 +96,11 @@ export function createUser(name, password, admin = false) {
     id, name, salt, hashPassword(password, salt), admin ? 1 : 0,
   );
   return id;
+}
+
+export function setPassword(id, password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  db.prepare('UPDATE users SET salt = ?, hash = ? WHERE id = ?').run(salt, hashPassword(password, salt), id);
 }
 
 export function checkLogin(name, password) {
@@ -146,4 +164,15 @@ export function setUserData(userId, itemId, patch) {
        favorite=excluded.favorite, last_played=excluded.last_played`,
   ).run(userId, itemId, next.position, next.played, next.play_count, next.favorite, next.last_played);
   return next;
+}
+
+// ---------- Instellingen ----------
+
+export function getSetting(key, fallback) {
+  const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  return r ? r.value : fallback;
+}
+
+export function setSetting(key, value) {
+  db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, String(value));
 }

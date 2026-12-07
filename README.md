@@ -33,7 +33,7 @@ Ook `Film.2020.1080p.BluRay.mkv` en `Serie.S01E01.mkv` worden herkend.
 
 1. Pas in `docker-compose.yml` het wachtwoord en de mappen aan. Zet je dezelfde bibliotheeknaam bij meerdere mappen, dan wordt het één bibliotheek.
 2. Importeer het bestand als eigen app in ZimaOS, of draai `docker compose up -d`.
-3. Open in Infuse of Swiftfin een nieuwe server op `http://<ip van je server>:8096` en log in met je gebruikersnaam en wachtwoord.
+3. Open in Infuse of Swiftfin een nieuwe server op `http://<ip van je server>:7097` en log in met je gebruikersnaam en wachtwoord.
 
 Is er geen wachtwoord ingesteld, dan maakt iPlay er eenmalig een aan en toont dat in de log.
 
@@ -64,3 +64,7 @@ Aanroepen die iPlay nog niet kent, komen als `[404]` in de log en in `data/unhan
 ## Let op
 
 Een bestand krijgt zijn id van het pad. Hernoem of verplaats je een bestand, dan telt het als nieuw en is de kijkvoortgang weg.
+
+## Beheerscherm
+
+Open `http://<ip van je server>:7097` in je browser en log in als beheerder. Links staat alles: overzicht, bibliotheken, gebruikers, instellingen en logboek. Bibliotheken maak je daar zelf aan door mappen te kiezen. `LIBRARIES` wordt alleen bij de allereerste start gebruikt. De mapkiezer blijft binnen `BROWSE_ROOTS` (standaard `/media`).

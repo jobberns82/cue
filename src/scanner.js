@@ -7,14 +7,39 @@ import { db } from './db.js';
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
 const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 
-// Dezelfde naam op meerdere plekken geeft één bibliotheek met meerdere mappen
-const grouped = new Map();
-for (const l of cfg.libraries) {
-  const g = grouped.get(l.name);
-  if (g) g.paths.push(l.path);
-  else grouped.set(l.name, { ...l, id: md5('library:' + l.name), paths: [l.path] });
+// Bibliotheken staan in de database en worden live bijgehouden in deze lijst
+export const libraries = [];
+
+export function loadLibraries() {
+  const rows = db.prepare('SELECT * FROM libraries ORDER BY created, name').all();
+  libraries.length = 0;
+  for (const r of rows) libraries.push({ id: r.id, name: r.name, kind: r.kind, paths: JSON.parse(r.paths) });
 }
-export const libraries = [...grouped.values()];
+
+// Bij de eerste start nemen we LIBRARIES uit de omgeving over. Dezelfde naam meerdere keer geeft één bibliotheek.
+export function seedLibraries() {
+  const n = db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n;
+  if (n === 0 && cfg.libraries.length) {
+    const grouped = new Map();
+    for (const l of cfg.libraries) {
+      const g = grouped.get(l.name);
+      if (g) g.paths.push(l.path);
+      else grouped.set(l.name, { name: l.name, kind: l.kind, paths: [l.path] });
+    }
+    let order = Date.now();
+    for (const g of grouped.values()) {
+      db.prepare('INSERT INTO libraries (id,name,kind,paths,created) VALUES (?,?,?,?,?)').run(
+        md5('library:' + g.name), g.name, g.kind, JSON.stringify(g.paths), order++,
+      );
+    }
+    console.log(`[iplay] ${grouped.size} bibliotheken overgenomen uit LIBRARIES`);
+  }
+  loadLibraries();
+}
+
+export const scanState = {
+  running: false, startedAt: null, finishedAt: null, library: null, done: 0, total: 0, stats: null,
+};
 
 // ---------- Namen ontleden ----------
 
@@ -29,7 +54,7 @@ function clean(s) {
 
 export function parseMovieName(file) {
   const base = path.basename(file, path.extname(file));
-  const m = base.match(/^(.*?)[\s._(\[-]+((?:19|20)\d{2})(?:[\s._)\]-]|$)/);
+  const m = base.match(/^(.*)[\s._(\[-]+((?:19|20)\d{2})(?:[\s._)\]-]|$)/);
   if (m && clean(m[1])) return { title: clean(m[1]), year: Number(m[2]) };
   return { title: clean(base) || base, year: null };
 }
@@ -179,16 +204,27 @@ const sortName = (s) => s.toLowerCase().replace(/^(the|een|de|het|a|an)\s+/i, ''
 
 // ---------- Scannen ----------
 
-let scanning = false;
+let pending = false;
+
+// Vraagt een scan aan. Loopt er al een, dan volgt er direct een nieuwe als die klaar is.
+export function requestScan() {
+  if (scanState.running) {
+    pending = true;
+    return;
+  }
+  scanAll().catch((e) => console.error('[scan] fout', e));
+}
 
 export async function scanAll() {
-  if (scanning) return { skipped: true };
-  scanning = true;
+  if (scanState.running) return { skipped: true };
+  scanState.running = true;
   const started = Date.now();
+  Object.assign(scanState, { startedAt: started, library: null, done: 0, total: 0 });
   const stats = { added: 0, updated: 0, removed: 0 };
   try {
     const runId = started;
-    for (const lib of libraries) {
+    for (const lib of [...libraries]) {
+      scanState.library = lib.name;
       let reachable = 0;
       for (const root of lib.paths) {
         if (!fs.existsSync(root)) {
@@ -204,9 +240,16 @@ export async function scanAll() {
       const res = db.prepare('DELETE FROM items WHERE library_id = ? AND seen <> ?').run(lib.id, runId);
       stats.removed += Number(res.changes);
     }
-    console.log(`[scan] klaar in ${((Date.now() - started) / 1000).toFixed(1)}s`, stats);
+    console.log(`[scan] klaar in ${((Date.now() - started) / 1000).toFixed(1)}s, ${stats.added} nieuw, ${stats.removed} verwijderd`);
   } finally {
-    scanning = false;
+    scanState.running = false;
+    scanState.finishedAt = Date.now();
+    scanState.stats = stats;
+    scanState.library = null;
+    if (pending) {
+      pending = false;
+      setImmediate(() => scanAll().catch((e) => console.error('[scan] fout', e)));
+    }
   }
   return stats;
 }
@@ -242,7 +285,9 @@ async function fileFacts(file) {
 
 async function scanMovies(lib, root, runId, stats) {
   const files = walk(root);
+  scanState.total += files.length;
   for (const file of files) {
+    scanState.done++;
     const f = await fileFacts(file);
     const { title, year } = parseMovieName(file);
     const dir = path.dirname(file);
@@ -256,8 +301,10 @@ async function scanMovies(lib, root, runId, stats) {
 
 async function scanTv(lib, root, runId, stats) {
   const files = walk(root);
+  scanState.total += files.length;
   const seriesSeen = new Map();
   for (const file of files) {
+    scanState.done++;
     const rel = path.relative(root, file).split(path.sep);
     if (rel.length < 2) continue; // losse bestanden direct in de map worden overgeslagen
     const seriesDir = path.join(root, rel[0]);
@@ -299,9 +346,18 @@ async function scanTv(lib, root, runId, stats) {
   }
 }
 
+let timer = null;
 export function startScheduler() {
+  setScanInterval(cfg.scanMinutes);
   scanAll().catch((e) => console.error('[scan] fout', e));
-  if (cfg.scanMinutes > 0) {
-    setInterval(() => scanAll().catch((e) => console.error('[scan] fout', e)), cfg.scanMinutes * 60_000).unref();
+}
+
+export function setScanInterval(minutes) {
+  cfg.scanMinutes = minutes;
+  if (timer) clearInterval(timer);
+  timer = null;
+  if (minutes > 0) {
+    timer = setInterval(() => scanAll().catch((e) => console.error('[scan] fout', e)), minutes * 60_000);
+    timer.unref();
   }
 }

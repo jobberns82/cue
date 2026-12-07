@@ -1,3 +1,4 @@
+import './log.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -5,11 +6,15 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { pipeline } from 'node:stream';
 import { cfg, md5, normId, TICKS } from './config.js';
-import { db, ensureAdmin, checkLogin, createToken, userByToken, setUserData, getUserData } from './db.js';
-import { libraries, scanAll, startScheduler } from './scanner.js';
+import { db, ensureAdmin, checkLogin, createToken, userByToken, setUserData, getUserData, getSetting } from './db.js';
+import { libraries, requestScan, seedLibraries, startScheduler } from './scanner.js';
+import { registerAdmin } from './admin.js';
 import { userDto, itemDto, libraryDto, mediaSource, findLibrary } from './dto.js';
 
 ensureAdmin();
+seedLibraries();
+cfg.serverName = getSetting('serverName', cfg.serverName);
+cfg.scanMinutes = Number(getSetting('scanMinutes', cfg.scanMinutes));
 
 const DEBUG = !!process.env.DEBUG;
 const MIME = {
@@ -74,7 +79,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'OPTIONS') {
       return send(res, 204, '', {
-        'Access-Control-Allow-Methods': 'GET,POST,DELETE,HEAD,OPTIONS',
+        'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,HEAD,OPTIONS',
         'Access-Control-Allow-Headers': '*',
       });
     }
@@ -203,7 +208,7 @@ route('GET', /^\/library\/virtualfolders$/, (c) =>
 );
 route('POST', /^\/library\/refresh$/, (c) => {
   if (!c.user.admin) return send(c.res, 403, { Message: 'Alleen voor beheerders' });
-  scanAll().catch((e) => console.error(e));
+  requestScan();
   send(c.res, 204, '');
 });
 
@@ -584,6 +589,20 @@ route('POST', /^\/userfavoriteitems\/([0-9a-f-]+)$/, favorite(true));
 route('DELETE', /^\/userfavoriteitems\/([0-9a-f-]+)$/, favorite(false));
 route('POST', /^\/users\/[0-9a-f-]+\/favoriteitems\/([0-9a-f-]+)$/, favorite(true));
 route('DELETE', /^\/users\/[0-9a-f-]+\/favoriteitems\/([0-9a-f-]+)$/, favorite(false));
+
+// ---------- Web-UI en beheer ----------
+
+const WEB = path.join(path.dirname(new URL(import.meta.url).pathname), 'web');
+const WEB_MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+
+function serveWeb(c, name) {
+  const file = path.join(WEB, name);
+  if (!file.startsWith(WEB + path.sep) || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Niet gevonden' });
+  serveFile(c, file, WEB_MIME[path.extname(file)] || 'application/octet-stream');
+}
+route('GET', /^\/$/, (c) => serveWeb(c, 'index.html'), { auth: false });
+route('GET', /^\/ui\/([\w.-]+)$/, (c) => serveWeb(c, c.m[1]), { auth: false });
+registerAdmin({ route, send });
 
 // ---------- Start ----------
 
