@@ -295,6 +295,30 @@ async function fileFacts(file) {
   return { id, st, mtime, added: old?.added || Date.now(), streams, runtime: dur, bitrate, container, isNew: !old };
 }
 
+// Cover die in het videobestand zelf zit (vaak bij MP4): één keer uitpakken naar de cache
+const coverDir = path.join(cfg.dataDir, 'cache', 'embedded');
+function run(cmd, args) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout: 60_000, maxBuffer: 4 << 20 }, (err, stdout) => resolve(err ? null : stdout));
+  });
+}
+async function embeddedCover(id, file) {
+  fs.mkdirSync(coverDir, { recursive: true });
+  const jpg = path.join(coverDir, `${id}.jpg`);
+  const none = path.join(coverDir, `${id}.none`);
+  if (fs.existsSync(jpg)) return jpg;
+  if (fs.existsSync(none)) return null;
+  const out = await run('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=index:stream_disposition=attached_pic', '-of', 'json', file]);
+  let idx = null;
+  try { idx = JSON.parse(out || '{}').streams?.find((x) => x.disposition?.attached_pic)?.index ?? null; } catch {}
+  if (idx != null) {
+    await run('ffmpeg', ['-v', 'error', '-y', '-i', file, '-map', `0:${idx}`, '-frames:v', '1', '-f', 'image2', jpg]);
+    if (fs.existsSync(jpg) && fs.statSync(jpg).size > 500) return jpg;
+  }
+  fs.writeFileSync(none, '');
+  return null;
+}
+
 async function scanMovies(lib, root, runId, stats) {
   const files = walk(root);
   scanState.total += files.length;
@@ -304,7 +328,7 @@ async function scanMovies(lib, root, runId, stats) {
     const { title, year } = parseMovieName(file);
     const dir = path.dirname(file);
     const base = path.basename(file, path.extname(file));
-    const image = findImage(dir, [base + '-poster', base, 'poster', 'folder', 'cover', 'movie']);
+    const image = findImage(dir, [base + '-poster', base, 'poster', 'folder', 'cover', 'movie']) || (await embeddedCover(f.id, file));
     const backdrop = findImage(dir, [base + '-fanart', 'fanart', 'backdrop', 'background']);
     upsert.run(f.id, 'Movie', lib.id, lib.id, null, null, title, sortName(title), year, null, null, file, f.container, f.st.size, f.bitrate, f.runtime, f.streams, image, backdrop, f.added, f.mtime, runId);
     f.isNew ? stats.added++ : null;
