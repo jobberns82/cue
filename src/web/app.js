@@ -378,7 +378,7 @@ function folderPicker(startPath) {
     const pathEl = h('div', { class: 'picker-path' });
     const list = h('div', { class: 'picker-list' });
     const info = h('span', { style: 'flex:1;white-space:nowrap;color:var(--muted);align-self:center' });
-    const pickBtn = h('button', { class: 'btn primary', onclick: () => { m.close(); resolve(current); } }, 'Deze map kiezen');
+    const pickBtn = h('button', { class: 'btn primary', onclick: () => { resolve(current); m.close(); } }, 'Deze map kiezen');
     const up = h('button', { class: 'btn', onclick: () => go(up.dataset.parent) }, icon('up'), 'Omhoog');
     const m = modal({
       title: 'Kies een map',
