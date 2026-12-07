@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.5.2
+- Poster wijzigen: kies uit alle posters van TMDB (ook van een andere titel), of een eigen bestand
+
 ## 0.5.1
 - Titels met een NFO-bestand gaan bij de keuze Beide niet meer online; de NFO is dan leidend (handmatig gekoppelde titels blijven online)
 

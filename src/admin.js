@@ -6,7 +6,7 @@ import { db, createUser, setPassword, setSetting, getSetting } from './db.js';
 import { detectIntros, introState, introCounts, introOf } from './intro.js';
 import { libraries, libMeta, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
-import { cachedImage, getKey, metaState, refreshMetadata, refreshEpisodes, tmdbSearch, identify } from './meta.js';
+import { cachedImage, getKey, metaState, refreshMetadata, refreshEpisodes, tmdbSearch, identify, tmdbPosters } from './meta.js';
 import { getUserData } from './db.js';
 import { posterOf, backdropOf } from './dto.js';
 import { applyMeta, getTitleMode, refreshLocal } from './titles.js';
@@ -414,6 +414,29 @@ export function registerAdmin({ route, send }) {
     fs.writeFileSync(file, buf);
     if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
     db.prepare('UPDATE items SET custom_poster = ? WHERE id = ?').run(file, r.id);
+    send(c.res, 200, { ok: true });
+  });
+  A('GET', /^\/iplay\/api\/tmdb-posters$/, async (c) => {
+    if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
+    const id = Number(c.q.id);
+    if (!Number.isInteger(id) || id < 1) return fail(c, 'Onbekende titel');
+    try {
+      send(c.res, 200, { posters: await tmdbPosters(c.q.type, id) });
+    } catch (e) {
+      fail(c, e.message, 502);
+    }
+  });
+  A('POST', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster-tmdb$/, async (c) => {
+    const r = db.prepare('SELECT id, custom_poster FROM items WHERE id = ?').get(c.m[1]);
+    if (!r) return fail(c, 'Niet gevonden', 404);
+    const file = await cachedImage('w780', c.body.path);
+    if (!file) return fail(c, 'Deze poster kon niet worden opgehaald', 502);
+    const dir = path.join(cfg.dataDir, 'posters');
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = path.join(dir, `${r.id}-${Date.now()}${path.extname(file) || '.jpg'}`);
+    fs.copyFileSync(file, dest);
+    if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
+    db.prepare('UPDATE items SET custom_poster = ? WHERE id = ?').run(dest, r.id);
     send(c.res, 200, { ok: true });
   });
   A('DELETE', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster$/, (c) => {

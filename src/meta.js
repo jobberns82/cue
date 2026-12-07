@@ -182,6 +182,18 @@ export async function tmdbSearch(type, query, year) {
   }));
 }
 
+// Alle posters die TMDB van een titel heeft, Nederlandse eerst
+export async function tmdbPosters(type, id) {
+  const kind = type === 'Series' || type === 'tv' ? 'tv' : 'movie';
+  const d = await tmdb(`/${kind}/${id}/images`, { include_image_language: 'nl,en,null' });
+  const rank = (l) => (l === 'nl' ? 0 : l === 'en' ? 1 : l == null ? 2 : 3);
+  return (d.posters || [])
+    .filter((x) => /^\/[A-Za-z0-9_-]{5,60}\.(jpg|png)$/.test(x.file_path))
+    .sort((a, b) => rank(a.iso_639_1) - rank(b.iso_639_1) || (b.vote_average || 0) - (a.vote_average || 0))
+    .slice(0, 40)
+    .map((x) => ({ path: x.file_path, lang: x.iso_639_1 || null, w: x.width, h: x.height }));
+}
+
 export async function identify(row, tmdbId) {
   const genres = await genreMap();
   await storeHit(row, { id: tmdbId }, genres);
