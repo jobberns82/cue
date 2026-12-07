@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.5.5
+- Gewijzigde poster blijft zichtbaar na verversen: afbeeldingen worden altijd gecontroleerd in plaats van 24 uur onthouden
+
 ## 0.5.4
 - Poster die in het videobestand zelf zit (ingebed beeld) wordt als lokale poster gebruikt, en gaat voor TMDB
 

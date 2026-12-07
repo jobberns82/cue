@@ -542,7 +542,15 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
     file = backdropOf(row);
   }
   if (!file || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Geen afbeelding' });
-  c.res.setHeader('Cache-Control', 'public, max-age=86400');
+  // Altijd controleren met een ETag, zodat een gewijzigde poster direct zichtbaar is
+  const stt = fs.statSync(file);
+  const etag = `"${md5(file + stt.mtimeMs + stt.size)}"`;
+  c.res.setHeader('Cache-Control', 'no-cache');
+  c.res.setHeader('ETag', etag);
+  if (c.req.headers['if-none-match'] === etag) {
+    c.res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+    return c.res.end();
+  }
   serveFile(c, file, MIME[path.extname(file).toLowerCase()] || 'image/jpeg');
 }, { auth: false });
 
