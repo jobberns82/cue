@@ -2,10 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, md5, normId, TICKS } from './config.js';
-import { db, createUser, setPassword, setSetting } from './db.js';
+import { db, createUser, setPassword, setSetting, getSetting } from './db.js';
+import { detectIntros, introState, introCounts, introOf } from './intro.js';
 import { libraries, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
-import { getKey, metaState, refreshMetadata } from './meta.js';
+import { cachedImage, getKey, metaState, refreshMetadata } from './meta.js';
+import { posterOf, backdropOf } from './dto.js';
 import { applyMeta, getTitleMode, refreshLocal } from './titles.js';
 
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
@@ -201,7 +203,7 @@ export function registerAdmin({ route, send }) {
       audio: audio.map((a) => [a.Language, a.Codec, a.ChannelLayout].filter(Boolean).join(' ')).join(', '),
       subtitles: streams.filter((s) => s.Type === 'Subtitle').length,
       size: r.size, added: r.added, path: r.path,
-      fileName: r.file_name || r.name, originalTitle: r.nfo_orig || r.tmdb_orig || null, overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null, hasPoster: !!(r.image_path || r.tmdb_poster),
+      fileName: r.file_name || r.name, originalTitle: r.nfo_orig || r.tmdb_orig || null, overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null, hasPoster: !!posterOf(r),
     };
   }
 
@@ -246,12 +248,103 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, { total, items: rows.map(rowOut) });
   });
 
+  // Startpagina: bibliotheken met voorbeeldposters, recent toegevoegd, verder kijken en volgende aflevering
+  A('GET', /^\/iplay\/api\/home$/, (c) => {
+    const uid = c.user.id;
+    const libs = libraries.map((l) => {
+      const q = (t) => db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ? AND type = ?').get(l.id, t).n;
+      const top = db
+        .prepare("SELECT id FROM items WHERE library_id = ? AND type IN ('Movie','Series') ORDER BY added DESC, name LIMIT 4")
+        .all(l.id)
+        .map((r) => r.id);
+      return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), posters: top };
+    });
+    const card = (r) => ({
+      id: r.id, type: r.type, name: r.name, year: r.year, seriesName: r.series_name || null,
+      season: r.season, episode: r.episode, added: r.added,
+      progress: r.runtime_ticks && r.position ? Math.min(1, r.position / r.runtime_ticks) : null,
+    });
+    const recent = db
+      .prepare("SELECT *, NULL AS series_name FROM items WHERE type IN ('Movie','Series') ORDER BY added DESC, name LIMIT 24")
+      .all()
+      .map(card);
+    const resume = db
+      .prepare(
+        `SELECT i.*, u.position, (SELECT name FROM items s WHERE s.id = i.series_id) AS series_name
+         FROM userdata u JOIN items i ON i.id = u.item_id
+         WHERE u.user_id = ? AND u.position > 0 AND u.played = 0 AND i.type IN ('Movie','Episode')
+         ORDER BY u.last_played DESC LIMIT 16`,
+      )
+      .all(uid)
+      .map(card);
+    // Volgende aflevering: per serie de eerstvolgende ongekeken aflevering na de laatst gekeken aflevering
+    const seen = db
+      .prepare(
+        `SELECT i.series_id, i.season, i.episode, MAX(u.last_played) AS lp FROM userdata u JOIN items i ON i.id = u.item_id
+         WHERE u.user_id = ? AND u.played = 1 AND i.type = 'Episode' GROUP BY i.series_id ORDER BY lp DESC LIMIT 16`,
+      )
+      .all(uid);
+    const nextUp = [];
+    for (const sr of seen) {
+      const last = db
+        .prepare("SELECT i.season, i.episode FROM userdata u JOIN items i ON i.id = u.item_id WHERE u.user_id = ? AND i.series_id = ? AND u.played = 1 AND i.type = 'Episode' ORDER BY i.season DESC, i.episode DESC LIMIT 1")
+        .get(uid, sr.series_id);
+      const next = db
+        .prepare(
+          `SELECT i.*, (SELECT name FROM items s WHERE s.id = i.series_id) AS series_name FROM items i
+           WHERE i.series_id = ? AND i.type = 'Episode' AND (i.season > ? OR (i.season = ? AND i.episode > ?))
+           AND NOT EXISTS (SELECT 1 FROM userdata u WHERE u.user_id = ? AND u.item_id = i.id AND u.played = 1)
+           ORDER BY i.season, i.episode LIMIT 1`,
+        )
+        .get(sr.series_id, last.season, last.season, last.episode, uid);
+      if (next) nextUp.push(card(next));
+    }
+    send(c.res, 200, { libraries: libs, recent, resume, nextUp });
+  });
+
+  // Verwante titels uit je eigen bibliotheek: TMDB-aanbevelingen, gedeelde regisseur, acteurs en genres
+  function related(r, extra) {
+    if (r.type !== 'Movie' && r.type !== 'Series') return [];
+    const recs = new Set(extra.recs || []);
+    const dirs = new Set(extra.directors || []);
+    const cast = new Set((extra.cast || []).slice(0, 8).map((a) => a.name));
+    const genres = new Set(r.genres ? JSON.parse(r.genres) : []);
+    const out = [];
+    for (const o of db.prepare('SELECT id, name, year, tmdb_id, genres, extra, sort_name FROM items WHERE type = ? AND id <> ?').all(r.type, r.id)) {
+      const oe = o.extra ? JSON.parse(o.extra) : {};
+      let score = o.tmdb_id && recs.has(o.tmdb_id) ? 5 : 0;
+      for (const d of oe.directors || []) if (dirs.has(d)) score += 3;
+      for (const a of (oe.cast || []).slice(0, 8)) if (cast.has(a.name)) score += 2;
+      for (const g of o.genres ? JSON.parse(o.genres) : []) if (genres.has(g)) score += 1;
+      // Alleen genres delen is te vaag; er moet iets meer overeenkomen
+      if (score >= 3) out.push({ id: o.id, name: o.name, year: o.year, score, sort: o.sort_name });
+    }
+    out.sort((a, b) => b.score - a.score || String(a.sort).localeCompare(String(b.sort)));
+    return out.slice(0, 16).map(({ id, name, year }) => ({ id, name, year }));
+  }
+
   A('GET', /^\/iplay\/api\/item\/([0-9a-f]+)$/, (c) => {
     const r = db
       .prepare('SELECT i.*, (SELECT name FROM items s WHERE s.id = i.series_id) AS series_name FROM items i WHERE i.id = ?')
       .get(normId(c.m[1]));
     if (!r) return fail(c, 'Item niet gevonden', 404);
-    send(c.res, 200, { ...rowOut(r), container: r.container, bitrate: r.bitrate, streams: r.streams ? JSON.parse(r.streams) : [] });
+    const extra = r.extra ? JSON.parse(r.extra) : {};
+    send(c.res, 200, {
+      ...rowOut(r),
+      container: r.container, bitrate: r.bitrate, streams: r.streams ? JSON.parse(r.streams) : [],
+      intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
+      seasons: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(r.id).n : null,
+      episodes: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Episode' AND series_id = ?").get(r.id).n : null,
+      related: related(r, extra),
+    });
+  });
+
+  // Foto's en logo's van TMDB, met een kopie op schijf
+  A('GET', /^\/iplay\/api\/tmdb-img$/, async (c) => {
+    const file = await cachedImage(c.q.s || 'w185', c.q.p);
+    if (!file) return fail(c, 'Geen afbeelding', 404);
+    c.res.writeHead(200, { 'Content-Type': file.endsWith('.png') ? 'image/png' : 'image/jpeg', 'Cache-Control': 'public, max-age=604800' });
+    c.res.end(fs.readFileSync(file));
   });
 
   // ---------- Gebruikers ----------
@@ -310,6 +403,29 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, browseRoots: roots, hasTmdbKey: !!getKey(), titleMode: getTitleMode() }),
   );
 
+  // Taken: overzicht en direct starten
+  A('GET', /^\/iplay\/api\/tasks$/, (c) => {
+    const ic = introCounts();
+    const m = metaState;
+    send(c.res, 200, {
+      introAuto: getSetting('introAuto', '1') === '1',
+      tasks: [
+        { id: 'scan', name: 'Bibliotheken scannen', text: 'Zoekt nieuwe, gewijzigde en verwijderde bestanden.', running: scanState.running, progress: null, last: scanState.finishedAt, info: scanState.stats ? `${scanState.stats.added} nieuw, ${scanState.stats.removed} verwijderd` : '' },
+        { id: 'meta', name: 'Informatie en posters ophalen', text: 'Haalt omschrijvingen, acteurs en posters op bij TMDB.', running: !!m.running, progress: m.total ? m.done / m.total : null, last: m.finishedAt || null, info: getKey() ? `${m.found || 0} gevonden, ${m.missing || 0} niet gevonden` : 'TMDB-sleutel ontbreekt', disabled: !getKey() },
+        { id: 'intro', name: 'Intro\'s zoeken', text: 'Vergelijkt afleveringen van een seizoen en markeert de intro, zodat je apps Intro overslaan tonen.', running: introState.running, progress: introState.total ? introState.done / introState.total : null, last: introState.finishedAt, info: `${ic.withIntro} van ${ic.episodes} afleveringen hebben een intro` },
+      ],
+    });
+  });
+  A('POST', /^\/iplay\/api\/tasks\/(scan|meta|intro)\/run$/, (c) => {
+    const id = c.m[1];
+    if (id === 'scan') requestScan();
+    else if (id === 'meta') {
+      if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
+      refreshMetadata({ force: !!c.body.force }).catch((e) => console.error('[meta]', e));
+    } else detectIntros({ all: !!c.body.all }).catch((e) => console.error('[intro]', e));
+    send(c.res, 200, { started: true });
+  });
+
   A('POST', /^\/iplay\/api\/meta\/refresh$/, (c) => {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
     refreshMetadata({ force: !!c.body.force }).catch((e) => console.error('[meta]', e));
@@ -335,6 +451,7 @@ export function registerAdmin({ route, send }) {
       setSetting('tmdbKey', k);
       if (k) refreshMetadata().catch((e) => console.error('[meta]', e));
     }
+    if (c.body.introAuto !== undefined) setSetting('introAuto', c.body.introAuto ? '1' : '0');
     if (c.body.titleMode !== undefined) {
       if (!['nl', 'original', 'file'].includes(c.body.titleMode)) return fail(c, 'Kies Nederlands, origineel of bestandsnaam');
       setSetting('titleMode', c.body.titleMode);

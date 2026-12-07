@@ -45,6 +45,63 @@ async function download(size, filePath, name) {
   return out;
 }
 
+const SIZES = ['w92', 'w154', 'w185', 'w342', 'w500', 'w780', 'w1280', 'original'];
+
+// Afbeelding van TMDB (foto, logo) met een kopie op schijf, voor het beheerscherm
+export async function cachedImage(size, p) {
+  if (!/^\/[A-Za-z0-9_-]{5,60}\.(jpg|png)$/.test(String(p)) || !SIZES.includes(size)) return null;
+  try {
+    return await download(size, p, `x-${size}-${p.slice(1)}`);
+  } catch {
+    return null;
+  }
+}
+
+const REGION = 'NL';
+
+// Haalt uit het TMDB-antwoord alleen op wat we tonen: regie, acteurs, logo, trailer, leeftijd en taal
+function compact(isMovie, d) {
+  const directors = (isMovie ? (d.credits?.crew || []).filter((c) => c.job === 'Director') : d.created_by || []).map((c) => c.name).filter(Boolean);
+  const cast = (d.credits?.cast || []).slice(0, 16).map((c) => ({ name: c.name, role: c.character || null, photo: c.profile_path || null }));
+  let cert = '';
+  if (isMovie) {
+    const nl = (d.release_dates?.results || []).find((r) => r.iso_3166_1 === REGION);
+    cert = ((nl && nl.release_dates) || []).map((x) => x.certification).find(Boolean) || '';
+  } else {
+    cert = ((d.content_ratings?.results || []).find((r) => r.iso_3166_1 === REGION) || {}).rating || '';
+  }
+  // Logo: liefst Nederlands, dan Engels, dan zonder taal; hoogste waardering eerst
+  const logos = (d.images?.logos || []).filter((x) => x.file_path && !x.file_path.endsWith('.svg'));
+  let logo = null;
+  for (const t of ['nl', 'en', null]) {
+    const m = logos.filter((x) => (x.iso_639_1 || null) === t).sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0));
+    if (m.length) {
+      logo = m[0].file_path;
+      break;
+    }
+  }
+  const vids = (d.videos?.results || []).filter((v) => v.site === 'YouTube' && v.type === 'Trailer' && v.key);
+  const rank = (v) => (v.iso_639_1 === 'nl' ? 0 : v.iso_639_1 === 'en' ? 1 : 2) * 2 + (v.official ? 0 : 1);
+  const trailer = vids.sort((a, b) => rank(a) - rank(b))[0]?.key || null;
+  const langs = [...new Set([d.original_language, ...(d.spoken_languages || []).map((x) => x.iso_639_1)].filter((x) => x && x !== 'xx'))];
+  return {
+    overview: d.overview || null,
+    genres: (d.genres || []).map((g) => g.name),
+    json: {
+      tagline: d.tagline || null,
+      runtime: isMovie ? d.runtime || null : (d.episode_run_time || [])[0] || null,
+      langs,
+      cert,
+      directors,
+      cast,
+      logo,
+      trailer,
+      votes: d.vote_count || 0,
+      recs: (d.recommendations?.results || []).map((r) => r.id).slice(0, 40),
+    },
+  };
+}
+
 async function genreMap() {
   const map = new Map();
   for (const kind of ['movie', 'tv']) {
@@ -96,7 +153,7 @@ export async function refreshMetadata({ force = false } = {}) {
     if (!rows.length) return { total: 0 };
     const genres = await genreMap();
     const set = db.prepare(
-      `UPDATE items SET tmdb_id=?, tmdb_title=?, tmdb_orig=?, tmdb_overview=?, tmdb_genres=?, tmdb_rating=?, tmdb_poster=?, tmdb_backdrop=?, meta_at=? WHERE id=?`,
+      `UPDATE items SET tmdb_id=?, tmdb_title=?, tmdb_orig=?, tmdb_overview=?, tmdb_genres=?, tmdb_rating=?, tmdb_poster=?, tmdb_backdrop=?, tmdb_json=?, meta_at=? WHERE id=?`,
     );
     const miss = db.prepare('UPDATE items SET meta_at=? WHERE id=?');
     for (const row of rows) {
@@ -120,8 +177,24 @@ export async function refreshMetadata({ force = false } = {}) {
         } else {
           const poster = await download('w500', hit.poster_path, `${kind}-${hit.id}-p.jpg`);
           const back = await download('w1280', hit.backdrop_path, `${kind}-${hit.id}-b.jpg`);
-          const names = (hit.genre_ids || []).map((g) => genres.get(`${kind}:${g}`)).filter(Boolean);
-          set.run(hit.id, (isMovie ? hit.title : hit.name) || null, (isMovie ? hit.original_title : hit.original_name) || null, hit.overview || null, names.length ? JSON.stringify(names) : null, hit.vote_average || null, poster, back, Date.now(), row.id);
+          let names = (hit.genre_ids || []).map((g) => genres.get(`${kind}:${g}`)).filter(Boolean);
+          let overview = hit.overview || null;
+          let json = null;
+          try {
+            const det = compact(isMovie, await tmdb(`/${kind}/${hit.id}`, {
+              language: 'nl-NL',
+              append_to_response: `credits,recommendations,images,videos,${isMovie ? 'release_dates' : 'content_ratings'}`,
+              include_image_language: 'nl,en,null',
+              include_video_language: 'nl,en,null',
+            }));
+            if (det.genres.length) names = det.genres;
+            overview = det.overview || overview;
+            json = JSON.stringify(det.json);
+          } catch (e) {
+            if (/sleutel/.test(e.message)) throw e;
+            console.warn(`[meta] details van ${row.name} niet opgehaald: ${e.message}`);
+          }
+          set.run(hit.id, (isMovie ? hit.title : hit.name) || null, (isMovie ? hit.original_title : hit.original_name) || null, overview, names.length ? JSON.stringify(names) : null, hit.vote_average || null, poster, back, json, Date.now(), row.id);
           metaState.found++;
         }
       } catch (e) {

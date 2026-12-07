@@ -9,6 +9,7 @@ import { cfg, md5, normId, TICKS } from './config.js';
 import { db, ensureAdmin, checkLogin, createToken, userByToken, setUserData, getUserData, getSetting } from './db.js';
 import { libraries, requestScan, seedLibraries, startScheduler } from './scanner.js';
 import { registerAdmin } from './admin.js';
+import { introOf } from './intro.js';
 import { userDto, itemDto, libraryDto, mediaSource, findLibrary, posterOf, backdropOf } from './dto.js';
 
 ensureAdmin();
@@ -330,6 +331,18 @@ function getItem(c, id) {
   send(c.res, 200, itemDto(row, c.user.id));
 }
 route('GET', /^\/(?:users\/[0-9a-f-]+\/)?items\/root$/, (c) => send(c.res, 200, rootDto()));
+// Intro overslaan: Jellyfin 10.10 MediaSegments en het formaat van de Intro Skipper-plug-in
+route('GET', /^\/mediasegments\/([0-9a-f-]+)$/, (c) => {
+  const id = c.m[1];
+  const i = introOf(id);
+  const items = i ? [{ Id: md5(id + ':intro'), ItemId: id, Type: 'Intro', StartTicks: Math.round(i.start_s * TICKS), EndTicks: Math.round(i.end_s * TICKS) }] : [];
+  send(c.res, 200, { Items: items, TotalRecordCount: items.length, StartIndex: 0 });
+});
+route('GET', /^\/episode\/([0-9a-f-]+)\/introtimestamps(?:\/v1)?$/, (c) => {
+  const i = introOf(c.m[1]);
+  if (!i) return send(c.res, 404, { Message: 'Geen intro gevonden' });
+  send(c.res, 200, { EpisodeId: c.m[1], Valid: true, IntroStart: i.start_s, IntroEnd: i.end_s, ShowSkipPromptAt: Math.max(0, i.start_s - 5), HideSkipPromptAt: i.end_s - 2 });
+});
 route('GET', /^\/items\/([0-9a-f-]+)$/, (c) => getItem(c, c.m[1]));
 route('GET', /^\/users\/[0-9a-f-]+\/items\/([0-9a-f-]+)$/, (c) => getItem(c, c.m[1]));
 

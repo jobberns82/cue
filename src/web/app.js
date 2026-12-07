@@ -53,6 +53,7 @@ const fmtBytes = (n) => {
   const gb = n / 1e9;
   return gb >= 1000 ? (gb / 1000).toFixed(2) + ' TB' : gb >= 10 ? gb.toFixed(0) + ' GB' : gb.toFixed(1) + ' GB';
 };
+const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const fmtDur = (s) => {
   if (!s) return '';
   const hh = Math.floor(s / 3600);
@@ -201,10 +202,12 @@ function sidebar(route) {
   return h('aside', { class: 'sidebar' },
     h('div', { class: 'brand' }, h('img', { src: '/ui/logo.svg', alt: '' }), h('div', {}, h('div', { class: 'name' }, state.status?.serverName || 'iPlay'), h('div', { class: 'ver' }, state.status ? `Server ${state.status.version}` : ''))),
     h('nav', { class: 'nav' },
+      link('#/', 'film', 'Start'),
       h('h4', {}, 'Beheer'),
-      link('#/', 'dash', 'Overzicht'),
+      link('#/overview', 'dash', 'Overzicht'),
       link('#/libraries', 'folder', 'Bibliotheken'),
       link('#/users', 'users', 'Gebruikers'),
+      link('#/tasks', 'refresh', 'Taken'),
       link('#/settings', 'settings', 'Instellingen'),
       link('#/log', 'log', 'Logboek'),
       h('h4', {}, 'Bibliotheken'),
@@ -216,6 +219,40 @@ function sidebar(route) {
       h('div', { class: 'who' }, h('b', {}, state.user?.Name || ''), h('span', {}, state.user?.Policy?.IsAdministrator ? 'Beheerder' : 'Gebruiker')),
       h('button', { class: 'btn icon', title: theme === 'dark' ? 'Lichte modus' : 'Donkere modus', onclick: () => { localStorage.setItem('iplay_theme', theme === 'dark' ? 'light' : 'dark'); applyTheme(); render(); } }, icon(theme === 'dark' ? 'sun' : 'moon')),
       h('button', { class: 'btn icon', title: 'Uitloggen', onclick: logout }, icon('logout'))));
+}
+
+// ---------- Pagina: Start ----------
+
+function homeCard(r) {
+  const label = r.type === 'Episode' ? `${r.seriesName || ''} ${r.season}x${String(r.episode ?? '').padStart(2, '0')}`.trim() : [r.year, r.type === 'Series' ? 'Serie' : ''].filter(Boolean).join(' · ');
+  return h('div', { class: 'poster', title: r.name, onclick: () => (r.type === 'Episode' ? itemPanel(r.id) : showTitle(r.id)) },
+    h('div', { class: `img${r.type === 'Episode' ? ' wide' : ''}` },
+      h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 400) }),
+      r.progress != null ? h('div', { class: 'bar' }, h('div', { style: `width:${Math.round(r.progress * 100)}%` })) : null),
+    h('div', { class: 't' }, r.name),
+    h('div', { class: 's' }, label));
+}
+
+async function pageHome() {
+  const d = await api('/iplay/api/home');
+  const wrap = h('div', {}, pageHead('Start', 'Al je bibliotheken en wat je laatst deed', h('button', { class: 'btn', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
+  const content = h('div', { class: 'content' });
+  if (d.libraries.length) {
+    content.append(h('div', { class: 'libcards' }, d.libraries.map((l) =>
+      h('a', { class: 'libcard', href: `#/lib/${l.id}` },
+        h('div', { class: 'mosaic' }, [0, 1, 2, 3].map((i) => l.posters[i]
+          ? h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(l.posters[i], 'Primary', 200) })
+          : h('span', {}))),
+        h('div', { class: 'cap' },
+          h('div', { class: 'ic' }, icon(kindIcon(l.kind))),
+          h('div', {}, h('b', {}, l.name), h('span', {}, l.kind === 'tvshows' ? `${l.series} series, ${l.episodes} afleveringen` : `${l.movies} films`)))))));
+  } else {
+    content.append(h('div', { class: 'card' }, emptyState('Nog geen bibliotheken. Voeg er een toe om te beginnen.')));
+  }
+  const row = (title, items) => (items.length ? h('section', { class: 'homerow' }, h('h2', {}, title), h('div', { class: 'dv-strip' }, items.map(homeCard))) : null);
+  content.append(...[row('Verder kijken', d.resume), row('Volgende aflevering', d.nextUp), row('Recent toegevoegd', d.recent)].filter(Boolean));
+  wrap.append(content);
+  return wrap;
 }
 
 // ---------- Pagina: Overzicht ----------
@@ -455,6 +492,9 @@ async function pageLibrary(libId, seriesId) {
     cols.push({ label: 'Nr', render: (r) => `${r.season ?? ''}x${String(r.episode ?? '').padStart(2, '0')}`, sort: 'episode' });
     if (!seriesId) cols.push({ label: 'Serie', render: (r) => r.seriesName });
   }
+  if (st.type !== 'Episode') {
+    cols.push({ label: '', cls: 'thumb', render: (r) => h('img', { class: 'thumb-img', loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 120) }) });
+  }
   cols.push({ label: 'Titel', sort: 'name', cls: 'trunc', render: (r) => r.name });
   if (st.type === 'Movie') cols.push({ label: 'Jaar', sort: 'year', render: (r) => r.year ?? '' });
   if (st.type === 'Series') cols.push({ label: 'Jaar', sort: 'year', render: (r) => r.year ?? '' }, { label: 'Seizoenen', num: true, render: (r) => r.children });
@@ -495,7 +535,7 @@ async function pageLibrary(libId, seriesId) {
     card.append(posterView ? posterGrid(data.items, libId) : dataTable(cols, data.items, {
       sort: { key: st.sort, order: st.order },
       onSort: setSort,
-      onRow: (r) => (r.type === 'Series' ? (location.hash = `#/lib/${libId}/series/${r.id}`) : itemPanel(r.id)),
+      onRow: (r) => (r.type === 'Episode' ? itemPanel(r.id) : showTitle(r.id)),
     }));
     const pages = Math.ceil(data.total / limit);
     const page = Math.floor(st.offset / limit) + 1;
@@ -514,7 +554,7 @@ async function pageLibrary(libId, seriesId) {
 
 function posterGrid(items, libId) {
   return h('div', { class: 'posters' }, items.map((r) =>
-    h('div', { class: 'poster', onclick: () => (r.type === 'Series' ? (location.hash = `#/lib/${libId}/series/${r.id}`) : itemPanel(r.id)) },
+    h('div', { class: 'poster', onclick: () => showTitle(r.id) },
       h('div', { class: 'img' },
         h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: `/Items/${r.id}/Images/Primary?maxWidth=400&api_key=${encodeURIComponent(state.token)}` }),
         r.range && r.range !== 'SDR' ? h('span', { class: 'pill accent badge' }, r.range) : null),
@@ -522,9 +562,20 @@ function posterGrid(items, libId) {
       h('div', { class: 's' }, [r.year, r.type === 'Series' ? `${r.children} seizoenen` : fmtRes(r.height)].filter(Boolean).join(' · ')))));
 }
 
-async function itemPanel(id) {
-  const r = await api(`/iplay/api/item/${id}`);
-  const close = () => wrapEl.remove();
+const imgUrl = (id, kind, w) => `/Items/${id}/Images/${kind}?maxWidth=${w || 500}&api_key=${encodeURIComponent(state.token)}`;
+const tmdbUrl = (p, size) => `/iplay/api/tmdb-img?s=${size}&p=${encodeURIComponent(p)}&api_key=${encodeURIComponent(state.token)}`;
+const langName = (c) => {
+  try {
+    const n = new Intl.DisplayNames(['nl'], { type: 'language' }).of(c);
+    return n ? n.charAt(0).toUpperCase() + n.slice(1) : c;
+  } catch {
+    return c;
+  }
+};
+const CERT = { AL: 'Alle leeftijden', 6: '6 jaar en ouder', 9: '9 jaar en ouder', 12: '12 jaar en ouder', 14: '14 jaar en ouder', 16: '16 jaar en ouder', 18: '18 jaar en ouder' };
+
+// Bestandsgegevens en sporen, gebruikt in het detailvenster en in het paneel van afleveringen
+function fileInfo(r) {
   const video = r.streams.filter((s) => s.Type === 'Video');
   const audio = r.streams.filter((s) => s.Type === 'Audio');
   const subs = r.streams.filter((s) => s.Type === 'Subtitle');
@@ -535,9 +586,10 @@ async function itemPanel(id) {
     r.year ? ['Jaar', r.year] : null,
     r.fileName && r.fileName !== r.name ? ['Naam in de map', r.fileName] : null,
     r.originalTitle && r.originalTitle !== r.name ? ['Originele titel', r.originalTitle] : null,
-    ['Duur', fmtDur(r.seconds)],
-    ['Grootte', fmtBytes(r.size)],
-    ['Container', (r.container || '').toUpperCase()],
+    r.seconds ? ['Duur', fmtDur(r.seconds)] : null,
+    r.intro ? ['Intro', `${fmtClock(r.intro.start_s)} tot ${fmtClock(r.intro.end_s)} (${r.intro.source})`] : null,
+    r.size ? ['Grootte', fmtBytes(r.size)] : null,
+    r.container ? ['Container', r.container.toUpperCase()] : null,
     r.bitrate ? ['Bitrate', `${(r.bitrate / 1e6).toFixed(1)} Mbit/s`] : null,
     ['Toegevoegd', fmtDate(r.added)],
     ['Bestand', r.path],
@@ -547,17 +599,123 @@ async function itemPanel(id) {
     ...audio.map((s) => ['Audio', [s.Language, String(s.Codec || '').toUpperCase(), s.ChannelLayout, s.Title].filter(Boolean).join(' ')]),
     ...subs.map((s) => ['Ondertitel', [s.Language, String(s.Codec || '').toUpperCase(), s.IsForced ? 'geforceerd' : '', s.Title].filter(Boolean).join(' ')]),
   ];
+  return [
+    h('dl', { class: 'kv' }, kv.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+    streamRows.length
+      ? [h('h3', { style: 'margin:24px 0 8px;font-size:0.95rem' }, 'Sporen'),
+         h('div', { class: 'card' }, dataTable([{ label: 'Soort' }, { label: 'Details', cls: 'wrap' }].map((c, i) => ({ ...c, render: (row) => row[i] })), streamRows))]
+      : null,
+  ];
+}
+
+// Filmvenster: achtergrond, logo, gegevens, regie en acteurs, en verwante titels uit je eigen bibliotheek
+let dvKeyHandler = null;
+
+function closeTitle() {
+  document.querySelector('.dv-wrap')?.remove();
+  document.body.style.overflow = '';
+  if (dvKeyHandler) document.removeEventListener('keydown', dvKeyHandler);
+  dvKeyHandler = null;
+}
+
+async function showTitle(id) {
+  let wrapEl = document.querySelector('.dv-wrap');
+  if (!wrapEl) {
+    wrapEl = h('div', { class: 'dv-wrap', onmousedown: (e) => e.target === wrapEl && closeTitle() }, h('div', { class: 'dv' }, h('div', { class: 'dv-loading' }, 'Laden…')));
+    document.body.append(wrapEl);
+    document.body.style.overflow = 'hidden';
+    dvKeyHandler = (e) => e.key === 'Escape' && closeTitle();
+    document.addEventListener('keydown', dvKeyHandler);
+  } else {
+    wrapEl.querySelector('.dv').classList.add('laadt');
+  }
+  let r;
+  try {
+    r = await api(`/iplay/api/item/${id}`);
+  } catch (e) {
+    closeTitle();
+    toast(e.message);
+    return;
+  }
+  const x = r.extra || {};
+  const panel = wrapEl.querySelector('.dv');
+  const isSeries = r.type === 'Series';
+  const meta = [];
+  if (r.year) meta.push(h('span', { class: 'jr' }, r.year));
+  if (x.cert) meta.push(h('span', { class: 'kw', title: CERT[x.cert] ? `Kijkwijzer: ${CERT[x.cert]}` : '' }, x.cert));
+  if (x.langs?.length) meta.push(h('span', {}, h('b', {}, x.langs.length > 1 ? 'Talen: ' : 'Taal: '), x.langs.slice(0, 4).map(langName).join(', ')));
+  if (r.rating) meta.push(h('span', {}, `★ ${r.rating.toFixed(1).replace('.', ',')}`));
+  const mins = r.seconds ? Math.round(r.seconds / 60) : x.runtime;
+  if (mins) meta.push(h('span', {}, h('b', {}, isSeries ? 'Duur per aflevering: ' : 'Duur: '), mins >= 60 ? `${Math.floor(mins / 60)} u ${mins % 60} min` : `${mins} min`));
+  if (isSeries && r.seasons) meta.push(h('span', {}, `${r.seasons} ${r.seasons === 1 ? 'seizoen' : 'seizoenen'}${r.episodes ? `, ${r.episodes} afleveringen` : ''}`));
+  if (r.genres?.length) meta.push(h('span', {}, r.genres.join(', ')));
+
+  const title = h('h1', {}, r.name);
+  const logo = x.logo ? h('img', { class: 'dv-logo', alt: r.name, src: tmdbUrl(x.logo, 'w500') }) : null;
+  if (logo) logo.addEventListener('error', () => logo.replaceWith(h('h1', {}, r.name)));
+
+  const overview = h('p', { class: 'dv-overview' }, r.overview || 'Er is nog geen uitleg beschikbaar.');
+  const moreBtn = h('button', { class: 'dv-more', type: 'button', hidden: true, onclick: () => {
+    const open = overview.classList.toggle('open');
+    moreBtn.textContent = open ? 'Minder' : 'Meer…';
+  } }, 'Meer…');
+
+  const actions = h('div', { class: 'dv-actions' },
+    isSeries ? h('a', { class: 'btn primary', href: `#/lib/${r.libraryId}/series/${r.id}`, onclick: closeTitle }, 'Bekijk afleveringen') : null,
+    x.trailer ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, '▶ Trailer') : null,
+    h('button', { class: 'btn', type: 'button', onclick: () => panel.querySelector('.dv-file')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 'Bestand en sporen'));
+
+  const people = x.cast?.length
+    ? h('section', { class: 'dv-sec' }, h('h2', {}, 'Acteurs'),
+        h('div', { class: 'dv-strip' }, x.cast.map((a) => {
+          const photo = a.photo ? h('img', { loading: 'lazy', alt: '', src: tmdbUrl(a.photo, 'w185') }) : null;
+          const face = h('div', { class: 'face' }, photo, h('span', {}, a.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('')));
+          if (photo) photo.addEventListener('error', () => photo.remove());
+          return h('div', { class: 'dv-person' }, face, h('b', {}, a.name), a.role ? h('em', {}, a.role) : null);
+        })))
+    : null;
+
+  const rel = r.related?.length
+    ? h('section', { class: 'dv-sec' }, h('h2', {}, 'Gerelateerd'),
+        h('div', { class: 'dv-strip' }, r.related.map((o) =>
+          h('div', { class: 'poster', title: o.name, onclick: () => showTitle(o.id) },
+            h('div', { class: 'img' }, h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(o.id, 'Primary', 300) })),
+            h('div', { class: 't' }, o.name),
+            h('div', { class: 's' }, o.year || '')))))
+    : null;
+
+  panel.classList.remove('laadt');
+  panel.replaceChildren(
+    h('button', { class: 'btn icon dv-close', 'aria-label': 'Sluiten', onclick: closeTitle }, icon('x')),
+    h('div', { class: 'dv-top' },
+      r.hasBackdrop ? h('div', { class: 'dv-hero', style: `background-image:url(${imgUrl(r.id, 'Backdrop', 1280)})` }) : null,
+      h('div', { class: 'dv-info' },
+        !r.hasBackdrop ? h('div', { class: 'dv-poster' }, h('img', { alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 400) })) : null,
+        h('div', { class: 'dv-text' },
+          logo || title,
+          r.originalTitle && r.originalTitle !== r.name ? h('div', { class: 'dv-orig' }, `Originele titel: ${r.originalTitle}`) : null,
+          x.tagline ? h('div', { class: 'dv-tag' }, x.tagline) : null,
+          h('div', { class: 'dv-meta' }, meta),
+          overview, moreBtn,
+          x.directors?.length ? h('div', { class: 'dv-fact' }, h('span', {}, isSeries ? 'Bedenker: ' : 'Regie: '), x.directors.join(', ')) : null,
+          x.cast?.length ? h('div', { class: 'dv-fact' }, h('span', {}, 'Met: '), x.cast.slice(0, 8).map((a) => a.name).join(', '), x.cast.length > 8 ? ',…' : '') : null,
+          actions))),
+    ...[people, rel].filter(Boolean),
+    h('section', { class: 'dv-sec dv-file' }, h('h2', {}, 'Bestand en sporen'), fileInfo(r)));
+  if (overview.scrollHeight > overview.clientHeight + 2) moreBtn.hidden = false;
+  wrapEl.scrollTo({ top: 0 });
+  panel.scrollTo?.({ top: 0 });
+}
+
+async function itemPanel(id) {
+  const r = await api(`/iplay/api/item/${id}`);
+  const close = () => wrapEl.remove();
   const wrapEl = h('div', { class: 'panel-wrap', onmousedown: (e) => e.target === wrapEl && close() },
     h('div', { class: 'panel' },
       h('header', {}, h('h3', {}, r.name), h('button', { class: 'btn icon small', onclick: close }, icon('x'))),
       h('div', { class: 'body' },
         r.overview ? h('p', { style: 'margin:0 0 16px;line-height:1.55' }, r.overview) : null,
-        r.genres?.length || r.rating ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px' }, r.genres.map((g) => h('span', { class: 'pill' }, g)), r.rating ? h('span', { class: 'pill accent' }, `${r.rating.toFixed(1)} / 10`) : null) : null,
-        h('dl', { class: 'kv' }, kv.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-        h('h3', { style: 'margin:24px 0 8px;font-size:0.95rem' }, 'Sporen'),
-        h('div', { class: 'card' }, streamRows.length
-          ? dataTable([{ label: 'Soort', key: 0 }, { label: 'Details', cls: 'wrap', key: 1 }].map((c, i) => ({ ...c, render: (row) => row[i] })), streamRows)
-          : emptyState('Geen technische gegevens beschikbaar')))));
+        fileInfo(r))));
   document.body.append(wrapEl);
 }
 
@@ -619,6 +777,41 @@ function userDialog(existing) {
     ],
   });
   (existing ? pw : name).focus();
+}
+
+// ---------- Pagina: Taken ----------
+
+const fmtAgo = (t) => (t ? fmtDate(t) : 'Nog niet uitgevoerd');
+let tasksTimer = null;
+
+async function pageTasks() {
+  const wrap = h('div', {}, pageHead('Taken', 'Achtergrondwerk van de server: scannen, informatie ophalen en intro\'s zoeken'));
+  const content = h('div', { class: 'content' });
+  wrap.append(content);
+  const draw = async () => {
+    let d;
+    try { d = await api('/iplay/api/tasks'); } catch { return; }
+    if (!content.isConnected && content.dataset.drawn) { clearInterval(tasksTimer); return; }
+    content.dataset.drawn = '1';
+    const auto = h('input', { type: 'checkbox', checked: d.introAuto, onchange: async (e) => { await api('/iplay/api/settings', { method: 'PUT', body: { introAuto: e.target.checked } }); toast(e.target.checked ? 'Intro\'s worden na elke scan gezocht' : 'Automatisch zoeken staat uit'); } });
+    content.replaceChildren(
+      h('div', { class: 'card' },
+        d.tasks.map((t) => h('div', { class: 'task' },
+          h('div', { class: 'tinfo' },
+            h('b', {}, t.name, t.running ? h('span', { class: 'pill run' }, 'bezig') : null),
+            h('p', {}, t.text),
+            h('small', {}, `${t.info ? t.info + ' · ' : ''}${fmtAgo(t.last)}`),
+            t.running ? h('div', { class: 'tbar' }, h('div', { style: `width:${t.progress != null ? Math.round(t.progress * 100) : 100}%`, class: t.progress == null ? 'indet' : '' })) : null),
+          h('div', { class: 'tact' },
+            h('button', { class: 'btn primary', disabled: t.running || t.disabled, onclick: async () => { try { await api(`/iplay/api/tasks/${t.id}/run`, { method: 'POST', body: {} }); toast(`${t.name} gestart`); draw(); } catch (e) { toast(e.message); } } }, 'Nu uitvoeren'),
+            t.id === 'intro' ? h('button', { class: 'btn', disabled: t.running, title: 'Alle afleveringen opnieuw bekijken', onclick: async () => { await api('/iplay/api/tasks/intro/run', { method: 'POST', body: { all: true } }); toast('Alles opnieuw gestart'); draw(); } }, 'Alles opnieuw') : null)))),
+      h('div', { class: 'card', style: 'margin-top:16px' },
+        h('label', { class: 'check' }, auto, h('span', {}, h('b', {}, 'Intro\'s automatisch zoeken na elke scan'), h('small', {}, 'Alleen nieuwe afleveringen worden bekeken. Per seizoen zijn minimaal twee afleveringen nodig, tenzij het bestand een hoofdstuk Intro heeft.')))));
+  };
+  await draw();
+  clearInterval(tasksTimer);
+  tasksTimer = setInterval(draw, 3000);
+  return wrap;
 }
 
 // ---------- Pagina: Instellingen ----------
@@ -758,10 +951,13 @@ async function render(keepScroll) {
     const route = location.hash.replace(/^#/, '') || '/';
     const parts = route.split('/').filter(Boolean);
     let page;
-    if (route === '/') page = await pageOverview();
+    if (tasksTimer && parts[0] !== 'tasks') { clearInterval(tasksTimer); tasksTimer = null; }
+    if (route === '/') page = await pageHome();
+    else if (parts[0] === 'overview') page = await pageOverview();
     else if (parts[0] === 'libraries') page = await pageLibraries();
     else if (parts[0] === 'lib') page = await pageLibrary(parts[1], parts[2] === 'series' ? parts[3] : null);
     else if (parts[0] === 'users') page = await pageUsers();
+    else if (parts[0] === 'tasks') page = await pageTasks();
     else if (parts[0] === 'settings') page = await pageSettings();
     else if (parts[0] === 'log') page = await pageLog();
     else page = h('div', { class: 'content' }, emptyState('Pagina niet gevonden'));
