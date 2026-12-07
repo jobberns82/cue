@@ -44,7 +44,7 @@ function icon(name) {
   const s = document.createElement('span');
   s.className = 'ico';
   // Vaste, eigen iconen: geen gebruikersinvoer
-  s.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>`;
+  s.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICONS[name]}"${name === 'play' || name === 'pause' ? ' style="fill:currentColor;stroke:none"' : ''}/></svg>`;
   return s;
 }
 
@@ -331,7 +331,7 @@ async function pageLibraries() {
           { label: 'Naam', render: (l) => h('a', { href: `#/lib/${l.id}` }, l.name) },
           { label: 'Soort', render: (l) => h('span', { class: 'pill' }, l.kind === 'tvshows' ? 'Series' : 'Films') },
           { label: 'Informatie', render: (l) => META_LABEL[l.meta] || 'Lokaal en online' },
-          { label: 'Mappen', cls: 'wrap', render: (l) => l.paths.map((p) => h('div', {}, p)) },
+          { label: 'Mappen', cls: 'wrap', render: (l) => l.paths.map((p) => h('div', { title: p }, p.replace(/\/+$/, '').split('/').pop() || p)) },
           { label: 'Titels', num: true, render: (l) => (l.kind === 'tvshows' ? `${l.series} series, ${l.episodes} afl.` : l.movies) },
           { label: 'Grootte', num: true, render: (l) => fmtBytes(l.size) },
           { label: '', cls: 'actions', render: (l) => [
@@ -634,6 +634,44 @@ function fileInfo(r) {
   ];
 }
 
+// Titel opnieuw identificeren: zoeken bij TMDB en een resultaat kiezen
+function identifyDialog(r) {
+  const isSeries = r.type === 'Series';
+  const q = h('input', { type: 'text', value: r.fileName || r.name, placeholder: 'Titel' });
+  const yr = h('input', { type: 'number', value: r.year || '', placeholder: 'Jaar', style: 'width:110px' });
+  const out = h('div', { class: 'idl' });
+  const m = modal({
+    title: 'Titel opnieuw identificeren',
+    wide: true,
+    body: h('div', {},
+      h('div', { class: 'hint', style: 'margin-bottom:12px' }, `Zoek de juiste ${isSeries ? 'serie' : 'film'} bij TMDB. Je keuze wordt vastgezet, zodat een volgende scan hem niet weer verandert.`),
+      h('form', { class: 'idrow', onsubmit: (e) => { e.preventDefault(); search(); } }, q, yr, h('button', { class: 'btn primary', type: 'submit' }, 'Zoeken')),
+      out,
+      r.tmdbLocked ? h('button', { class: 'btn', style: 'margin-top:12px', type: 'button', onclick: async () => { await api(`/iplay/api/item/${r.id}/identify`, { method: 'POST', body: { auto: true } }); m.close(); toast('Weer automatisch zoeken'); render(); } }, 'Weer automatisch laten zoeken') : null),
+  });
+  async function search() {
+    out.replaceChildren(h('div', { class: 'hint' }, 'Zoeken…'));
+    try {
+      const d = await api(`/iplay/api/tmdb-search?type=${isSeries ? 'tv' : 'movie'}&q=${encodeURIComponent(q.value)}${yr.value ? `&year=${encodeURIComponent(yr.value)}` : ''}`);
+      out.replaceChildren(...(d.results.length ? d.results.map((x) => h('div', { class: `idr${x.id === r.tmdbId ? ' cur' : ''}`, onclick: async () => {
+        out.replaceChildren(h('div', { class: 'hint' }, 'Gegevens ophalen…'));
+        try {
+          await api(`/iplay/api/item/${r.id}/identify`, { method: 'POST', body: { tmdbId: x.id } });
+          imgBust = Date.now();
+          m.close();
+          toast('Titel gekoppeld');
+          render();
+        } catch (e) { toast(e.message); search(); }
+      } },
+        h('div', { class: 'idp' }, x.poster ? h('img', { alt: '', src: tmdbUrl(x.poster, 'w92') }) : null),
+        h('div', {}, h('b', {}, x.title, x.year ? ` (${x.year})` : ''), x.original && x.original !== x.title ? h('em', {}, x.original) : null, h('p', {}, x.overview || 'Geen omschrijving')))) : [h('div', { class: 'hint' }, 'Niets gevonden. Probeer een andere schrijfwijze of laat het jaar weg.')]));
+    } catch (e) {
+      out.replaceChildren(h('div', { class: 'hint' }, e.message));
+    }
+  }
+  search();
+}
+
 // Titelpagina: achtergrond, logo, kwaliteit, gegevens, regie en acteurs, en verwante titels uit je eigen bibliotheek
 function showTitle(id) {
   location.hash = `#/title/${id}`;
@@ -641,6 +679,7 @@ function showTitle(id) {
 
 async function pageTitle(id) {
   const r = await api(`/iplay/api/item/${id}`);
+  const epData = r.type === 'Series' ? await api(`/iplay/api/series/${r.id}/episodes`).catch(() => null) : null;
   const x = r.extra || {};
   const panel = h('div', { class: 'dv' });
   const isSeries = r.type === 'Series';
@@ -674,8 +713,18 @@ async function pageTitle(id) {
   } }, 'Meer…');
 
   const actions = h('div', { class: 'dv-actions' },
-    isSeries ? h('a', { class: 'btn primary', href: `#/lib/${r.libraryId}/series/${r.id}` }, 'Bekijk afleveringen') : null,
+    (() => {
+      if (isSeries) {
+        const all = (epData?.seasons || []).flatMap((sx) => sx.episodes);
+        const nx = all.find((e) => e.id === epData?.next);
+        if (!nx) return null;
+        const lbl = `${nx.season}x${String(nx.episode ?? '').padStart(2, '0')}`;
+        return h('button', { class: 'btn primary', onclick: () => openPlayer(nx.id) }, icon('play'), nx.position > 30 ? `Verder kijken ${lbl}` : all.some((e) => e.played) ? `Volgende ${lbl}` : `Afspelen ${lbl}`);
+      }
+      return h('button', { class: 'btn primary', onclick: () => openPlayer(r.id) }, icon('play'), r.resume?.position > 30 && !r.resume.played ? `Verder kijken ${fmtClock(r.resume.position)}` : 'Afspelen');
+    })(),
     x.trailer ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, '▶ Trailer') : null,
+    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: 'btn', type: 'button', onclick: () => identifyDialog(r) }, 'Opnieuw identificeren') : null,
     h('button', { class: 'btn', type: 'button', onclick: async () => {
       const data = await pickImage();
       if (!data) return toast('Geen afbeelding gekozen');
@@ -718,13 +767,251 @@ async function pageTitle(id) {
           x.directors?.length ? h('div', { class: 'dv-fact' }, h('span', {}, isSeries ? 'Bedenker: ' : 'Regie: '), x.directors.join(', ')) : null,
           x.cast?.length ? h('div', { class: 'dv-fact' }, h('span', {}, 'Met: '), x.cast.slice(0, 8).map((a) => a.name).join(', '), x.cast.length > 8 ? ',…' : '') : null,
           actions))),
-    ...[people, rel].filter(Boolean),
+    ...[epData ? episodesSection(r, epData) : null, people, rel].filter(Boolean),
     h('section', { class: 'dv-sec' }, h('details', { class: 'dv-file' }, h('summary', {}, 'Bestand en sporen'), fileInfo(r))));
   const wrap = h('div', { class: 'dvpage' }, panel);
   requestAnimationFrame(() => { if (overview.scrollHeight > overview.clientHeight + 2) moreBtn.hidden = false; });
   return wrap;
 }
 
+
+// ---------- Speler ----------
+
+const PLAY_ICON = 'M7 4.5v15l12-7.5z';
+ICONS.play = PLAY_ICON;
+ICONS.pause = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
+ICONS.full = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
+ICONS.cc = 'M3 6h18v12H3zM8 10.5h2.2M8 13.5h2.2M13.5 10.5h2.2M13.5 13.5h2.2';
+ICONS.gear = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 12l2-1.5-1.5-3-2.4.6-1.6-1.5L15 3.5h-3l-.5 2.1-2.2.8-2.2-1-2 2.2 1 2.2-.8 2.2L3.5 12v3l2.1.5.8 2.2-1 2.2 2.2 2 2.2-1 2.2.8.5 2.1h3l.5-2.1 2.2-.8 2.2 1 2-2.2-1-2.2.8-2.2z';
+ICONS.check = 'M5 12.5l4.5 4.5L19 7.5';
+ICONS.vol = 'M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11';
+
+function parseVtt(text) {
+  const cues = [];
+  const toS = (t) => {
+    const p = t.trim().replace(',', '.').split(':').map(Number);
+    return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1];
+  };
+  for (const block of text.replace(/\r/g, '').split(/\n\n+/)) {
+    const lines = block.split('\n');
+    const i = lines.findIndex((l) => l.includes('-->'));
+    if (i < 0) continue;
+    const [a, b] = lines[i].split('-->');
+    const body = lines.slice(i + 1).join('\n').replace(/<[^>]+>/g, '').replace(/\{\\[^}]*\}/g, '').trim();
+    if (body) cues.push({ s: toS(a), e: toS(b.split(' ')[0]), t: body });
+  }
+  return cues;
+}
+
+const LANGS = (c) => (c ? langName(c.length === 3 ? ({ nld: 'nl', dut: 'nl', eng: 'en', ger: 'de', deu: 'de', fra: 'fr', fre: 'fr', spa: 'es', ita: 'it', jpn: 'ja' }[c] || c) : c) : 'Onbekend');
+
+async function openPlayer(id) {
+  document.querySelector('.pl')?.remove();
+  let r;
+  try {
+    r = await api(`/iplay/api/item/${id}`);
+  } catch (e) {
+    return toast(e.message);
+  }
+  const total = r.seconds || 0;
+  const audio = (r.streams || []).filter((s) => s.Type === 'Audio');
+  const subs = (r.streams || []).filter((s) => s.Type === 'Subtitle');
+  const vs = (r.streams || []).find((s) => s.Type === 'Video');
+  const tok = encodeURIComponent(state.token);
+  const direct = /mp4|mov|m4v|webm/i.test(r.container || '') && vs?.Codec === 'h264' && audio.every((a) => ['aac', 'mp3', 'opus'].includes(a.Codec));
+  let mode = direct ? 'direct' : 'remux';
+  let aIdx = Math.max(0, audio.findIndex((a) => a.IsDefault));
+  let base = 0;
+  let cues = [];
+  let subIdx = -1;
+  let seeking = false;
+  let lastSent = 0;
+  let nextId = null;
+
+  const video = h('video', { playsinline: true, autoplay: true });
+  const subBox = h('div', { class: 'pl-sub' });
+  const spinner = h('div', { class: 'pl-spin hidden' });
+  const skip = h('button', { class: 'btn primary pl-skip hidden', onclick: () => seek(r.intro.end_s) }, 'Intro overslaan');
+  const nextBtn = h('button', { class: 'btn primary pl-next hidden', onclick: () => nextId && (close(true), openPlayer(nextId)) }, 'Volgende aflevering');
+  const seekBar = h('input', { type: 'range', class: 'pl-seek', min: 0, max: Math.max(1, total), step: 1, value: 0 });
+  const timeEl = h('span', { class: 'pl-time' }, '0:00');
+  const playBtn = h('button', { class: 'pl-btn', title: 'Afspelen of pauzeren (spatie)', onclick: () => togglePlay() }, icon('pause'));
+  const menu = h('div', { class: 'pl-menu hidden' });
+  const label = r.type === 'Episode' ? `${r.seriesName || ''}  ${r.season}x${String(r.episode ?? '').padStart(2, '0')}` : '';
+  const root = h('div', { class: 'pl' },
+    video, subBox, spinner,
+    h('div', { class: 'pl-top' }, h('button', { class: 'btn', onclick: () => close() }, '← Terug'), h('div', { class: 'pl-title' }, h('b', {}, r.name), label ? h('span', {}, label) : null)),
+    skip, nextBtn,
+    h('div', { class: 'pl-bar' },
+      seekBar,
+      h('div', { class: 'pl-row' },
+        playBtn,
+        h('button', { class: 'pl-btn txt', onclick: () => seek(cur() - 10) }, '−10'),
+        h('button', { class: 'pl-btn txt', onclick: () => seek(cur() + 10) }, '+10'),
+        timeEl, h('span', { class: 'grow' }),
+        h('button', { class: 'pl-btn', title: 'Ondertitels', onclick: () => showMenu('sub') }, icon('cc')),
+        h('button', { class: 'pl-btn', title: 'Audio en kwaliteit', onclick: () => showMenu('set') }, icon('gear')),
+        h('button', { class: 'pl-btn', title: 'Volledig scherm (f)', onclick: () => fs() }, icon('full')))),
+    menu);
+
+  const cur = () => base + (video.currentTime || 0);
+  const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/iplay/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&api_key=${tok}`);
+  function load(start) {
+    base = mode === 'direct' ? 0 : Math.floor(start);
+    video.src = src(start);
+    if (mode === 'direct' && start > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = start; }, { once: true });
+    video.play().catch(() => {});
+  }
+  function seek(t) {
+    t = Math.max(0, Math.min(total ? total - 1 : t, t));
+    if (mode === 'direct') video.currentTime = t;
+    else load(t);
+    spinner.classList.remove('hidden');
+  }
+  function togglePlay() {
+    if (video.paused) video.play(); else video.pause();
+  }
+  function fs() {
+    if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen?.();
+  }
+  const report = (kind) => {
+    const body = { ItemId: r.id, PositionTicks: Math.round(cur() * 1e7) };
+    api(kind === 'start' ? '/Sessions/Playing' : kind === 'stop' ? '/Sessions/Playing/Stopped' : '/Sessions/Playing/Progress', { method: 'POST', body }).catch(() => {});
+  };
+  function close(keepSession) {
+    report('stop');
+    clearInterval(timer);
+    document.removeEventListener('keydown', keys);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    video.pause(); video.removeAttribute('src'); video.load();
+    root.remove();
+    document.body.style.overflow = '';
+    if (!keepSession) render();
+  }
+  async function pickSub(i) {
+    subIdx = i;
+    cues = [];
+    subBox.textContent = '';
+    if (i < 0) return;
+    try {
+      const res = await fetch(`/iplay/play/${r.id}/sub/${i}?api_key=${tok}`);
+      if (!res.ok) throw new Error('Deze ondertitel kan niet in de browser worden getoond');
+      cues = parseVtt(await res.text());
+    } catch (e) {
+      subIdx = -1;
+      toast(e.message);
+    }
+  }
+  function showMenu(kind) {
+    if (!menu.classList.contains('hidden') && menu.dataset.kind === kind) return menu.classList.add('hidden');
+    menu.dataset.kind = kind;
+    const item = (text, on, fn) => h('button', { class: `pl-mi${on ? ' on' : ''}`, onclick: () => { fn(); menu.classList.add('hidden'); } }, on ? icon('check') : h('i', {}), text);
+    if (kind === 'sub') {
+      menu.replaceChildren(h('h4', {}, 'Ondertitels'), item('Uit', subIdx < 0, () => pickSub(-1)),
+        ...subs.map((s, i) => item(`${LANGS(s.Language)}${s.Title ? ' · ' + s.Title : ''}${s.IsForced ? ' (geforceerd)' : ''}${['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt'].includes(s.Codec) ? '' : ' (niet beschikbaar)'}`, subIdx === i, () => pickSub(i))));
+    } else {
+      menu.replaceChildren(
+        audio.length ? h('h4', {}, 'Audio') : null,
+        ...audio.map((a, i) => item(`${LANGS(a.Language)} ${String(a.Codec || '').toUpperCase()} ${a.ChannelLayout || ''}`.trim(), aIdx === i, () => { aIdx = i; if (mode === 'direct') mode = 'remux'; load(cur()); })),
+        h('h4', {}, 'Kwaliteit'),
+        item(direct ? 'Origineel (direct)' : 'Origineel (video ongewijzigd)', mode !== 'transcode', () => { const t = cur(); mode = direct ? 'direct' : 'remux'; load(t); }),
+        item('Omzetten naar H.264 (meest compatibel)', mode === 'transcode', () => { const t = cur(); mode = 'transcode'; load(t); }));
+    }
+    menu.classList.remove('hidden');
+  }
+
+  video.addEventListener('playing', () => { spinner.classList.add('hidden'); playBtn.replaceChildren(icon('pause')); });
+  video.addEventListener('pause', () => playBtn.replaceChildren(icon('play')));
+  video.addEventListener('waiting', () => spinner.classList.remove('hidden'));
+  video.addEventListener('timeupdate', () => {
+    const t = cur();
+    if (!seeking) seekBar.value = t;
+    timeEl.textContent = `${fmtClock(t)}${total ? ' / ' + fmtClock(total) : ''}`;
+    const c = cues.find((q) => t >= q.s && t <= q.e);
+    subBox.textContent = c ? c.t : '';
+    const inIntro = r.intro && t >= r.intro.start_s - 1 && t < r.intro.end_s - 2;
+    skip.classList.toggle('hidden', !inIntro);
+    nextBtn.classList.toggle('hidden', !(nextId && total && t > total - 45));
+    if (Date.now() - lastSent > 10000) { lastSent = Date.now(); report('progress'); }
+  });
+  video.addEventListener('ended', () => { if (nextId) { close(true); openPlayer(nextId); } else close(); });
+  video.addEventListener('error', () => {
+    if (mode === 'transcode') return toast('Afspelen lukt niet. Dit bestand kan de browser niet tonen.');
+    const t = cur();
+    toast('De browser kan dit niet direct afspelen. Omzetten naar H.264…');
+    mode = 'transcode';
+    load(t);
+  });
+  seekBar.addEventListener('input', () => { seeking = true; timeEl.textContent = `${fmtClock(Number(seekBar.value))} / ${fmtClock(total)}`; });
+  seekBar.addEventListener('change', () => { seeking = false; seek(Number(seekBar.value)); });
+  video.addEventListener('click', () => { menu.classList.add('hidden'); togglePlay(); });
+  video.addEventListener('dblclick', fs);
+  let idle;
+  root.addEventListener('mousemove', () => { root.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => !video.paused && root.classList.add('idle'), 3000); });
+  const keys = (e) => {
+    if (e.target.tagName === 'INPUT' && e.key !== 'Escape') return;
+    const k = e.key;
+    if (k === ' ' || k === 'k') { e.preventDefault(); togglePlay(); }
+    else if (k === 'ArrowLeft') seek(cur() - 10);
+    else if (k === 'ArrowRight') seek(cur() + 10);
+    else if (k === 'f') fs();
+    else if (k === 'm') video.muted = !video.muted;
+    else if (k === 'Escape' && !document.fullscreenElement) close();
+  };
+  document.addEventListener('keydown', keys);
+  const timer = setInterval(() => {}, 60000);
+
+  document.body.append(root);
+  document.body.style.overflow = 'hidden';
+  const resume = r.resume?.position > 30 && !r.resume.played && (!total || r.resume.position < total - 60) ? r.resume.position : 0;
+  load(resume);
+  report('start');
+  if (resume) toast(`Verder vanaf ${fmtClock(resume)}`);
+  // Volgende aflevering klaarzetten
+  if (r.type === 'Episode' && r.seriesId) {
+    api(`/iplay/api/series/${r.seriesId}/episodes`).then((d) => {
+      const all = d.seasons.flatMap((s) => s.episodes);
+      const i = all.findIndex((e) => e.id === r.id);
+      nextId = i >= 0 && all[i + 1] ? all[i + 1].id : null;
+    }).catch(() => {});
+  }
+  // Nederlandse of standaard ondertitel automatisch? Alleen geforceerde.
+  const forced = subs.findIndex((s) => s.IsForced);
+  if (forced >= 0) pickSub(forced);
+}
+
+// Afleveringen van een serie: seizoenkeuze en rijen met beeld, titel, omschrijving en voortgang
+function episodesSection(r, data) {
+  const seasons = data.seasons;
+  if (!seasons.length) return null;
+  let active = (seasons.find((s) => s.episodes.some((e) => e.id === data.next)) || seasons.find((s) => s.season > 0) || seasons[0]).season;
+  const tabs = h('div', { class: 'ep-tabs' });
+  const list = h('div', { class: 'ep-list' });
+  const draw = () => {
+    tabs.replaceChildren(...seasons.map((s) => h('button', { type: 'button', class: s.season === active ? 'on' : '', onclick: () => { active = s.season; draw(); } }, s.season === 0 ? 'Specials' : `Seizoen ${s.season}`)));
+    const eps = seasons.find((s) => s.season === active).episodes;
+    list.replaceChildren(...eps.map((e) => {
+      const pct = e.seconds && e.position ? Math.min(100, Math.round((e.position / e.seconds) * 100)) : 0;
+      const img = h('img', { loading: 'lazy', alt: '', onerror: (ev) => ev.target.remove(), src: e.still ? tmdbUrl(e.still, 'w342') : imgUrl(e.id, 'Primary', 400) });
+      const q = e.range ? [e.range.h >= 2000 ? '4K' : e.range.h >= 1000 ? '1080p' : e.range.h >= 700 ? '720p' : '', /DOVI/.test(e.range.r || '') ? 'Dolby Vision' : /HDR|HLG/.test(e.range.r || '') ? 'HDR' : ''].filter(Boolean).join(' ') : '';
+      return h('div', { class: `ep${e.played ? ' seen' : ''}`, onclick: () => openPlayer(e.id) },
+        h('div', { class: 'ep-img' }, img, h('div', { class: 'ep-play' }, icon('play')), pct ? h('div', { class: 'bar' }, h('div', { style: `width:${pct}%` })) : null),
+        h('div', { class: 'ep-body' },
+          h('div', { class: 'ep-head' },
+            h('b', {}, e.episode != null ? `${e.episode}. ` : '', e.name),
+            h('span', { class: 'ep-meta' }, [e.seconds ? `${Math.round(e.seconds / 60)} min` : '', q, e.intro ? 'intro' : ''].filter(Boolean).join(' · '))),
+          e.overview ? h('p', {}, e.overview) : null),
+        h('button', { class: 'btn icon small ep-seen', title: e.played ? 'Markeer als niet gezien' : 'Markeer als gezien', onclick: async (ev) => {
+          ev.stopPropagation();
+          await api(`/UserPlayedItems/${e.id}`, { method: e.played ? 'DELETE' : 'POST' });
+          e.played = !e.played; if (!e.played) e.position = 0;
+          draw();
+        } }, e.played ? icon('check') : h('span', { class: 'dot' })));
+    }));
+  };
+  draw();
+  return h('section', { class: 'dv-sec' }, h('h2', {}, 'Afleveringen'), tabs, list);
+}
 
 async function itemPanel(id) {
   const r = await api(`/iplay/api/item/${id}`);
@@ -733,6 +1020,7 @@ async function itemPanel(id) {
     h('div', { class: 'panel' },
       h('header', {}, h('h3', {}, r.name), h('button', { class: 'btn icon small', onclick: close }, icon('x'))),
       h('div', { class: 'body' },
+        h('button', { class: 'btn primary', style: 'margin-bottom:16px', onclick: () => { close(); openPlayer(r.id); } }, icon('play'), 'Afspelen'),
         r.overview ? h('p', { style: 'margin:0 0 16px;line-height:1.55' }, r.overview) : null,
         fileInfo(r))));
   document.body.append(wrapEl);

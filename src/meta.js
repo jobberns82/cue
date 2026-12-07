@@ -129,6 +129,66 @@ function pick(results, title, year, isMovie) {
   return scored[0] && scored[0].score >= 1.5 ? scored[0].r : null;
 }
 
+const SET_TMDB = `UPDATE items SET tmdb_id=?, tmdb_title=?, tmdb_orig=?, tmdb_overview=?, tmdb_genres=?, tmdb_rating=?, tmdb_poster=?, tmdb_backdrop=?, tmdb_json=?, meta_at=? WHERE id=?`;
+
+// Haalt details van één TMDB-titel op en bewaart ze bij het item
+export async function storeHit(row, hit, genres) {
+  const isMovie = row.type === 'Movie';
+  const kind = isMovie ? 'movie' : 'tv';
+  const set = { run: (...a) => db.prepare(SET_TMDB).run(...a) };
+  let raw = null;
+  try {
+    raw = await tmdb(`/${kind}/${hit.id}`, {
+      language: 'nl-NL',
+      append_to_response: `credits,recommendations,images,videos,${isMovie ? 'release_dates' : 'content_ratings'}`,
+      include_image_language: 'nl,en,null',
+      include_video_language: 'nl,en,null',
+    });
+  } catch (e) {
+    if (/sleutel/.test(e.message)) throw e;
+    console.warn(`[meta] details van ${row.name} niet opgehaald: ${e.message}`);
+  }
+  if (raw) hit = { ...raw, ...hit, genre_ids: hit.genre_ids || (raw.genres || []).map((g) => g.id), poster_path: hit.poster_path ?? raw.poster_path, backdrop_path: hit.backdrop_path ?? raw.backdrop_path, title: hit.title ?? raw.title, name: hit.name ?? raw.name, original_title: hit.original_title ?? raw.original_title, original_name: hit.original_name ?? raw.original_name, vote_average: hit.vote_average ?? raw.vote_average };
+  const poster = await download('w500', hit.poster_path, `${kind}-${hit.id}-p.jpg`);
+  const back = await download('w1280', hit.backdrop_path, `${kind}-${hit.id}-b.jpg`);
+  let names = (hit.genre_ids || []).map((g) => genres.get(`${kind}:${g}`)).filter(Boolean);
+  let overview = hit.overview || null;
+  let json = '{}';
+  if (raw) {
+    const det = compact(isMovie, raw);
+    if (det.genres.length) names = det.genres;
+    overview = det.overview || overview;
+    json = JSON.stringify(det.json);
+    if (!overview) {
+      try {
+        const en = await tmdb(`/${kind}/${hit.id}`, { language: 'en-US' });
+        overview = en.overview || null;
+        if (!det.json.tagline && en.tagline) json = JSON.stringify({ ...det.json, tagline: en.tagline });
+      } catch {}
+    }
+  }
+  set.run(hit.id, (isMovie ? hit.title : hit.name) || null, (isMovie ? hit.original_title : hit.original_name) || null, overview, names.length ? JSON.stringify(names) : null, hit.vote_average || null, poster, back, json, Date.now(), row.id);
+}
+
+export async function tmdbSearch(type, query, year) {
+  const kind = type === 'Series' || type === 'tv' ? 'tv' : 'movie';
+  const q = { query, language: 'nl-NL', include_adult: 'false' };
+  if (year) q[kind === 'movie' ? 'year' : 'first_air_date_year'] = year;
+  const res = await tmdb(`/search/${kind}`, q);
+  return (res.results || []).slice(0, 12).map((r) => ({
+    id: r.id, title: (kind === 'movie' ? r.title : r.name) || '', original: (kind === 'movie' ? r.original_title : r.original_name) || '',
+    year: Number(String((kind === 'movie' ? r.release_date : r.first_air_date) || '').slice(0, 4)) || null,
+    overview: r.overview || '', poster: r.poster_path || null,
+  }));
+}
+
+export async function identify(row, tmdbId) {
+  const genres = await genreMap();
+  await storeHit(row, { id: tmdbId }, genres);
+  db.prepare('UPDATE items SET tmdb_lock = 1 WHERE id = ?').run(row.id);
+  if (row.type === 'Series') await refreshEpisodes({ force: true, only: row.id });
+}
+
 export async function refreshMetadata({ force = false } = {}) {
   if (metaState.running) return { skipped: true };
   if (!getKey()) return { noKey: true };
@@ -138,7 +198,7 @@ export async function refreshMetadata({ force = false } = {}) {
     const cutoff = Date.now() - RETRY_AFTER;
     const rows = db
       .prepare(
-        `SELECT id, type, COALESCE(file_name, name) AS name, year, library_id, nfo_title, nfo_overview, image_path FROM items
+        `SELECT id, type, COALESCE(file_name, name) AS name, year, library_id, nfo_title, nfo_overview, image_path, tmdb_id, tmdb_lock FROM items
          WHERE type IN ('Movie','Series') ${force ? '' : 'AND ((tmdb_id IS NULL AND (meta_at IS NULL OR meta_at < ?)) OR (tmdb_id IS NOT NULL AND tmdb_json IS NULL))'} ORDER BY name`,
       )
       .all(...(force ? [] : [cutoff]))
@@ -162,9 +222,14 @@ export async function refreshMetadata({ force = false } = {}) {
       try {
         const q = { query: row.name, language: 'nl-NL', include_adult: 'false' };
         if (row.year) q[isMovie ? 'year' : 'first_air_date_year'] = row.year;
-        let res = await tmdb(`/search/${kind}`, q);
-        let hit = pick(res.results || [], row.name, row.year, isMovie);
-        if (!hit && row.year) {
+        let hit;
+        let res;
+        if (row.tmdb_lock && row.tmdb_id) hit = { id: row.tmdb_id };
+        else {
+          res = await tmdb(`/search/${kind}`, q);
+          hit = pick(res.results || [], row.name, row.year, isMovie);
+        }
+        if (!hit && row.year && res) {
           // Het jaar in de bestandsnaam klopt niet altijd; zoek dan zonder jaar
           delete q.year;
           delete q.first_air_date_year;
@@ -175,35 +240,7 @@ export async function refreshMetadata({ force = false } = {}) {
           miss.run(Date.now(), row.id);
           metaState.missing++;
         } else {
-          const poster = await download('w500', hit.poster_path, `${kind}-${hit.id}-p.jpg`);
-          const back = await download('w1280', hit.backdrop_path, `${kind}-${hit.id}-b.jpg`);
-          let names = (hit.genre_ids || []).map((g) => genres.get(`${kind}:${g}`)).filter(Boolean);
-          let overview = hit.overview || null;
-          let json = null;
-          try {
-            const det = compact(isMovie, await tmdb(`/${kind}/${hit.id}`, {
-              language: 'nl-NL',
-              append_to_response: `credits,recommendations,images,videos,${isMovie ? 'release_dates' : 'content_ratings'}`,
-              include_image_language: 'nl,en,null',
-              include_video_language: 'nl,en,null',
-            }));
-            if (det.genres.length) names = det.genres;
-            overview = det.overview || overview;
-            json = JSON.stringify(det.json);
-            if (!overview) {
-              // Geen Nederlandse omschrijving bij TMDB: val terug op Engels
-              try {
-                const en = await tmdb(`/${kind}/${hit.id}`, { language: 'en-US' });
-                overview = en.overview || null;
-                if (!det.json.tagline && en.tagline) json = JSON.stringify({ ...det.json, tagline: en.tagline });
-              } catch {}
-            }
-          } catch (e) {
-            if (/sleutel/.test(e.message)) throw e;
-            console.warn(`[meta] details van ${row.name} niet opgehaald: ${e.message}`);
-            json = '{}';
-          }
-          set.run(hit.id, (isMovie ? hit.title : hit.name) || null, (isMovie ? hit.original_title : hit.original_name) || null, overview, names.length ? JSON.stringify(names) : null, hit.vote_average || null, poster, back, json, Date.now(), row.id);
+          await storeHit(row, hit, genres);
           metaState.found++;
         }
       } catch (e) {
@@ -227,7 +264,39 @@ export async function refreshMetadata({ force = false } = {}) {
   }
 }
 
+// Afleveringsgegevens (titel, omschrijving, still) per seizoen van series die bij TMDB bekend zijn
+export async function refreshEpisodes({ force = false, only = null } = {}) {
+  if (!getKey()) return;
+  const series = db.prepare("SELECT id, tmdb_id, library_id FROM items WHERE type = 'Series' AND tmdb_id IS NOT NULL").all()
+    .filter((r) => !only || r.id === only)
+    .filter((r) => libMeta(r.library_id) !== 'local');
+  const have = db.prepare('SELECT COUNT(*) AS n FROM episode_meta WHERE series_id = ? AND season = ?');
+  const put = db.prepare('INSERT OR REPLACE INTO episode_meta (series_id, season, episode, name, overview, still, runtime) VALUES (?,?,?,?,?,?,?)');
+  for (const sr of series) {
+    const seasons = db.prepare("SELECT DISTINCT season FROM items WHERE type = 'Episode' AND series_id = ? AND season IS NOT NULL").all(sr.id).map((r) => r.season);
+    for (const n of seasons) {
+      const local = db.prepare("SELECT COUNT(*) AS n FROM items WHERE type = 'Episode' AND series_id = ? AND season = ?").get(sr.id, n).n;
+      if (!force && have.get(sr.id, n).n >= local) continue;
+      try {
+        const d = await tmdb(`/tv/${sr.tmdb_id}/season/${n}`, { language: 'nl-NL' });
+        let en = null;
+        if ((d.episodes || []).some((e) => !e.overview)) {
+          try { en = await tmdb(`/tv/${sr.tmdb_id}/season/${n}`, { language: 'en-US' }); } catch {}
+        }
+        for (const e of d.episodes || []) {
+          const fb = en?.episodes?.find((x) => x.episode_number === e.episode_number);
+          put.run(sr.id, n, e.episode_number, e.name || fb?.name || null, e.overview || fb?.overview || null, e.still_path || null, e.runtime || null);
+        }
+      } catch (e) {
+        if (/sleutel/.test(e.message)) return;
+        console.warn(`[meta] seizoen ${n} van serie ${sr.id}: ${e.message}`);
+      }
+      await new Promise((r) => setTimeout(r, 120));
+    }
+  }
+}
+
 // Na elke scan nieuwe titels aanvullen
 scanHooks.push(() => {
-  if (getKey()) refreshMetadata().catch((e) => console.error('[meta]', e));
+  if (getKey()) refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
 });

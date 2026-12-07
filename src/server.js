@@ -10,6 +10,7 @@ import { db, ensureAdmin, checkLogin, createToken, userByToken, setUserData, get
 import { libraries, requestScan, seedLibraries, startScheduler } from './scanner.js';
 import { registerAdmin } from './admin.js';
 import { introOf } from './intro.js';
+import { registerPlay } from './play.js';
 import { userDto, itemDto, libraryDto, mediaSource, findLibrary, posterOf, backdropOf } from './dto.js';
 
 ensureAdmin();
@@ -617,6 +618,7 @@ function serveWeb(c, name) {
 route('GET', /^\/$/, (c) => serveWeb(c, 'index.html'), { auth: false });
 route('GET', /^\/ui\/([\w.-]+)$/, (c) => serveWeb(c, c.m[1]), { auth: false });
 registerAdmin({ route, send });
+registerPlay({ route, send });
 
 // ---------- Start ----------
 

@@ -4,9 +4,10 @@ import path from 'node:path';
 import { cfg, md5, normId, TICKS } from './config.js';
 import { db, createUser, setPassword, setSetting, getSetting } from './db.js';
 import { detectIntros, introState, introCounts, introOf } from './intro.js';
-import { libraries, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
+import { libraries, libMeta, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
-import { cachedImage, getKey, metaState, refreshMetadata } from './meta.js';
+import { cachedImage, getKey, metaState, refreshMetadata, refreshEpisodes, tmdbSearch, identify } from './meta.js';
+import { getUserData } from './db.js';
 import { posterOf, backdropOf } from './dto.js';
 import { applyMeta, getTitleMode, refreshLocal } from './titles.js';
 
@@ -333,14 +334,72 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, {
       ...rowOut(r),
       container: r.container, bitrate: r.bitrate, streams: r.streams ? JSON.parse(r.streams) : [],
-      customPoster: !!r.custom_poster, intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
+      customPoster: !!r.custom_poster, tmdbLocked: !!r.tmdb_lock, tmdbId: r.tmdb_id || null, intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
       seasons: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(r.id).n : null,
       episodes: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Episode' AND series_id = ?").get(r.id).n : null,
       related: related(r, extra),
+      resume: (() => { const u = getUserData(c.user.id, r.id); return { position: Math.round((u.position || 0) / TICKS), played: !!u.played }; })(),
     });
   });
 
+  // Seizoenen en afleveringen van een serie, met kijkstatus van de ingelogde gebruiker
+  A('GET', /^\/iplay\/api\/series\/([0-9a-f]+)\/episodes$/, (c) => {
+    const sid = normId(c.m[1]);
+    const lib = libMeta(db.prepare('SELECT library_id FROM items WHERE id = ?').get(sid)?.library_id);
+    const rows = db.prepare("SELECT * FROM items WHERE type = 'Episode' AND series_id = ? ORDER BY season, episode, name").all(sid);
+    const meta = new Map(db.prepare('SELECT * FROM episode_meta WHERE series_id = ?').all(sid).map((m) => [`${m.season}x${m.episode}`, m]));
+    const seasons = new Map();
+    let next = null;
+    for (const r of rows) {
+      const m = lib !== 'local' ? meta.get(`${r.season}x${r.episode}`) : null;
+      const u = getUserData(c.user.id, r.id);
+      const ep = {
+        id: r.id, season: r.season ?? 0, episode: r.episode, name: m?.name || r.name, fileName: r.file_name || r.name,
+        overview: m?.overview || null, still: m?.still || null,
+        seconds: r.runtime_ticks ? Math.round(r.runtime_ticks / TICKS) : (m?.runtime ? m.runtime * 60 : null),
+        position: Math.round((u.position || 0) / TICKS), played: !!u.played, intro: !!introOf(r.id),
+        range: (() => { const v = (r.streams ? JSON.parse(r.streams) : []).find((x) => x.Type === 'Video'); return v ? { h: v.Height, w: v.Width, r: v.VideoRangeType } : null; })(),
+      };
+      if (!seasons.has(ep.season)) seasons.set(ep.season, []);
+      seasons.get(ep.season).push(ep);
+      if (!next && !ep.played) next = ep.id;
+    }
+    send(c.res, 200, { seasons: [...seasons.entries()].map(([season, episodes]) => ({ season, episodes })), next });
+  });
+
   // Foto's en logo's van TMDB, met een kopie op schijf
+  // Titel opnieuw identificeren: zoeken bij TMDB en een resultaat kiezen (blijft vastgezet)
+  A('GET', /^\/iplay\/api\/tmdb-search$/, async (c) => {
+    if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
+    const q = String(c.q.q || '').trim();
+    if (!q) return fail(c, 'Typ een titel om te zoeken');
+    try {
+      send(c.res, 200, { results: await tmdbSearch(c.q.type, q, Number(c.q.year) || null) });
+    } catch (e) {
+      fail(c, e.message, 502);
+    }
+  });
+  A('POST', /^\/iplay\/api\/item\/([0-9a-f]+)\/identify$/, async (c) => {
+    const r = db.prepare("SELECT * FROM items WHERE id = ? AND type IN ('Movie','Series')").get(c.m[1]);
+    if (!r) return fail(c, 'Niet gevonden', 404);
+    if (c.body.auto) {
+      // Terug naar automatisch zoeken
+      db.prepare('UPDATE items SET tmdb_lock = NULL, tmdb_id = NULL, meta_at = NULL WHERE id = ?').run(r.id);
+      refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
+      return send(c.res, 200, { ok: true });
+    }
+    const id = Number(c.body.tmdbId);
+    if (!Number.isInteger(id) || id < 1) return fail(c, 'Kies een titel uit de lijst');
+    if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
+    try {
+      await identify(r, id);
+      applyMeta();
+      send(c.res, 200, { ok: true });
+    } catch (e) {
+      fail(c, e.message, 502);
+    }
+  });
+
   // Eigen poster per titel: upload (al verkleind door de browser) of terug naar de standaard
   A('PUT', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster$/, (c) => {
     const r = db.prepare('SELECT id, custom_poster FROM items WHERE id = ?').get(c.m[1]);
@@ -446,7 +505,7 @@ export function registerAdmin({ route, send }) {
     if (id === 'scan') requestScan();
     else if (id === 'meta') {
       if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
-      refreshMetadata({ force: !!c.body.force }).catch((e) => console.error('[meta]', e));
+      refreshMetadata({ force: !!c.body.force }).then(() => refreshEpisodes({ force: !!c.body.force })).catch((e) => console.error('[meta]', e));
     } else detectIntros({ all: !!c.body.all }).catch((e) => console.error('[intro]', e));
     send(c.res, 200, { started: true });
   });
