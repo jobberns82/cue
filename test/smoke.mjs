@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'iplay-test-'));
 const media = path.join(root, 'media');
@@ -23,8 +24,30 @@ clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S0
 clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S01E02 - Tweede.mp4'));
 clip(path.join(media, 'series', 'Test Show (2019)', 'Season 02', 'Test.Show.S02E01.mkv'));
 
+// Nagebootste TMDB-server
+const jpg = path.join(root, 'poster.jpg');
+execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=200x300:rate=1:duration=1', '-frames:v', '1', jpg]);
+const tmdbPort = 18097;
+const tmdbCalls = [];
+const tmdbMock = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  tmdbCalls.push(u.pathname);
+  const out = (o, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+  if (u.pathname.startsWith('/w500/') || u.pathname.startsWith('/w1280/')) { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end(fs.readFileSync(jpg)); }
+  if (u.searchParams.get('api_key') !== 'testkey') return out({ status_message: 'Invalid' }, 401);
+  if (u.pathname === '/genre/movie/list') return out({ genres: [{ id: 28, name: 'Actie' }] });
+  if (u.pathname === '/genre/tv/list') return out({ genres: [{ id: 18, name: 'Drama' }] });
+  const q = u.searchParams.get('query');
+  if (u.pathname === '/search/movie' && q === 'Test Film') return out({ results: [{ id: 101, title: 'Test Film', original_title: 'Test Film', release_date: '2020-05-01', overview: 'Een testfilm.', genre_ids: [28], vote_average: 7.46, poster_path: '/p101.jpg', backdrop_path: '/b101.jpg' }] });
+  if (u.pathname === '/search/tv' && q === 'Test Show') return out({ results: [{ id: 202, name: 'Test Show', original_name: 'Test Show', first_air_date: '2019-01-01', overview: 'Een testserie.', genre_ids: [18], vote_average: 8, poster_path: '/p202.jpg', backdrop_path: null }] });
+  // Onbekende titel: een slechte treffer die genegeerd moet worden
+  if (u.pathname.startsWith('/search/')) return out({ results: [{ id: 999, title: 'Heel Iets Anders', release_date: '1950-01-01', poster_path: '/x.jpg', genre_ids: [] }] });
+  out({}, 404);
+});
+await new Promise((r) => tmdbMock.listen(tmdbPort, '127.0.0.1', r));
+
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.js'], {
-  env: { ...process.env, BROWSE_ROOTS: media, PORT: String(port), DATA_DIR: data, ADMIN_USER: 'job', ADMIN_PASSWORD: 'geheim', SCAN_INTERVAL_MIN: '0',
+  env: { ...process.env, TMDB_BASE: `http://127.0.0.1:${tmdbPort}`, TMDB_IMAGE_BASE: `http://127.0.0.1:${tmdbPort}`, BROWSE_ROOTS: media, PORT: String(port), DATA_DIR: data, ADMIN_USER: 'job', ADMIN_PASSWORD: 'geheim', SCAN_INTERVAL_MIN: '0',
     LIBRARIES: `Films=${path.join(media, 'films')}:movies;Films=${path.join(media, 'films2')}:movies;Series=${path.join(media, 'series')}:tvshows` },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -276,12 +299,50 @@ try {
   assert.ok(logs.some((l) => /Bibliotheek aangemaakt/.test(l.text)));
   ok('logboek');
 
+  // ---------- TMDB-metadata ----------
+
+  assert.equal((await api('/iplay/api/meta/refresh', { method: 'POST', body: {} })).status, 400);
+  assert.equal((await api('/iplay/api/settings', { method: 'PUT', body: { tmdbKey: 'met spatie' } })).status, 400);
+  assert.equal((await api('/iplay/api/settings', { method: 'PUT', body: { tmdbKey: 'testkey' } })).status, 200);
+  let st;
+  for (let i = 0; i < 60; i++) {
+    st = (await json('/iplay/api/status')).meta;
+    if (!st.running && st.done > 0) break;
+    await sleep(250);
+  }
+  assert.equal(st.found, 2, JSON.stringify(st));
+  assert.ok(st.missing >= 1);
+  ok('metadata opgehaald, slechte treffers genegeerd');
+
+  const movies2 = await json("/Items?IncludeItemTypes=Movie&Recursive=true&Fields=Overview,Genres");
+  const tf = movies2.Items.find((m) => m.Name === 'Test Film');
+  assert.equal(tf.Overview, 'Een testfilm.');
+  assert.deepEqual(tf.Genres, ['Actie']);
+  assert.equal(tf.CommunityRating, 7.5);
+  assert.equal(tf.ProviderIds.Tmdb, '101');
+  assert.equal(movies2.Items.find((m) => m.Name === "Another Movie").Overview, undefined);
+  const tmdbImg = await api(`/Items/${tf.Id}/Images/Primary`);
+  assert.equal(tmdbImg.status, 200);
+  assert.equal(tmdbImg.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await api(`/Items/${tf.Id}/Images/Backdrop`)).status, 200);
+  const show = (await json('/Items?IncludeItemTypes=Series&Recursive=true')).Items[0];
+  assert.equal(show.Overview, 'Een testserie.');
+  assert.ok(show.ImageTags.Primary);
+  ok('metadata en poster zichtbaar in de Jellyfin-API');
+
+  const before = tmdbCalls.length;
+  await api('/iplay/api/scan', { method: 'POST' });
+  await sleep(2500);
+  assert.ok(tmdbCalls.slice(before).filter((c) => c.startsWith('/search/')).length === 0, 'al bekende titels worden niet opnieuw opgezocht');
+  ok('geen dubbele zoekopdrachten');
+
   console.log(`\n${passed} controles geslaagd`);
 } catch (e) {
   console.error('\nMISLUKT:', e.message);
   console.error('--- serverlog ---\n' + log);
   process.exitCode = 1;
 } finally {
+  tmdbMock.close();
   server.kill();
   fs.rmSync(root, { recursive: true, force: true });
 }

@@ -518,13 +518,14 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
   const type = c.m[2];
   let file = null;
   if (type === 'primary' || type === 'thumb') {
-    file = row.image_path;
+    file = row.image_path || row.tmdb_poster;
     if (!file && row.type === 'Season') {
-      file = db.prepare('SELECT image_path FROM items WHERE id = ?').get(row.series_id)?.image_path;
+      const sr = db.prepare('SELECT image_path, tmdb_poster FROM items WHERE id = ?').get(row.series_id);
+      file = sr?.image_path || sr?.tmdb_poster;
     }
     if (!file && (row.type === 'Movie' || row.type === 'Episode')) file = await generateFrame(row);
   } else if (type === 'backdrop' || type === 'art') {
-    file = row.backdrop_path;
+    file = row.backdrop_path || row.tmdb_backdrop;
   }
   if (!file || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Geen afbeelding' });
   c.res.setHeader('Cache-Control', 'public, max-age=86400');

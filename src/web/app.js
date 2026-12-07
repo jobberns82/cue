@@ -502,7 +502,7 @@ function posterGrid(items, libId) {
   return h('div', { class: 'posters' }, items.map((r) =>
     h('div', { class: 'poster', onclick: () => (r.type === 'Series' ? (location.hash = `#/lib/${libId}/series/${r.id}`) : itemPanel(r.id)) },
       h('div', { class: 'img' },
-        h('img', { loading: 'lazy', alt: '', src: `/Items/${r.id}/Images/Primary?maxWidth=400&api_key=${encodeURIComponent(state.token)}` }),
+        h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: `/Items/${r.id}/Images/Primary?maxWidth=400&api_key=${encodeURIComponent(state.token)}` }),
         r.range && r.range !== 'SDR' ? h('span', { class: 'pill accent badge' }, r.range) : null),
       h('div', { class: 't', title: r.name }, r.name),
       h('div', { class: 's' }, [r.year, r.type === 'Series' ? `${r.children} seizoenen` : fmtRes(r.height)].filter(Boolean).join(' · ')))));
@@ -535,6 +535,8 @@ async function itemPanel(id) {
     h('div', { class: 'panel' },
       h('header', {}, h('h3', {}, r.name), h('button', { class: 'btn icon small', onclick: close }, icon('x'))),
       h('div', { class: 'body' },
+        r.overview ? h('p', { style: 'margin:0 0 16px;line-height:1.55' }, r.overview) : null,
+        r.genres?.length || r.rating ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px' }, r.genres.map((g) => h('span', { class: 'pill' }, g)), r.rating ? h('span', { class: 'pill accent' }, `${r.rating.toFixed(1)} / 10`) : null) : null,
         h('dl', { class: 'kv' }, kv.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
         h('h3', { style: 'margin:24px 0 8px;font-size:0.95rem' }, 'Sporen'),
         h('div', { class: 'card' }, streamRows.length
@@ -609,6 +611,8 @@ async function pageSettings() {
   const s = await api('/iplay/api/settings');
   const name = h('input', { type: 'text', value: s.serverName, maxlength: 40 });
   const mins = h('input', { type: 'number', value: s.scanMinutes, min: 0, max: 10080 });
+  const tmdbKey = h('input', { type: 'password', placeholder: s.hasTmdbKey ? 'Sleutel is ingesteld (leeg laten om te behouden)' : 'Plak hier je TMDB-sleutel', autocomplete: 'off' });
+  const meta = state.status.meta;
   const addr = `${location.hostname}:${location.port || (location.protocol === 'https:' ? 443 : 80)}`;
   const wrap = h('div', {}, pageHead('Instellingen', 'Algemene instellingen van de server'));
   wrap.append(h('div', { class: 'content' },
@@ -626,6 +630,30 @@ async function pageSettings() {
             toast(e.message);
           }
         } }, 'Opslaan'))),
+    h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Posters en informatie (TMDB)'), meta.running ? h('span', { class: 'pill accent' }, `Bezig ${meta.done}/${meta.total}`) : null),
+      h('div', { class: 'pad', style: 'max-width:520px' },
+        h('p', { style: 'margin-top:0;color:var(--muted)' }, 'Met een gratis TMDB-account haalt iPlay posters, samenvattingen, genres en beoordelingen op. Maak een sleutel aan op themoviedb.org onder Instellingen, API, en plak de API-sleutel of het leestoken hieronder.'),
+        h('div', { class: 'field' }, h('label', {}, 'TMDB-sleutel'), tmdbKey,
+          h('div', { class: 'hint' }, meta.hasKey ? `${meta.withMeta} van ${meta.titles} titels hebben informatie.${meta.error ? ' Laatste fout: ' + meta.error : ''}` : 'Nog geen sleutel ingesteld.')),
+        h('div', { style: 'display:flex;gap:8px' },
+          h('button', { class: 'btn primary', onclick: async () => {
+            try {
+              await api('/iplay/api/settings', { method: 'PUT', body: { tmdbKey: tmdbKey.value } });
+              toast(tmdbKey.value ? 'Sleutel opgeslagen, ophalen gestart' : 'Opgeslagen');
+              setTimeout(() => render(), 1500);
+            } catch (e) {
+              toast(e.message);
+            }
+          } }, 'Opslaan'),
+          meta.hasKey ? h('button', { class: 'btn', onclick: async () => {
+            try {
+              await api('/iplay/api/meta/refresh', { method: 'POST', body: { force: true } });
+              toast('Opnieuw ophalen gestart');
+              setTimeout(() => render(), 1500);
+            } catch (e) {
+              toast(e.message);
+            }
+          } }, icon('refresh'), 'Alles opnieuw ophalen') : null))),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Verbinden met apps')),
       h('div', { class: 'pad' },
         h('p', { style: 'margin-top:0' }, 'Voeg iPlay in Infuse of Swiftfin toe als Jellyfin-server met dit adres en je gebruikersnaam en wachtwoord.'),
@@ -723,7 +751,7 @@ async function render(keepScroll) {
     const c = document.querySelector('.content');
     if (c && oldScroll) c.scrollTop = oldScroll;
     // Tijdens een scan houden we het scherm bij
-    if (state.status.scan.running && (route === '/' || parts[0] === 'lib' || parts[0] === 'libraries')) {
+    if ((state.status.scan.running || state.status.meta?.running) && (route === '/' || route === '/settings' || parts[0] === 'lib' || parts[0] === 'libraries')) {
       state.timer = setTimeout(() => render(true), 2500);
     }
   } catch (e) {

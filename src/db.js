@@ -83,6 +83,14 @@ CREATE TABLE IF NOT EXISTS userdata (
 );
 `);
 
+// Kolommen voor metadata (TMDB), toegevoegd aan bestaande databases
+{
+  const have = new Set(db.prepare('PRAGMA table_info(items)').all().map((c) => c.name));
+  for (const [col, type] of [['overview', 'TEXT'], ['genres', 'TEXT'], ['rating', 'REAL'], ['tmdb_id', 'INTEGER'], ['tmdb_poster', 'TEXT'], ['tmdb_backdrop', 'TEXT'], ['meta_at', 'INTEGER']]) {
+    if (!have.has(col)) db.exec(`ALTER TABLE items ADD COLUMN ${col} ${type}`);
+  }
+}
+
 // ---------- Gebruikers ----------
 
 function hashPassword(password, salt) {

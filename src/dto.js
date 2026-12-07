@@ -128,9 +128,17 @@ export function itemDto(item, userId, fields = '') {
     ParentId: item.parent_id,
     LocationType: 'FileSystem',
     ImageBlurHashes: {},
-    BackdropImageTags: item.backdrop_path ? [md5(item.backdrop_path)] : [],
+    BackdropImageTags: item.backdrop_path || item.tmdb_backdrop ? [md5(item.backdrop_path || item.tmdb_backdrop)] : [],
   };
-  const tag = md5('img' + item.id + (item.image_path || 'gen'));
+  if (item.overview) base.Overview = item.overview;
+  if (item.genres) {
+    const g = JSON.parse(item.genres);
+    base.Genres = g;
+    base.GenreItems = g.map((n) => ({ Name: n, Id: md5('genre' + n) }));
+  }
+  if (item.rating) base.CommunityRating = Math.round(item.rating * 10) / 10;
+  if (item.tmdb_id) base.ProviderIds = { Tmdb: String(item.tmdb_id) };
+  const tag = md5('img' + item.id + (item.image_path || item.tmdb_poster || 'gen'));
 
   if (item.type === 'Movie' || item.type === 'Episode') {
     const src = mediaSource(item);
@@ -170,7 +178,7 @@ export function itemDto(item, userId, fields = '') {
       IsFolder: true,
       ChildCount: item.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(item.id).n : c.total,
       RecursiveItemCount: c.total,
-      ImageTags: item.image_path ? { Primary: tag } : {},
+      ImageTags: item.image_path || item.tmdb_poster ? { Primary: tag } : {},
       UserData: userData(userId, item.id, { UnplayedItemCount: c.unplayed, Played: c.total > 0 && c.unplayed === 0 }),
     });
     if (item.type === 'Season') {

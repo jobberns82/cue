@@ -5,6 +5,7 @@ import { cfg, md5, normId, TICKS } from './config.js';
 import { db, createUser, setPassword, setSetting } from './db.js';
 import { libraries, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
+import { getKey, metaState, refreshMetadata } from './meta.js';
 
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
 const started = Date.now();
@@ -53,6 +54,7 @@ export function registerAdmin({ route, send }) {
       libraries: libs,
       devices,
       scan: { ...scanState, scanMinutes: cfg.scanMinutes },
+      meta: { ...metaState, hasKey: !!getKey(), withMeta: db.prepare("SELECT COUNT(*) AS n FROM items WHERE tmdb_id IS NOT NULL").get().n, titles: count('Movie') + count('Series') },
     });
   });
 
@@ -190,6 +192,7 @@ export function registerAdmin({ route, send }) {
       audio: audio.map((a) => [a.Language, a.Codec, a.ChannelLayout].filter(Boolean).join(' ')).join(', '),
       subtitles: streams.filter((s) => s.Type === 'Subtitle').length,
       size: r.size, added: r.added, path: r.path,
+      overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null, hasPoster: !!(r.image_path || r.tmdb_poster),
     };
   }
 
@@ -295,8 +298,14 @@ export function registerAdmin({ route, send }) {
   // ---------- Instellingen ----------
 
   A('GET', /^\/iplay\/api\/settings$/, (c) =>
-    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, browseRoots: roots }),
+    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, browseRoots: roots, hasTmdbKey: !!getKey() }),
   );
+
+  A('POST', /^\/iplay\/api\/meta\/refresh$/, (c) => {
+    if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
+    refreshMetadata({ force: !!c.body.force }).catch((e) => console.error('[meta]', e));
+    send(c.res, 200, { started: true });
+  });
 
   A('PUT', /^\/iplay\/api\/settings$/, (c) => {
     if (c.body.serverName !== undefined) {
@@ -311,6 +320,12 @@ export function registerAdmin({ route, send }) {
       setSetting('scanMinutes', m);
       setScanInterval(m);
     }
-    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes });
+    if (c.body.tmdbKey !== undefined) {
+      const k = String(c.body.tmdbKey).trim();
+      if (k.length > 600 || /\s/.test(k)) return fail(c, 'Dit lijkt geen geldige TMDB-sleutel');
+      setSetting('tmdbKey', k);
+      if (k) refreshMetadata().catch((e) => console.error('[meta]', e));
+    }
+    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, hasTmdbKey: !!getKey() });
   });
 }

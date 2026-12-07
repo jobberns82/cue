@@ -40,6 +40,8 @@ export function seedLibraries() {
   loadLibraries();
 }
 
+export const scanHooks = [];
+
 export const scanState = {
   running: false, startedAt: null, finishedAt: null, library: null, done: 0, total: 0, stats: null,
 };
@@ -249,6 +251,9 @@ export async function scanAll() {
     scanState.finishedAt = Date.now();
     scanState.stats = stats;
     scanState.library = null;
+    for (const hook of scanHooks) {
+      try { hook(); } catch (e) { console.error('[scan] hook', e); }
+    }
     if (pending) {
       pending = false;
       setImmediate(() => scanAll().catch((e) => console.error('[scan] fout', e)));
