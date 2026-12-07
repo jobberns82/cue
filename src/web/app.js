@@ -650,7 +650,7 @@ async function pageTitle(id) {
   if (vs) {
     const hgt = Math.max(vs.Height || 0, Math.round((vs.Width || 0) * 9 / 16));
     const q = hgt >= 2000 ? '4K' : hgt >= 1000 ? '1080p' : hgt >= 700 ? '720p' : hgt ? 'SD' : '';
-    if (q) meta.push(h('span', { class: 'qb' }, q));
+    if (q) meta.push(h('span', { class: 'qb', title: `${vs.Width}x${vs.Height}` }, q));
     const vr = String(vs.VideoRangeType || '');
     const hdr = /DOVI/i.test(vr) ? ['Dolby Vision', /HDR10Plus/i.test(vr) ? 'HDR10+' : /HDR10/i.test(vr) ? 'HDR10' : null] : /HDR10Plus/i.test(vr) ? ['HDR10+'] : /HDR10/i.test(vr) ? ['HDR10'] : /HLG/i.test(vr) ? ['HLG'] : [];
     hdr.filter(Boolean).forEach((t) => meta.push(h('span', { class: 'qb hdr' }, t)));
@@ -684,7 +684,7 @@ async function pageTitle(id) {
       try { await api(`/iplay/api/item/${r.id}/poster`, { method: 'PUT', body: { data } }); imgBust = Date.now(); toast('Poster gewijzigd'); render(); } catch (e) { toast(e.message); }
     } }, 'Poster wijzigen'),
     r.customPoster ? h('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/iplay/api/item/${r.id}/poster`, { method: 'DELETE' }); imgBust = Date.now(); toast('Standaard poster hersteld'); render(); } }, 'Standaard poster') : null,
-    h('button', { class: 'btn', type: 'button', onclick: () => panel.querySelector('.dv-file')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 'Bestand en sporen'));
+    h('button', { class: 'btn', type: 'button', onclick: () => { const d = panel.querySelector('.dv-file'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Bestand en sporen'));
 
   const people = x.cast?.length
     ? h('section', { class: 'dv-sec' }, h('h2', {}, 'Acteurs'),
@@ -721,7 +721,7 @@ async function pageTitle(id) {
           x.cast?.length ? h('div', { class: 'dv-fact' }, h('span', {}, 'Met: '), x.cast.slice(0, 8).map((a) => a.name).join(', '), x.cast.length > 8 ? ',…' : '') : null,
           actions))),
     ...[people, rel].filter(Boolean),
-    h('section', { class: 'dv-sec dv-file' }, h('h2', {}, 'Bestand en sporen'), fileInfo(r)));
+    h('section', { class: 'dv-sec' }, h('details', { class: 'dv-file' }, h('summary', {}, 'Bestand en sporen'), fileInfo(r))));
   const wrap = h('div', { class: 'dvpage' }, panel);
   requestAnimationFrame(() => { if (overview.scrollHeight > overview.clientHeight + 2) moreBtn.hidden = false; });
   return wrap;
