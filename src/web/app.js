@@ -634,40 +634,29 @@ function fileInfo(r) {
   ];
 }
 
-// Filmvenster: achtergrond, logo, gegevens, regie en acteurs, en verwante titels uit je eigen bibliotheek
-let dvKeyHandler = null;
-
-function closeTitle() {
-  document.querySelector('.dv-wrap')?.remove();
-  document.body.style.overflow = '';
-  if (dvKeyHandler) document.removeEventListener('keydown', dvKeyHandler);
-  dvKeyHandler = null;
+// Titelpagina: achtergrond, logo, kwaliteit, gegevens, regie en acteurs, en verwante titels uit je eigen bibliotheek
+function showTitle(id) {
+  location.hash = `#/title/${id}`;
 }
 
-async function showTitle(id) {
-  let wrapEl = document.querySelector('.dv-wrap');
-  if (!wrapEl) {
-    wrapEl = h('div', { class: 'dv-wrap', onmousedown: (e) => e.target === wrapEl && closeTitle() }, h('div', { class: 'dv' }, h('div', { class: 'dv-loading' }, 'Laden…')));
-    document.body.append(wrapEl);
-    document.body.style.overflow = 'hidden';
-    dvKeyHandler = (e) => e.key === 'Escape' && closeTitle();
-    document.addEventListener('keydown', dvKeyHandler);
-  } else {
-    wrapEl.querySelector('.dv').classList.add('laadt');
-  }
-  let r;
-  try {
-    r = await api(`/iplay/api/item/${id}`);
-  } catch (e) {
-    closeTitle();
-    toast(e.message);
-    return;
-  }
+async function pageTitle(id) {
+  const r = await api(`/iplay/api/item/${id}`);
   const x = r.extra || {};
-  const panel = wrapEl.querySelector('.dv');
+  const panel = h('div', { class: 'dv' });
   const isSeries = r.type === 'Series';
   const meta = [];
   if (r.year) meta.push(h('span', { class: 'jr' }, r.year));
+  const vs = (r.streams || []).find((st) => st.Type === 'Video');
+  if (vs) {
+    const hgt = Math.max(vs.Height || 0, Math.round((vs.Width || 0) * 9 / 16));
+    const q = hgt >= 2000 ? '4K' : hgt >= 1000 ? '1080p' : hgt >= 700 ? '720p' : hgt ? 'SD' : '';
+    if (q) meta.push(h('span', { class: 'qb' }, q));
+    const vr = String(vs.VideoRangeType || '');
+    const hdr = /DOVI/i.test(vr) ? ['Dolby Vision', /HDR10Plus/i.test(vr) ? 'HDR10+' : /HDR10/i.test(vr) ? 'HDR10' : null] : /HDR10Plus/i.test(vr) ? ['HDR10+'] : /HDR10/i.test(vr) ? ['HDR10'] : /HLG/i.test(vr) ? ['HLG'] : [];
+    hdr.filter(Boolean).forEach((t) => meta.push(h('span', { class: 'qb hdr' }, t)));
+    const ad = (r.streams || []).find((st) => st.Type === 'Audio');
+    if (ad && /atmos/i.test(`${ad.Title || ''} ${ad.Profile || ''} ${ad.DisplayTitle || ''}`)) meta.push(h('span', { class: 'qb' }, 'Atmos'));
+  }
   if (x.cert) meta.push(h('span', { class: 'kw', title: CERT[x.cert] ? `Kijkwijzer: ${CERT[x.cert]}` : '' }, x.cert));
   if (x.langs?.length) meta.push(h('span', {}, h('b', {}, x.langs.length > 1 ? 'Talen: ' : 'Taal: '), x.langs.slice(0, 4).map(langName).join(', ')));
   if (r.rating) meta.push(h('span', {}, `★ ${r.rating.toFixed(1).replace('.', ',')}`));
@@ -687,14 +676,14 @@ async function showTitle(id) {
   } }, 'Meer…');
 
   const actions = h('div', { class: 'dv-actions' },
-    isSeries ? h('a', { class: 'btn primary', href: `#/lib/${r.libraryId}/series/${r.id}`, onclick: closeTitle }, 'Bekijk afleveringen') : null,
+    isSeries ? h('a', { class: 'btn primary', href: `#/lib/${r.libraryId}/series/${r.id}` }, 'Bekijk afleveringen') : null,
     x.trailer ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, '▶ Trailer') : null,
     h('button', { class: 'btn', type: 'button', onclick: async () => {
       const data = await pickImage();
       if (!data) return toast('Geen afbeelding gekozen');
-      try { await api(`/iplay/api/item/${r.id}/poster`, { method: 'PUT', body: { data } }); imgBust = Date.now(); toast('Poster gewijzigd'); showTitle(r.id); render(); } catch (e) { toast(e.message); }
+      try { await api(`/iplay/api/item/${r.id}/poster`, { method: 'PUT', body: { data } }); imgBust = Date.now(); toast('Poster gewijzigd'); render(); } catch (e) { toast(e.message); }
     } }, 'Poster wijzigen'),
-    r.customPoster ? h('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/iplay/api/item/${r.id}/poster`, { method: 'DELETE' }); imgBust = Date.now(); toast('Standaard poster hersteld'); showTitle(r.id); render(); } }, 'Standaard poster') : null,
+    r.customPoster ? h('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/iplay/api/item/${r.id}/poster`, { method: 'DELETE' }); imgBust = Date.now(); toast('Standaard poster hersteld'); render(); } }, 'Standaard poster') : null,
     h('button', { class: 'btn', type: 'button', onclick: () => panel.querySelector('.dv-file')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 'Bestand en sporen'));
 
   const people = x.cast?.length
@@ -716,11 +705,10 @@ async function showTitle(id) {
             h('div', { class: 's' }, o.year || '')))))
     : null;
 
-  panel.classList.remove('laadt');
   panel.replaceChildren(
-    h('button', { class: 'btn icon dv-close', 'aria-label': 'Sluiten', onclick: closeTitle }, icon('x')),
+    h('button', { class: 'btn dv-close', onclick: () => history.back() }, '← Terug'),
     h('div', { class: 'dv-top' },
-      r.hasBackdrop ? h('div', { class: 'dv-hero', style: `background-image:url(${imgUrl(r.id, 'Backdrop', 1280)})` }) : null,
+      r.hasBackdrop ? h('div', { class: 'dv-hero', style: `background-image:url(${imgUrl(r.id, 'Backdrop', 1920)})` }) : null,
       h('div', { class: 'dv-info' },
         !r.hasBackdrop ? h('div', { class: 'dv-poster' }, h('img', { alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 400) })) : null,
         h('div', { class: 'dv-text' },
@@ -734,10 +722,11 @@ async function showTitle(id) {
           actions))),
     ...[people, rel].filter(Boolean),
     h('section', { class: 'dv-sec dv-file' }, h('h2', {}, 'Bestand en sporen'), fileInfo(r)));
-  if (overview.scrollHeight > overview.clientHeight + 2) moreBtn.hidden = false;
-  wrapEl.scrollTo({ top: 0 });
-  panel.scrollTo?.({ top: 0 });
+  const wrap = h('div', { class: 'dvpage' }, panel);
+  requestAnimationFrame(() => { if (overview.scrollHeight > overview.clientHeight + 2) moreBtn.hidden = false; });
+  return wrap;
 }
+
 
 async function itemPanel(id) {
   const r = await api(`/iplay/api/item/${id}`);
@@ -989,6 +978,7 @@ async function render(keepScroll) {
     else if (parts[0] === 'libraries') page = await pageLibraries();
     else if (parts[0] === 'lib') page = await pageLibrary(parts[1], parts[2] === 'series' ? parts[3] : null);
     else if (parts[0] === 'users') page = await pageUsers();
+    else if (parts[0] === 'title') page = await pageTitle(parts[1]);
     else if (parts[0] === 'tasks') page = await pageTasks();
     else if (parts[0] === 'settings') page = await pageSettings();
     else if (parts[0] === 'log') page = await pageLog();
