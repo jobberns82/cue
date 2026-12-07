@@ -1,0 +1,18 @@
+# Wijzigingen
+
+Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
+
+## 0.4.0
+- Start-pagina met bibliotheken, verder kijken, volgende aflevering en recent toegevoegd
+- Titelpagina met logo, resolutie en HDR, acteurs en gerelateerde titels; technische info ingeklapt
+- Posters in de lijstweergave en eigen poster per titel
+- Taken-pagina; intro's zoeken met audio-vergelijking en MediaSegments voor Infuse en Swiftfin
+
+## 0.3.0
+- Informatie van TMDB, lokale NFO-gegevens per bibliotheek en titelvoorkeur
+
+## 0.2.0
+- Beheerscherm met handmatige bibliotheken, thema en posterweergave
+
+## 0.1.0
+- Eerste Jellyfin-compatibele server

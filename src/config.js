@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const env = process.env;
+const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 // LIBRARIES="Films=/media/films:movies;Series=/media/series:tvshows"
 function parseLibraries(text) {
@@ -34,6 +35,8 @@ export const cfg = {
   scanMinutes: Number(env.SCAN_INTERVAL_MIN || 30),
   // Clients controleren de versie; deze waarde wordt door Swiftfin en Infuse geaccepteerd.
   version: '10.10.7',
+  // Versie van iPlay zelf (uit package.json)
+  appVersion: pkg.version,
   libraries: parseLibraries(env.LIBRARIES || ''),
 };
 

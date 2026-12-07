@@ -49,6 +49,7 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, {
       serverName: cfg.serverName,
       version: cfg.version,
+      appVersion: cfg.appVersion,
       serverId: cfg.serverId,
       uptime: Math.round((Date.now() - started) / 1000),
       counts: { movies: count('Movie'), series: count('Series'), seasons: count('Season'), episodes: count('Episode') },
@@ -424,7 +425,7 @@ export function registerAdmin({ route, send }) {
   // ---------- Instellingen ----------
 
   A('GET', /^\/iplay\/api\/settings$/, (c) =>
-    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, browseRoots: roots, hasTmdbKey: !!getKey(), titleMode: getTitleMode() }),
+    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, appVersion: cfg.appVersion, browseRoots: roots, hasTmdbKey: !!getKey(), titleMode: getTitleMode() }),
   );
 
   // Taken: overzicht en direct starten

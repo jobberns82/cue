@@ -200,7 +200,7 @@ function sidebar(route) {
       icon(ic), label, count != null ? h('span', { class: 'count' }, count) : null);
   const theme = document.documentElement.dataset.theme;
   return h('aside', { class: 'sidebar' },
-    h('div', { class: 'brand' }, h('img', { src: '/ui/logo.svg', alt: '' }), h('div', {}, h('div', { class: 'name' }, state.status?.serverName || 'iPlay'), h('div', { class: 'ver' }, state.status ? `Server ${state.status.version}` : ''))),
+    h('div', { class: 'brand' }, h('img', { src: '/ui/logo.svg', alt: '' }), h('div', {}, h('div', { class: 'name' }, state.status?.serverName || 'iPlay'), h('div', { class: 'ver' }, state.status ? `Versie ${state.status.appVersion}` : ''))),
     h('nav', { class: 'nav' },
       link('#/', 'film', 'Start'),
       h('h4', {}, 'Beheer'),
