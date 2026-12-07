@@ -2,8 +2,9 @@
 
 :root {
   color-scheme: light dark;
-  --blue: #00a4dc;
-  --purple: #aa5cc3;
+  --blue: #1f8bff;
+  --purple: #ff2bd6;
+  --pink: #ff4fa3;
 
   --bg: #eef1f5;
   --surface: #ffffff;
@@ -11,8 +12,8 @@
   --border: #d9dee5;
   --text: #1c2430;
   --muted: #5d6b7a;
-  --accent: #0086b8;
-  --accent-soft: rgba(0, 134, 184, 0.12);
+  --accent: #0a6cff;
+  --accent-soft: rgba(10, 108, 255, 0.12);
   --hover: rgba(28, 36, 48, 0.06);
   --danger: #c4372c;
   --ok: #2b8a3e;
@@ -25,18 +26,18 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #0b0e12;
-  --surface: #151a21;
-  --surface-2: #1c222b;
-  --border: #29313c;
-  --text: #e6eaef;
-  --muted: #8b97a5;
-  --accent: #00a4dc;
-  --accent-soft: rgba(0, 164, 220, 0.16);
-  --hover: rgba(230, 234, 239, 0.07);
-  --danger: #ef5b4f;
-  --ok: #4ec06a;
-  --warn: #e0a93b;
+  --bg: #03050f;
+  --surface: #080c1c;
+  --surface-2: #0d1329;
+  --border: #1a2447;
+  --text: #eaf0ff;
+  --muted: #8591b8;
+  --accent: #3d9bff;
+  --accent-soft: rgba(61, 155, 255, 0.18);
+  --hover: rgba(120, 150, 255, 0.09);
+  --danger: #ff5c7a;
+  --ok: #3ee6a0;
+  --warn: #ffc247;
 }
 
 * { box-sizing: border-box; }
@@ -67,7 +68,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
   border-right: 1px solid var(--border);
   min-height: 0;
 }
-.sidebar::before { content: ""; height: 3px; background: linear-gradient(90deg, var(--purple), var(--blue)); flex: none; }
+.sidebar::before { content: ""; height: 3px; background: linear-gradient(90deg, var(--blue), var(--purple), var(--pink)); flex: none; }
 
 .brand { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px; }
 .brand img { width: 32px; height: 32px; }
@@ -123,7 +124,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 }
 .btn:hover { border-color: var(--accent); }
 .btn:disabled { opacity: 0.5; cursor: default; border-color: var(--border); }
-.btn.primary { background: linear-gradient(135deg, var(--purple), var(--blue)); color: #fff; border-color: transparent; font-weight: 600; }
+.btn.primary { background: linear-gradient(135deg, var(--blue), var(--purple) 60%, var(--pink)); color: #fff; border-color: transparent; font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.danger { color: var(--danger); }
 .btn.danger:hover { border-color: var(--danger); }
@@ -170,7 +171,7 @@ td.actions .btn + .btn { margin-left: 6px; }
 .pill.accent { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 
 .progress { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
-.progress > div { height: 100%; background: linear-gradient(90deg, var(--purple), var(--blue)); transition: width 0.3s; }
+.progress > div { height: 100%; background: linear-gradient(90deg, var(--blue), var(--purple), var(--pink)); transition: width 0.3s; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: var(--gap); }
 .toolbar .grow { flex: 1; min-width: 200px; max-width: 360px; }
@@ -230,7 +231,7 @@ td.actions .btn + .btn { margin-left: 6px; }
 
 .login { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .login .box { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.login .box::before { content: ""; display: block; height: 3px; background: linear-gradient(90deg, var(--purple), var(--blue)); }
+.login .box::before { content: ""; display: block; height: 3px; background: linear-gradient(90deg, var(--blue), var(--purple), var(--pink)); }
 .login .in { padding: 28px; }
 .login .brand { padding: 0 0 24px; }
 .login .error { color: var(--danger); margin-bottom: 12px; }
@@ -247,3 +248,13 @@ td.actions .btn + .btn { margin-left: 6px; }
   .content { padding: 16px; }
   .kv { grid-template-columns: 1fr; }
 }
+
+/* ---------- Postergalerij ---------- */
+.posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--gap); padding: var(--gap); }
+.poster { cursor: pointer; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.poster .img { aspect-ratio: 2 / 3; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); position: relative; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.poster:hover .img { transform: translateY(-3px); border-color: var(--purple); box-shadow: 0 8px 24px -8px var(--purple); }
+.poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.poster .badge { position: absolute; top: 8px; right: 8px; }
+.poster .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.poster .s { color: var(--muted); font-size: 0.8rem; margin-top: -6px; }

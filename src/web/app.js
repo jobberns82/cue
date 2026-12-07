@@ -153,8 +153,8 @@ function confirmBox(title, text, okLabel) {
       title,
       body: h('p', { style: 'margin:0' }, text),
       footer: [
-        h('button', { class: 'btn', onclick: () => { m.close(); resolve(false); } }, 'Annuleren'),
-        h('button', { class: 'btn danger', onclick: () => { m.close(); resolve(true); } }, okLabel),
+        h('button', { class: 'btn', onclick: () => m.close() }, 'Annuleren'),
+        h('button', { class: 'btn danger', onclick: () => { resolve(true); m.close(); } }, okLabel),
       ],
       onclose: () => resolve(false),
     });
@@ -456,6 +456,7 @@ async function pageLibrary(libId, seriesId) {
   }
   cols.push({ label: 'Toegevoegd', sort: 'added', render: (r) => fmtDay(r.added) });
 
+  const posterView = (localStorage.getItem('iplay_view') || 'posters') === 'posters' && st.type !== 'Episode';
   const search = h('input', { type: 'search', placeholder: 'Zoeken op titel', value: st.q, onkeydown: (e) => {
     if (e.key === 'Enter') { st.q = e.target.value; st.offset = 0; reload(); }
   } });
@@ -470,10 +471,14 @@ async function pageLibrary(libId, seriesId) {
     bar.append(h('div', { class: 'seg' }, [['Series', 'Series'], ['Episode', 'Afleveringen']].map(([t, label]) =>
       h('button', { class: st.type === t ? 'on' : '', onclick: () => { st.type = t; st.offset = 0; st.sort = 'name'; reload(); } }, label))));
   }
+  if (st.type !== 'Episode') {
+    bar.append(h('div', { class: 'seg' }, [['posters', 'Posters'], ['table', 'Tabel']].map(([v, label]) =>
+      h('button', { class: (posterView ? 'posters' : 'table') === v ? 'on' : '', onclick: () => { localStorage.setItem('iplay_view', v); reload(); } }, label))));
+  }
   content.append(bar);
   const card = h('div', { class: 'card' });
   if (data.items.length) {
-    card.append(dataTable(cols, data.items, {
+    card.append(posterView ? posterGrid(data.items, libId) : dataTable(cols, data.items, {
       sort: { key: st.sort, order: st.order },
       onSort: setSort,
       onRow: (r) => (r.type === 'Series' ? (location.hash = `#/lib/${libId}/series/${r.id}`) : itemPanel(r.id)),
@@ -491,6 +496,16 @@ async function pageLibrary(libId, seriesId) {
   content.append(card);
   wrap.append(content);
   return wrap;
+}
+
+function posterGrid(items, libId) {
+  return h('div', { class: 'posters' }, items.map((r) =>
+    h('div', { class: 'poster', onclick: () => (r.type === 'Series' ? (location.hash = `#/lib/${libId}/series/${r.id}`) : itemPanel(r.id)) },
+      h('div', { class: 'img' },
+        h('img', { loading: 'lazy', alt: '', src: `/Items/${r.id}/Images/Primary?maxWidth=400&api_key=${encodeURIComponent(state.token)}` }),
+        r.range && r.range !== 'SDR' ? h('span', { class: 'pill accent badge' }, r.range) : null),
+      h('div', { class: 't', title: r.name }, r.name),
+      h('div', { class: 's' }, [r.year, r.type === 'Series' ? `${r.children} seizoenen` : fmtRes(r.height)].filter(Boolean).join(' · ')))));
 }
 
 async function itemPanel(id) {

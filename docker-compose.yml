@@ -9,9 +9,6 @@ services:
       SERVER_NAME: iPlay
       ADMIN_USER: jobb82
       ADMIN_PASSWORD: kies-een-wachtwoord
-      # Alleen voor de eerste start: daarna beheer je bibliotheken in het scherm zelf.
-      # Naam=pad:soort, gescheiden door puntkomma. Dezelfde naam twee keer is één bibliotheek.
-      LIBRARIES: "Films=/media/Media/Media/Films:movies;Films=/media/Media 2/Media 2/Films 2:movies;Series=/media/Media/Media/TV Series:tvshows;Series=/media/Media 2/Media 2/TV Series 2:tvshows"
       SCAN_INTERVAL_MIN: "30"
     volumes:
       - /DATA/AppData/iplay:/data

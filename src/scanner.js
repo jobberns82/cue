@@ -19,7 +19,10 @@ export function loadLibraries() {
 // Bij de eerste start nemen we LIBRARIES uit de omgeving over. Dezelfde naam meerdere keer geeft één bibliotheek.
 export function seedLibraries() {
   const n = db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n;
-  if (n === 0 && cfg.libraries.length) {
+  // Alleen bij de allereerste start; wie daarna alles verwijdert, krijgt niets terug
+  const seeded = db.prepare("SELECT value FROM settings WHERE key = 'libraries_seeded'").get();
+  if (!seeded) db.prepare("INSERT INTO settings (key,value) VALUES ('libraries_seeded','1')").run();
+  if (!seeded && n === 0 && cfg.libraries.length) {
     const grouped = new Map();
     for (const l of cfg.libraries) {
       const g = grouped.get(l.name);
