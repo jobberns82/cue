@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.5.3
+- Safari en iOS: omgezette video loopt nu via HLS (Safari kan de doorlopende MP4-stroom niet afspelen); HEVC-MP4 speelt direct waar de browser dat kan
+
 ## 0.5.2
 - Poster wijzigen: kies uit alle posters van TMDB (ook van een andere titel), of een eigen bestand
 

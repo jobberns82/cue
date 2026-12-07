@@ -1,6 +1,10 @@
 // Afspelen in de browser: ffmpeg zet het bestand om naar fragmented MP4 (video kopiëren of H.264) en
 // haalt tekstondertitels als WebVTT uit het bestand.
 import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { db } from './db.js';
 import { normId } from './config.js';
 
@@ -18,12 +22,13 @@ function itemStreams(row) {
   return row.streams ? JSON.parse(row.streams) : [];
 }
 
-export function buildArgs(row, { mode = 'remux', start = 0, audio = 0 } = {}) {
+export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false } = {}) {
   const streams = itemStreams(row);
   const v = streams.find((s) => s.Type === 'Video');
   const auds = streams.filter((s) => s.Type === 'Audio');
   const a = auds[audio] || auds[0];
   const args = ['-v', 'error', '-nostdin'];
+  if (hls) args.push('-readrate', '4');
   if (start > 0) args.push('-ss', String(start));
   args.push('-i', row.path, '-map', '0:V:0');
   if (a) args.push('-map', `0:a:${Math.max(0, auds.indexOf(a))}`);
@@ -42,11 +47,73 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0 } = {}) {
     if (a.Codec === 'aac' && (a.Channels || 2) <= 2) args.push('-c:a', 'copy');
     else args.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2');
   }
-  args.push('-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-');
+  if (hls) {
+    args.push('-f', 'hls', '-hls_time', '4', '-hls_playlist_type', 'event', '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
+      '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.m4s', 'index.m3u8');
+  } else {
+    args.push('-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-');
+  }
   return args;
 }
 
+// HLS-sessies voor Safari en iOS: die kunnen een doorlopende MP4-stroom niet afspelen, HLS wel
+const HLS_ROOT = path.join(os.tmpdir(), 'iplay-hls');
+const sessions = new Map();
+fs.rmSync(HLS_ROOT, { recursive: true, force: true });
+fs.mkdirSync(HLS_ROOT, { recursive: true });
+
+function stopSession(sid) {
+  const ss = sessions.get(sid);
+  if (!ss) return;
+  try { ss.ff.kill('SIGKILL'); } catch {}
+  sessions.delete(sid);
+  fs.rm(ss.dir, { recursive: true, force: true }, () => {});
+}
+setInterval(() => {
+  for (const [sid, ss] of sessions) if (Date.now() - ss.seen > 10 * 60_000) stopSession(sid);
+}, 30_000).unref();
+
 export function registerPlay({ route, send }) {
+  route('POST', /^\/iplay\/play\/([0-9a-f]+)\/hls$/, async (c) => {
+    const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
+    if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
+    const mode = c.body.mode === 'transcode' ? 'transcode' : 'remux';
+    const sid = crypto.randomBytes(16).toString('hex');
+    const dir = path.join(HLS_ROOT, sid);
+    fs.mkdirSync(dir, { recursive: true });
+    const args = buildArgs(row, { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true });
+    const ff = spawn('ffmpeg', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
+    const ss = { ff, dir, seen: Date.now(), failed: false };
+    ff.on('close', (code) => { if (code && code !== 255) { ss.failed = true; console.warn(`[play] hls ffmpeg faalde voor ${row.name}: ${err.trim().split('\n').pop()}`); } });
+    sessions.set(sid, ss);
+    // Wachten tot er minstens één segment klaar staat
+    const t0 = Date.now();
+    const ready = () => {
+      try {
+        const pl = fs.readFileSync(path.join(dir, 'index.m3u8'), 'utf8');
+        return /#EXTINF/.test(pl);
+      } catch { return false; }
+    };
+    while (!ready() && !ss.failed && Date.now() - t0 < 45_000) await new Promise((r) => setTimeout(r, 250));
+    if (!ready()) { stopSession(sid); return send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' }); }
+    send(c.res, 200, { sid, url: `/iplay/play/hls/${sid}/index.m3u8` });
+  });
+  route('POST', /^\/iplay\/play\/hls\/([0-9a-f]{32})\/stop$/, (c) => { stopSession(c.m[1]); send(c.res, 204, ''); });
+  // De sessie-id is het geheim; Safari stuurt bij segmenten geen token mee
+  route('GET', /^\/iplay\/play\/hls\/([0-9a-f]{32})\/([\w.-]+)$/, (c) => {
+    const ss = sessions.get(c.m[1]);
+    if (!ss) return send(c.res, 404, { Message: 'Sessie verlopen' });
+    ss.seen = Date.now();
+    const file = path.join(ss.dir, c.m[2]);
+    if (!file.startsWith(ss.dir) || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Niet gevonden' });
+    const type = file.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4';
+    const st = fs.statSync(file);
+    c.res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': 'no-store' });
+    fs.createReadStream(file).pipe(c.res);
+  }, { auth: false });
+
   route('GET', /^\/iplay\/play\/([0-9a-f]+)\/stream$/, (c) => {
     const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });

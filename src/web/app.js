@@ -864,7 +864,8 @@ async function openPlayer(id) {
   const subs = (r.streams || []).filter((s) => s.Type === 'Subtitle');
   const vs = (r.streams || []).find((s) => s.Type === 'Video');
   const tok = encodeURIComponent(state.token);
-  const direct = /mp4|mov|m4v|webm/i.test(r.container || '') && vs?.Codec === 'h264' && audio.every((a) => ['aac', 'mp3', 'opus'].includes(a.Codec));
+  const hevcOk = !!document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L120.B0"');
+  const direct = /mp4|mov|m4v|webm/i.test(r.container || '') && (vs?.Codec === 'h264' || (vs?.Codec === 'hevc' && hevcOk)) && audio.every((a) => ['aac', 'mp3', 'opus', 'alac'].includes(a.Codec));
   let mode = direct ? 'direct' : 'remux';
   let aIdx = Math.max(0, audio.findIndex((a) => a.IsDefault));
   let base = 0;
@@ -902,8 +903,29 @@ async function openPlayer(id) {
 
   const cur = () => base + (video.currentTime || 0);
   const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/iplay/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&api_key=${tok}`);
-  function load(start) {
+  const useHls = !!video.canPlayType('application/vnd.apple.mpegurl');
+  let sid = null;
+  const stopHls = () => { if (sid) { api(`/iplay/play/hls/${sid}/stop`, { method: 'POST', body: {} }).catch(() => {}); sid = null; } };
+  let loadTok = 0;
+  async function load(start) {
     base = mode === 'direct' ? 0 : Math.floor(start);
+    if (mode !== 'direct' && useHls) {
+      const tok2 = ++loadTok;
+      spinner.classList.remove('hidden');
+      stopHls();
+      try {
+        const d = await api(`/iplay/play/${r.id}/hls`, { method: 'POST', body: { mode, start: Math.floor(start), audio: aIdx } });
+        if (tok2 !== loadTok) return api(`/iplay/play/hls/${d.sid}/stop`, { method: 'POST', body: {} }).catch(() => {});
+        sid = d.sid;
+        video.src = d.url;
+      } catch (e) {
+        spinner.classList.add('hidden');
+        if (mode === 'remux') { mode = 'transcode'; toast('Omzetten naar H.264…'); return load(start); }
+        return toast(e.message);
+      }
+      video.play().catch(() => {});
+      return;
+    }
     video.src = src(start);
     if (mode === 'direct' && start > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = start; }, { once: true });
     video.play().catch(() => {});
@@ -926,6 +948,8 @@ async function openPlayer(id) {
   };
   function close(keepSession) {
     report('stop');
+    loadTok++;
+    stopHls();
     clearInterval(timer);
     document.removeEventListener('keydown', keys);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
