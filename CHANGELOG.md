@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.5.1
+- Titels met een NFO-bestand gaan bij de keuze Beide niet meer online; de NFO is dan leidend (handmatig gekoppelde titels blijven online)
+
 ## 0.5.0
 - Speler in de browser: afspelen, hervatten, ondertitels, audio kiezen, intro overslaan en automatisch volgende aflevering; video wordt zo nodig omgezet naar H.264
 - Afleveringenscherm met seizoenen, stills, omschrijvingen en kijkvoortgang

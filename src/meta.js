@@ -5,7 +5,7 @@ import path from 'node:path';
 import { cfg } from './config.js';
 import { db, getSetting } from './db.js';
 import { libMeta, scanHooks } from './scanner.js';
-import { applyMeta } from './titles.js';
+import { applyMeta, refreshLocal } from './titles.js';
 
 const API = process.env.TMDB_BASE || 'https://api.themoviedb.org/3';
 const IMG = process.env.TMDB_IMAGE_BASE || 'https://image.tmdb.org/t/p';
@@ -194,6 +194,7 @@ export async function refreshMetadata({ force = false } = {}) {
   if (!getKey()) return { noKey: true };
   metaState.running = true;
   Object.assign(metaState, { done: 0, found: 0, missing: 0, error: null });
+  try { refreshLocal(); } catch (e) { console.error('[meta]', e); }
   try {
     const cutoff = Date.now() - RETRY_AFTER;
     const rows = db
@@ -206,7 +207,8 @@ export async function refreshMetadata({ force = false } = {}) {
         const mode = libMeta(r.library_id);
         if (mode === 'local') return false;
         // Lokaal eerst: alleen zoeken als er lokaal iets ontbreekt
-        if (mode === 'both' && r.nfo_title && r.nfo_overview && r.image_path) return false;
+        // Heeft de titel een NFO met titel, dan is die leidend en gaat er niets naar het internet
+        if (mode === 'both' && r.nfo_title && !r.tmdb_lock) return false;
         return true;
       });
     metaState.total = rows.length;
