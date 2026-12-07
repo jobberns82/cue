@@ -407,7 +407,7 @@ function libraryDialog(existing) {
         err.hidden = true;
         try {
           const body = { name: nameInput.value, kind: lib.kind, meta: lib.meta, paths: lib.paths };
-          if (existing) await api(`/iplay/api/libraries/${existing.id}`, { method: 'PUT', body });
+          if (existing) { await api(`/iplay/api/libraries/${existing.id}`, { method: 'PUT', body }); imgBust = Date.now(); }
           else await api('/iplay/api/libraries', { method: 'POST', body });
           m.close();
           toast(existing ? 'Bibliotheek opgeslagen' : 'Bibliotheek aangemaakt, scannen gestart');
