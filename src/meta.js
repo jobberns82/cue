@@ -139,7 +139,7 @@ export async function refreshMetadata({ force = false } = {}) {
     const rows = db
       .prepare(
         `SELECT id, type, COALESCE(file_name, name) AS name, year, library_id, nfo_title, nfo_overview, image_path FROM items
-         WHERE type IN ('Movie','Series') ${force ? '' : 'AND tmdb_id IS NULL AND (meta_at IS NULL OR meta_at < ?)'} ORDER BY name`,
+         WHERE type IN ('Movie','Series') ${force ? '' : 'AND ((tmdb_id IS NULL AND (meta_at IS NULL OR meta_at < ?)) OR (tmdb_id IS NOT NULL AND tmdb_json IS NULL))'} ORDER BY name`,
       )
       .all(...(force ? [] : [cutoff]))
       .filter((r) => {
@@ -190,9 +190,18 @@ export async function refreshMetadata({ force = false } = {}) {
             if (det.genres.length) names = det.genres;
             overview = det.overview || overview;
             json = JSON.stringify(det.json);
+            if (!overview) {
+              // Geen Nederlandse omschrijving bij TMDB: val terug op Engels
+              try {
+                const en = await tmdb(`/${kind}/${hit.id}`, { language: 'en-US' });
+                overview = en.overview || null;
+                if (!det.json.tagline && en.tagline) json = JSON.stringify({ ...det.json, tagline: en.tagline });
+              } catch {}
+            }
           } catch (e) {
             if (/sleutel/.test(e.message)) throw e;
             console.warn(`[meta] details van ${row.name} niet opgehaald: ${e.message}`);
+            json = '{}';
           }
           set.run(hit.id, (isMovie ? hit.title : hit.name) || null, (isMovie ? hit.original_title : hit.original_name) || null, overview, names.length ? JSON.stringify(names) : null, hit.vote_average || null, poster, back, json, Date.now(), row.id);
           metaState.found++;

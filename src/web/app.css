@@ -292,7 +292,7 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .dv-meta b { font-weight: 700; }
 .dv-meta .jr { font-weight: 300; }
 .dv-meta .kw { background: var(--grad); color: #fff; font-weight: 700; font-size: 0.8rem; padding: 2px 8px; border-radius: 6px; }
-.dv-meta .qb { font-size: 0.95rem; font-weight: 800; letter-spacing: 0.03em; padding: 3px 12px; border-radius: 7px; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid var(--accent); color: var(--accent); }
+.dv-meta .qb { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.03em; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid var(--accent); color: var(--accent); }
 .dv-meta .qb.hdr { border-color: #ff3fa4; color: #ff3fa4; background: color-mix(in srgb, #ff3fa4 14%, transparent); }
 .dv-file summary { cursor: pointer; font-size: 1.15rem; font-weight: 700; padding: 6px 0; }
 .dv-file[open] summary { margin-bottom: 12px; }
