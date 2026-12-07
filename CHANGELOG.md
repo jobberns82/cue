@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.4.3
+- Reparatie van de bouwstap voor het Docker-image (versietag)
+
 ## 0.4.2
 - Kwaliteit (bijvoorbeeld 4K Dolby Vision) als gewone tekst op de regel naast duur en leeftijd
 
