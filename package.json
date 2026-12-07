@@ -1,0 +1,16 @@
+{
+  "name": "iplay",
+  "version": "0.1.0",
+  "description": "iPlay: eigen mediaserver die de Jellyfin-API spreekt, zonder externe pakketten",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

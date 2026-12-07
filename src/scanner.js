@@ -1,0 +1,294 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { cfg, md5, TICKS } from './config.js';
+import { db } from './db.js';
+
+const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
+const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
+
+export const libraries = cfg.libraries.map((l) => ({ ...l, id: md5('library:' + l.name) }));
+
+// ---------- Namen ontleden ----------
+
+const QUALITY = /\b(2160p|1080p|720p|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|web-?dl|webrip|hdtv|dvdrip|x264|x265|h\.?264|h\.?265|hevc|hdr10?|dv|remux|proper|repack|extended|unrated|dutch|nl)\b.*$/i;
+
+function clean(s) {
+  let t = s;
+  if (!/\s/.test(t)) t = t.replace(/[._]+/g, ' ');
+  t = t.replace(QUALITY, '').replace(/[\s._-]+$/g, '').replace(/\s+/g, ' ').trim();
+  return t;
+}
+
+export function parseMovieName(file) {
+  const base = path.basename(file, path.extname(file));
+  const m = base.match(/^(.*?)[\s._(\[-]+((?:19|20)\d{2})(?:[\s._)\]-]|$)/);
+  if (m && clean(m[1])) return { title: clean(m[1]), year: Number(m[2]) };
+  return { title: clean(base) || base, year: null };
+}
+
+export function parseSeriesFolder(name) {
+  const m = name.match(/^(.*?)[\s._]*[(\[]((?:19|20)\d{2})[)\]]\s*$/);
+  if (m) return { title: m[1].trim(), year: Number(m[2]) };
+  return { title: name.trim(), year: null };
+}
+
+export function parseEpisode(file, seasonFromDir) {
+  const base = path.basename(file, path.extname(file));
+  let m = base.match(/[Ss](\d{1,2})[\s._-]*[Ee](\d{1,3})(?:[\s._-]*[Ee]?(\d{1,3}))?/);
+  let season, episode, rest;
+  if (m) {
+    season = Number(m[1]);
+    episode = Number(m[2]);
+    rest = base.slice(m.index + m[0].length);
+  } else if ((m = base.match(/(?:^|[\s._-])(\d{1,2})x(\d{2,3})(?:[\s._-]|$)/))) {
+    season = Number(m[1]);
+    episode = Number(m[2]);
+    rest = base.slice(m.index + m[0].length);
+  } else if (seasonFromDir != null && (m = base.match(/(?:^|[\s._-])[Ee]?(\d{1,3})(?:[\s._-]|$)/))) {
+    season = seasonFromDir;
+    episode = Number(m[1]);
+    rest = base.slice(m.index + m[0].length);
+  } else {
+    return { season: seasonFromDir ?? 1, episode: null, title: clean(base) || base };
+  }
+  const title = clean(rest.replace(/^[\s._-]+/, ''));
+  return { season: season ?? seasonFromDir ?? 1, episode, title: title || `Aflevering ${episode}` };
+}
+
+const seasonFromDirName = (name) => {
+  if (/^(specials?|extras?)$/i.test(name)) return 0;
+  const m = name.match(/^(?:season|seizoen|s)[\s._-]*(\d{1,2})$/i);
+  return m ? Number(m[1]) : null;
+};
+
+// ---------- Hulpjes ----------
+
+function walk(dir, out = []) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const e of entries) {
+    if (e.name.startsWith('.')) continue;
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) walk(full, out);
+    else if (e.isFile() && VIDEO_EXT.has(path.extname(e.name).toLowerCase())) out.push(full);
+  }
+  return out;
+}
+
+function findImage(dir, names) {
+  for (const n of names) {
+    for (const ext of IMAGE_EXT) {
+      const p = path.join(dir, n + ext);
+      if (fs.existsSync(p)) return p;
+    }
+  }
+  return null;
+}
+
+function probe(file) {
+  return new Promise((resolve) => {
+    execFile(
+      'ffprobe',
+      ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', file],
+      { maxBuffer: 16 * 1024 * 1024, timeout: 60_000 },
+      (err, stdout) => {
+        if (err) return resolve(null);
+        try {
+          resolve(JSON.parse(stdout));
+        } catch {
+          resolve(null);
+        }
+      },
+    );
+  });
+}
+
+function mapStreams(info) {
+  if (!info) return [];
+  const streams = [];
+  let index = 0;
+  for (const s of info.streams || []) {
+    const type = s.codec_type === 'video' ? 'Video' : s.codec_type === 'audio' ? 'Audio' : s.codec_type === 'subtitle' ? 'Subtitle' : null;
+    if (!type) continue;
+    if (type === 'Video' && s.disposition?.attached_pic) continue;
+    const lang = s.tags?.language && s.tags.language !== 'und' ? s.tags.language : undefined;
+    const st = {
+      Index: index++,
+      Type: type,
+      Codec: s.codec_name,
+      Language: lang,
+      IsDefault: !!s.disposition?.default,
+      IsForced: !!s.disposition?.forced,
+      IsExternal: false,
+      Title: s.tags?.title,
+    };
+    if (type === 'Video') {
+      st.Width = s.width;
+      st.Height = s.height;
+      st.BitRate = s.bit_rate ? Number(s.bit_rate) : undefined;
+      st.Profile = s.profile;
+      st.Level = s.level;
+      st.PixelFormat = s.pix_fmt;
+      st.BitDepth = s.bits_per_raw_sample ? Number(s.bits_per_raw_sample) : s.pix_fmt?.includes('10') ? 10 : 8;
+      st.AverageFrameRate = s.avg_frame_rate && s.avg_frame_rate !== '0/0' ? eval01(s.avg_frame_rate) : undefined;
+      st.RealFrameRate = st.AverageFrameRate;
+      st.AspectRatio = s.display_aspect_ratio;
+      st.VideoRange = s.color_transfer === 'smpte2084' || s.color_transfer === 'arib-std-b67' ? 'HDR' : 'SDR';
+      st.VideoRangeType = s.color_transfer === 'smpte2084' ? 'HDR10' : s.color_transfer === 'arib-std-b67' ? 'HLG' : 'SDR';
+      for (const sd of s.side_data_list || []) {
+        if (sd.side_data_type === 'DOVI configuration record') {
+          st.VideoRange = 'HDR';
+          st.VideoRangeType = 'DOVI';
+          st.DvProfile = sd.dv_profile;
+          st.DvLevel = sd.dv_level;
+        }
+      }
+      st.DisplayTitle = [s.height ? `${s.height}p` : null, s.codec_name?.toUpperCase(), st.VideoRangeType !== 'SDR' ? st.VideoRangeType : null].filter(Boolean).join(' ');
+    } else if (type === 'Audio') {
+      st.Channels = s.channels;
+      st.ChannelLayout = s.channel_layout;
+      st.SampleRate = s.sample_rate ? Number(s.sample_rate) : undefined;
+      st.BitRate = s.bit_rate ? Number(s.bit_rate) : undefined;
+      st.DisplayTitle = [lang?.toUpperCase(), s.codec_name?.toUpperCase(), s.channel_layout].filter(Boolean).join(' ');
+    } else {
+      st.DisplayTitle = [lang?.toUpperCase(), s.codec_name?.toUpperCase()].filter(Boolean).join(' ');
+    }
+    streams.push(st);
+  }
+  return streams;
+}
+
+function eval01(frac) {
+  const [a, b] = frac.split('/').map(Number);
+  return b ? Math.round((a / b) * 1000) / 1000 : undefined;
+}
+
+const sortName = (s) => s.toLowerCase().replace(/^(the|een|de|het|a|an)\s+/i, '');
+
+// ---------- Scannen ----------
+
+let scanning = false;
+
+export async function scanAll() {
+  if (scanning) return { skipped: true };
+  scanning = true;
+  const started = Date.now();
+  const stats = { added: 0, updated: 0, removed: 0 };
+  try {
+    const runId = started;
+    for (const lib of libraries) {
+      if (!fs.existsSync(lib.path)) {
+        console.warn(`[scan] Map bestaat niet: ${lib.path}`);
+        continue;
+      }
+      if (lib.kind === 'tvshows') await scanTv(lib, runId, stats);
+      else await scanMovies(lib, runId, stats);
+      const res = db.prepare('DELETE FROM items WHERE library_id = ? AND seen <> ?').run(lib.id, runId);
+      stats.removed += Number(res.changes);
+    }
+    console.log(`[scan] klaar in ${((Date.now() - started) / 1000).toFixed(1)}s`, stats);
+  } finally {
+    scanning = false;
+  }
+  return stats;
+}
+
+const upsert = db.prepare(`
+INSERT INTO items (id,type,parent_id,library_id,series_id,season_id,name,sort_name,year,season,episode,path,container,size,bitrate,runtime_ticks,streams,image_path,backdrop_path,added,mtime,seen)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+ON CONFLICT(id) DO UPDATE SET
+  type=excluded.type, parent_id=excluded.parent_id, library_id=excluded.library_id, series_id=excluded.series_id,
+  season_id=excluded.season_id, name=excluded.name, sort_name=excluded.sort_name, year=excluded.year,
+  season=excluded.season, episode=excluded.episode, path=excluded.path, container=excluded.container,
+  size=excluded.size, bitrate=excluded.bitrate, runtime_ticks=excluded.runtime_ticks, streams=excluded.streams,
+  image_path=excluded.image_path, backdrop_path=excluded.backdrop_path, mtime=excluded.mtime, seen=excluded.seen
+`);
+
+const existing = db.prepare('SELECT mtime, size, added, streams, runtime_ticks, bitrate, container FROM items WHERE id = ?');
+
+async function fileFacts(file) {
+  const st = fs.statSync(file);
+  const id = md5('file:' + file);
+  const old = existing.get(id);
+  const mtime = Math.floor(st.mtimeMs);
+  if (old && old.mtime === mtime && old.size === st.size && old.streams) {
+    return { id, st, mtime, added: old.added, streams: old.streams, runtime: old.runtime_ticks, bitrate: old.bitrate, container: old.container, isNew: false };
+  }
+  const info = await probe(file);
+  const streams = JSON.stringify(mapStreams(info));
+  const dur = info?.format?.duration ? Math.round(Number(info.format.duration) * TICKS) : null;
+  const bitrate = info?.format?.bit_rate ? Number(info.format.bit_rate) : null;
+  const container = path.extname(file).slice(1).toLowerCase();
+  return { id, st, mtime, added: old?.added || Date.now(), streams, runtime: dur, bitrate, container, isNew: !old };
+}
+
+async function scanMovies(lib, runId, stats) {
+  const files = walk(lib.path);
+  for (const file of files) {
+    const f = await fileFacts(file);
+    const { title, year } = parseMovieName(file);
+    const dir = path.dirname(file);
+    const base = path.basename(file, path.extname(file));
+    const image = findImage(dir, [base + '-poster', base, 'poster', 'folder', 'cover', 'movie']);
+    const backdrop = findImage(dir, [base + '-fanart', 'fanart', 'backdrop', 'background']);
+    upsert.run(f.id, 'Movie', lib.id, lib.id, null, null, title, sortName(title), year, null, null, file, f.container, f.st.size, f.bitrate, f.runtime, f.streams, image, backdrop, f.added, f.mtime, runId);
+    f.isNew ? stats.added++ : null;
+  }
+}
+
+async function scanTv(lib, runId, stats) {
+  const files = walk(lib.path);
+  const seriesSeen = new Map();
+  for (const file of files) {
+    const rel = path.relative(lib.path, file).split(path.sep);
+    if (rel.length < 2) continue; // losse bestanden direct in de map worden overgeslagen
+    const seriesDir = path.join(lib.path, rel[0]);
+    const { title: seriesTitle, year: seriesYear } = parseSeriesFolder(rel[0]);
+    const seriesId = md5('series:' + lib.id + ':' + rel[0]);
+
+    let seasonDirNum = null;
+    for (const part of rel.slice(1, -1)) {
+      const n = seasonFromDirName(part);
+      if (n != null) seasonDirNum = n;
+    }
+    const ep = parseEpisode(file, seasonDirNum);
+    const seasonNum = ep.season;
+    const seasonId = md5('season:' + seriesId + ':' + seasonNum);
+
+    if (!seriesSeen.has(seriesId)) {
+      const poster = findImage(seriesDir, ['poster', 'folder', 'cover', 'show']);
+      const backdrop = findImage(seriesDir, ['fanart', 'backdrop', 'background']);
+      seriesSeen.set(seriesId, { dir: seriesDir, seasons: new Set() });
+      upsert.run(seriesId, 'Series', lib.id, lib.id, null, null, seriesTitle, sortName(seriesTitle), seriesYear, null, null, seriesDir, null, null, null, null, null, poster, backdrop, Date.now(), 0, runId);
+    }
+    const s = seriesSeen.get(seriesId);
+    if (!s.seasons.has(seasonNum)) {
+      s.seasons.add(seasonNum);
+      const name = seasonNum === 0 ? 'Specials' : `Seizoen ${seasonNum}`;
+      const seasonDir = path.dirname(file);
+      const poster =
+        findImage(seasonDir, [`season${String(seasonNum).padStart(2, '0')}-poster`, 'poster', 'folder']) ||
+        findImage(seriesDir, [`season${String(seasonNum).padStart(2, '0')}-poster`]);
+      upsert.run(seasonId, 'Season', seriesId, lib.id, seriesId, null, name, String(seasonNum).padStart(3, '0'), null, seasonNum, null, seasonDir, null, null, null, null, null, poster, null, Date.now(), 0, runId);
+    }
+
+    const f = await fileFacts(file);
+    const dir = path.dirname(file);
+    const base = path.basename(file, path.extname(file));
+    const thumb = findImage(dir, [base + '-thumb', base]);
+    upsert.run(f.id, 'Episode', seasonId, lib.id, seriesId, seasonId, ep.title, sortName(ep.title), null, seasonNum, ep.episode, file, f.container, f.st.size, f.bitrate, f.runtime, f.streams, thumb, null, f.added, f.mtime, runId);
+    f.isNew ? stats.added++ : null;
+  }
+}
+
+export function startScheduler() {
+  scanAll().catch((e) => console.error('[scan] fout', e));
+  if (cfg.scanMinutes > 0) {
+    setInterval(() => scanAll().catch((e) => console.error('[scan] fout', e)), cfg.scanMinutes * 60_000).unref();
+  }
+}

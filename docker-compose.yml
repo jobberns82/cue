@@ -1,0 +1,19 @@
+services:
+  iplay:
+    image: ghcr.io/jobberns82/iplay:latest
+    container_name: iplay
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    environment:
+      SERVER_NAME: iPlay
+      ADMIN_USER: job
+      ADMIN_PASSWORD: kies-een-wachtwoord
+      # Naam=pad:soort, gescheiden door puntkomma. Soort is movies of tvshows.
+      LIBRARIES: "Films=/media/films:movies;Series=/media/series:tvshows"
+      SCAN_INTERVAL_MIN: "30"
+    volumes:
+      - /DATA/AppData/iplay:/data
+      # Pas deze twee paden aan naar je eigen mappen. Alleen lezen is genoeg.
+      - /media/Media/Films:/media/films:ro
+      - /media/Media/Series:/media/series:ro

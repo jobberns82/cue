@@ -1,0 +1,188 @@
+// Rooktest: maakt kleine testbestanden, start de server en controleert de belangrijkste API-aanroepen.
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'iplay-test-'));
+const media = path.join(root, 'media');
+const data = path.join(root, 'data');
+const port = 18096;
+const base = `http://127.0.0.1:${port}`;
+
+function clip(file, seconds = 4) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `testsrc=size=320x180:rate=25:duration=${seconds}`, '-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}`, '-shortest', '-pix_fmt', 'yuv420p', file]);
+}
+
+clip(path.join(media, 'films', 'Test Film (2020)', 'Test Film (2020).mp4'));
+clip(path.join(media, 'films', 'Another.Movie.2018.1080p.BluRay.x264.mkv'));
+clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S01E01 - Pilot.mp4'));
+clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S01E02 - Tweede.mp4'));
+clip(path.join(media, 'series', 'Test Show (2019)', 'Season 02', 'Test.Show.S02E01.mkv'));
+
+const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.js'], {
+  env: { ...process.env, PORT: String(port), DATA_DIR: data, ADMIN_USER: 'job', ADMIN_PASSWORD: 'geheim', SCAN_INTERVAL_MIN: '0',
+    LIBRARIES: `Films=${path.join(media, 'films')}:movies;Series=${path.join(media, 'series')}:tvshows` },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let log = '';
+server.stdout.on('data', (d) => (log += d));
+server.stderr.on('data', (d) => (log += d));
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const AUTH = 'MediaBrowser Client="Test", Device="Test", DeviceId="t1", Version="1.0"';
+let token = '';
+const api = async (p, opts = {}) => {
+  const res = await fetch(base + p, {
+    ...opts,
+    headers: { 'X-Emby-Authorization': AUTH + (token ? `, Token="${token}"` : ''), 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  return res;
+};
+const json = async (p, opts) => (await api(p, opts)).json();
+
+let passed = 0;
+const ok = (name) => {
+  passed++;
+  console.log(`  ok  ${name}`);
+};
+
+try {
+  for (let i = 0; i < 50; i++) {
+    try {
+      if ((await fetch(base + '/System/Info/Public')).ok) break;
+    } catch {}
+    await sleep(200);
+  }
+
+  const pub = await json('/System/Info/Public');
+  assert.equal(pub.ServerName, 'iPlay');
+  assert.match(pub.Id, /^[0-9a-f]{32}$/);
+  ok('System/Info/Public');
+
+  assert.equal((await api('/Users/Me')).status, 401);
+  ok('zonder token geen toegang');
+
+  assert.equal((await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'fout' } })).status, 401);
+  const auth = await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim' } });
+  assert.ok(auth.AccessToken);
+  token = auth.AccessToken;
+  assert.equal(auth.User.Policy.IsAdministrator, true);
+  ok('inloggen');
+
+  // wachten tot de scan klaar is
+  let movies;
+  for (let i = 0; i < 100; i++) {
+    movies = await json('/Items?IncludeItemTypes=Movie&Recursive=true');
+    if (movies.TotalRecordCount >= 2) break;
+    await sleep(300);
+  }
+  assert.equal(movies.TotalRecordCount, 2);
+  const names = movies.Items.map((m) => m.Name).sort();
+  assert.deepEqual(names, ['Another Movie', 'Test Film']);
+  assert.equal(movies.Items.find((m) => m.Name === 'Test Film').ProductionYear, 2020);
+  ok('films gescand en namen ontleed');
+
+  const views = await json('/UserViews');
+  assert.equal(views.Items.length, 2);
+  assert.deepEqual(views.Items.map((v) => v.CollectionType).sort(), ['movies', 'tvshows']);
+  ok('bibliotheken (UserViews)');
+
+  const tvLib = views.Items.find((v) => v.CollectionType === 'tvshows');
+  let series;
+  for (let i = 0; i < 100; i++) {
+    series = await json(`/Items?ParentId=${tvLib.Id}`);
+    if (series.TotalRecordCount >= 1) break;
+    await sleep(300);
+  }
+  assert.equal(series.Items[0].Name, 'Test Show');
+  assert.equal(series.Items[0].Type, 'Series');
+  const showId = series.Items[0].Id;
+  ok('serie gevonden');
+
+  // wachten tot alle afleveringen gescand zijn
+  let eps;
+  for (let i = 0; i < 100; i++) {
+    eps = await json(`/Shows/${showId}/Episodes`);
+    if (eps.TotalRecordCount >= 3) break;
+    await sleep(300);
+  }
+  const seasons = await json(`/Shows/${showId}/Seasons`);
+  assert.deepEqual(seasons.Items.map((s) => s.IndexNumber), [1, 2]);
+  assert.equal(eps.TotalRecordCount, 3);
+  assert.equal(eps.Items[0].Name, 'Pilot');
+  assert.equal(eps.Items[0].IndexNumber, 1);
+  assert.equal(eps.Items[0].ParentIndexNumber, 1);
+  ok('seizoenen en afleveringen');
+
+  const film = movies.Items.find((m) => m.Name === 'Test Film');
+  assert.ok(film.RunTimeTicks > 30_000_000);
+  assert.ok(film.MediaSources[0].MediaStreams.some((s) => s.Type === 'Video' && s.Width === 320));
+  assert.ok(film.MediaSources[0].MediaStreams.some((s) => s.Type === 'Audio'));
+  ok('ffprobe-gegevens (duur, video en audio)');
+
+  const info = await json(`/Items/${film.Id}/PlaybackInfo`, { method: 'POST', body: {} });
+  assert.equal(info.MediaSources[0].SupportsDirectPlay, true);
+  ok('PlaybackInfo');
+
+  const full = await api(`/Videos/${film.Id}/stream?static=true`);
+  const fullBuf = Buffer.from(await full.arrayBuffer());
+  assert.equal(full.status, 200);
+  assert.equal(full.headers.get('accept-ranges'), 'bytes');
+  const part = await api(`/Videos/${film.Id}/stream?static=true`, { headers: { Range: 'bytes=100-199' } });
+  assert.equal(part.status, 206);
+  assert.equal(part.headers.get('content-range'), `bytes 100-199/${fullBuf.length}`);
+  assert.equal(Buffer.from(await part.arrayBuffer()).length, 100);
+  const tail = await api(`/Videos/${film.Id}/stream`, { headers: { Range: 'bytes=-50' } });
+  assert.equal(Buffer.from(await tail.arrayBuffer()).length, 50);
+  ok('afspelen met Range (200, 206, laatste bytes)');
+
+  const img = await fetch(`${base}/Items/${film.Id}/Images/Primary`);
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  ok('afbeelding (gegenereerd uit video)');
+
+  // voortgang
+  await api('/Sessions/Playing/Progress', { method: 'POST', body: { ItemId: film.Id, PositionTicks: 10_000_000 } });
+  let resume = await json('/UserItems/Resume');
+  assert.equal(resume.Items.length, 1);
+  assert.equal(resume.Items[0].UserData.PlaybackPositionTicks, 10_000_000);
+  ok('verder kijken (Resume)');
+
+  await api('/Sessions/Playing/Stopped', { method: 'POST', body: { ItemId: film.Id, PositionTicks: film.RunTimeTicks - 1000 } });
+  resume = await json('/UserItems/Resume');
+  assert.equal(resume.Items.length, 0);
+  const after = await json(`/Items/${film.Id}`);
+  assert.equal(after.UserData.Played, true);
+  ok('gekeken-status na bijna einde');
+
+  await api(`/UserPlayedItems/${eps.Items[0].Id}`, { method: 'POST' });
+  const next = await json('/Shows/NextUp');
+  assert.equal(next.Items[0].Name, 'Tweede');
+  ok('volgende aflevering (NextUp)');
+
+  const unplayed = await json('/Items?IncludeItemTypes=Movie&Recursive=true&Filters=IsUnplayed');
+  assert.equal(unplayed.TotalRecordCount, 1);
+  const latestRes = await json(`/Items/Latest?ParentId=${views.Items.find((v) => v.CollectionType === 'movies').Id}`);
+  assert.equal(latestRes.length, 2);
+  ok('filters en Latest');
+
+  const search = await json('/Items?Recursive=true&SearchTerm=another');
+  assert.equal(search.TotalRecordCount, 1);
+  ok('zoeken');
+
+  assert.equal((await api('/Library/Refresh', { method: 'POST' })).status, 204);
+  ok('bibliotheek verversen');
+
+  console.log(`\n${passed} controles geslaagd`);
+} catch (e) {
+  console.error('\nMISLUKT:', e.message);
+  console.error('--- serverlog ---\n' + log);
+  process.exitCode = 1;
+} finally {
+  server.kill();
+  fs.rmSync(root, { recursive: true, force: true });
+}
