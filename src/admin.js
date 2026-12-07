@@ -6,6 +6,7 @@ import { db, createUser, setPassword, setSetting } from './db.js';
 import { libraries, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
 import { getKey, metaState, refreshMetadata } from './meta.js';
+import { applyMeta, getTitleMode, refreshLocal } from './titles.js';
 
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
 const started = Date.now();
@@ -35,7 +36,7 @@ export function registerAdmin({ route, send }) {
     const libs = libraries.map((l) => {
       const q = (type) => db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ? AND type = ?').get(l.id, type).n;
       const size = db.prepare("SELECT COALESCE(SUM(size),0) AS s FROM items WHERE library_id = ? AND type IN ('Movie','Episode')").get(l.id).s;
-      return { id: l.id, name: l.name, kind: l.kind, paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
+      return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
     });
     const devices = db
       .prepare(
@@ -133,7 +134,9 @@ export function registerAdmin({ route, send }) {
       }
       if (!clean.includes(p)) clean.push(p);
     }
-    return { name, kind, paths: clean };
+    const meta = body.meta ?? existing?.meta ?? 'both';
+    if (!['both', 'local', 'online'].includes(meta)) return { error: 'Kies lokaal, online of beide voor de informatie' };
+    return { name, kind, paths: clean, meta };
   }
 
   A('POST', /^\/iplay\/api\/libraries$/, (c) => {
@@ -142,7 +145,7 @@ export function registerAdmin({ route, send }) {
     const v = validateLibrary(c.body);
     if (v.error) return fail(c, v.error);
     const id = md5('library:' + v.name);
-    db.prepare('INSERT INTO libraries (id,name,kind,paths,created) VALUES (?,?,?,?,?)').run(id, v.name, v.kind, JSON.stringify(v.paths), Date.now());
+    db.prepare('INSERT INTO libraries (id,name,kind,paths,created,meta) VALUES (?,?,?,?,?,?)').run(id, v.name, v.kind, JSON.stringify(v.paths), Date.now(), v.meta);
     loadLibraries();
     console.log(`[iplay] Bibliotheek aangemaakt: ${v.name}`);
     requestScan();
@@ -153,14 +156,20 @@ export function registerAdmin({ route, send }) {
     const id = normId(c.m[1]);
     const row = db.prepare('SELECT * FROM libraries WHERE id = ?').get(id);
     if (!row) return fail(c, 'Bibliotheek niet gevonden', 404);
-    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths) };
+    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths), meta: row.meta || 'both' };
     const v = validateLibrary(c.body, existing, id);
     if (v.error) return fail(c, v.error);
     const dup = db.prepare('SELECT id FROM libraries WHERE name = ? AND id <> ?').get(v.name, id);
     if (dup) return fail(c, 'Er is al een bibliotheek met deze naam', 409);
     if (v.kind !== row.kind) db.prepare('DELETE FROM items WHERE library_id = ?').run(id);
-    db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), id);
+    db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ?, meta = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), v.meta, id);
     loadLibraries();
+    if (v.meta !== (row.meta || 'both')) {
+      // Direct zichtbaar maken wat de nieuwe keuze betekent, daarna eventueel online aanvullen
+      refreshLocal();
+      applyMeta();
+      if (v.meta !== 'local') refreshMetadata().catch((e) => console.error('[meta]', e));
+    }
     requestScan();
     send(c.res, 200, { id });
   });
@@ -192,7 +201,7 @@ export function registerAdmin({ route, send }) {
       audio: audio.map((a) => [a.Language, a.Codec, a.ChannelLayout].filter(Boolean).join(' ')).join(', '),
       subtitles: streams.filter((s) => s.Type === 'Subtitle').length,
       size: r.size, added: r.added, path: r.path,
-      overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null, hasPoster: !!(r.image_path || r.tmdb_poster),
+      fileName: r.file_name || r.name, originalTitle: r.nfo_orig || r.tmdb_orig || null, overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null, hasPoster: !!(r.image_path || r.tmdb_poster),
     };
   }
 
@@ -217,8 +226,8 @@ export function registerAdmin({ route, send }) {
       args.push(c.q.type);
     }
     if (c.q.q) {
-      where.push('i.name LIKE ?');
-      args.push(`%${c.q.q}%`);
+      where.push('(i.name LIKE ? OR i.file_name LIKE ? OR i.nfo_orig LIKE ? OR i.tmdb_orig LIKE ?)');
+      args.push(`%${c.q.q}%`, `%${c.q.q}%`, `%${c.q.q}%`, `%${c.q.q}%`);
     }
     const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
     const col = SORT[c.q.sort] || SORT.name;
@@ -298,7 +307,7 @@ export function registerAdmin({ route, send }) {
   // ---------- Instellingen ----------
 
   A('GET', /^\/iplay\/api\/settings$/, (c) =>
-    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, browseRoots: roots, hasTmdbKey: !!getKey() }),
+    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, browseRoots: roots, hasTmdbKey: !!getKey(), titleMode: getTitleMode() }),
   );
 
   A('POST', /^\/iplay\/api\/meta\/refresh$/, (c) => {
@@ -326,6 +335,11 @@ export function registerAdmin({ route, send }) {
       setSetting('tmdbKey', k);
       if (k) refreshMetadata().catch((e) => console.error('[meta]', e));
     }
-    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, hasTmdbKey: !!getKey() });
+    if (c.body.titleMode !== undefined) {
+      if (!['nl', 'original', 'file'].includes(c.body.titleMode)) return fail(c, 'Kies Nederlands, origineel of bestandsnaam');
+      setSetting('titleMode', c.body.titleMode);
+      applyMeta();
+    }
+    send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, hasTmdbKey: !!getKey(), titleMode: getTitleMode() });
   });
 }

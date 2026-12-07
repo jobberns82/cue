@@ -86,9 +86,17 @@ CREATE TABLE IF NOT EXISTS userdata (
 // Kolommen voor metadata (TMDB), toegevoegd aan bestaande databases
 {
   const have = new Set(db.prepare('PRAGMA table_info(items)').all().map((c) => c.name));
-  for (const [col, type] of [['overview', 'TEXT'], ['genres', 'TEXT'], ['rating', 'REAL'], ['tmdb_id', 'INTEGER'], ['tmdb_poster', 'TEXT'], ['tmdb_backdrop', 'TEXT'], ['meta_at', 'INTEGER']]) {
+  for (const [col, type] of [['overview', 'TEXT'], ['genres', 'TEXT'], ['rating', 'REAL'], ['tmdb_id', 'INTEGER'], ['tmdb_poster', 'TEXT'], ['tmdb_backdrop', 'TEXT'], ['meta_at', 'INTEGER'],
+    ['file_name', 'TEXT'], ['disp_name', 'TEXT'], ['disp_sort', 'TEXT'], ['nfo_title', 'TEXT'], ['nfo_orig', 'TEXT'], ['nfo_overview', 'TEXT'],
+    ['nfo_genres', 'TEXT'], ['nfo_rating', 'REAL'], ['nfo_mtime', 'INTEGER'], ['tmdb_title', 'TEXT'], ['tmdb_orig', 'TEXT'],
+    ['tmdb_overview', 'TEXT'], ['tmdb_genres', 'TEXT'], ['tmdb_rating', 'REAL']]) {
     if (!have.has(col)) db.exec(`ALTER TABLE items ADD COLUMN ${col} ${type}`);
   }
+}
+
+{
+  const have = new Set(db.prepare('PRAGMA table_info(libraries)').all().map((c) => c.name));
+  if (!have.has('meta')) db.exec("ALTER TABLE libraries ADD COLUMN meta TEXT DEFAULT 'both'");
 }
 
 // ---------- Gebruikers ----------

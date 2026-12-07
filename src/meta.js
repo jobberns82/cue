@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './config.js';
 import { db, getSetting } from './db.js';
-import { scanHooks } from './scanner.js';
+import { libMeta, scanHooks } from './scanner.js';
+import { applyMeta } from './titles.js';
 
 const API = process.env.TMDB_BASE || 'https://api.themoviedb.org/3';
 const IMG = process.env.TMDB_IMAGE_BASE || 'https://image.tmdb.org/t/p';
@@ -80,15 +81,22 @@ export async function refreshMetadata({ force = false } = {}) {
     const cutoff = Date.now() - RETRY_AFTER;
     const rows = db
       .prepare(
-        `SELECT id, type, name, year FROM items WHERE type IN ('Movie','Series') AND tmdb_id IS NULL
-         ${force ? '' : 'AND (meta_at IS NULL OR meta_at < ?)'} ORDER BY name`,
+        `SELECT id, type, COALESCE(file_name, name) AS name, year, library_id, nfo_title, nfo_overview, image_path FROM items
+         WHERE type IN ('Movie','Series') ${force ? '' : 'AND tmdb_id IS NULL AND (meta_at IS NULL OR meta_at < ?)'} ORDER BY name`,
       )
-      .all(...(force ? [] : [cutoff]));
+      .all(...(force ? [] : [cutoff]))
+      .filter((r) => {
+        const mode = libMeta(r.library_id);
+        if (mode === 'local') return false;
+        // Lokaal eerst: alleen zoeken als er lokaal iets ontbreekt
+        if (mode === 'both' && r.nfo_title && r.nfo_overview && r.image_path) return false;
+        return true;
+      });
     metaState.total = rows.length;
     if (!rows.length) return { total: 0 };
     const genres = await genreMap();
     const set = db.prepare(
-      `UPDATE items SET tmdb_id=?, overview=?, genres=?, rating=?, tmdb_poster=?, tmdb_backdrop=?, meta_at=? WHERE id=?`,
+      `UPDATE items SET tmdb_id=?, tmdb_title=?, tmdb_orig=?, tmdb_overview=?, tmdb_genres=?, tmdb_rating=?, tmdb_poster=?, tmdb_backdrop=?, meta_at=? WHERE id=?`,
     );
     const miss = db.prepare('UPDATE items SET meta_at=? WHERE id=?');
     for (const row of rows) {
@@ -113,7 +121,7 @@ export async function refreshMetadata({ force = false } = {}) {
           const poster = await download('w500', hit.poster_path, `${kind}-${hit.id}-p.jpg`);
           const back = await download('w1280', hit.backdrop_path, `${kind}-${hit.id}-b.jpg`);
           const names = (hit.genre_ids || []).map((g) => genres.get(`${kind}:${g}`)).filter(Boolean);
-          set.run(hit.id, hit.overview || null, JSON.stringify(names), hit.vote_average || null, poster, back, Date.now(), row.id);
+          set.run(hit.id, (isMovie ? hit.title : hit.name) || null, (isMovie ? hit.original_title : hit.original_name) || null, hit.overview || null, names.length ? JSON.stringify(names) : null, hit.vote_average || null, poster, back, Date.now(), row.id);
           metaState.found++;
         }
       } catch (e) {
@@ -131,6 +139,7 @@ export async function refreshMetadata({ force = false } = {}) {
     console.error(`[meta] ${e.message}`);
     return { error: e.message };
   } finally {
+    try { applyMeta(); } catch (e) { console.error('[meta]', e); }
     metaState.running = false;
     metaState.finishedAt = Date.now();
   }

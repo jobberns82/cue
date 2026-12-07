@@ -10,10 +10,13 @@ const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 // Bibliotheken staan in de database en worden live bijgehouden in deze lijst
 export const libraries = [];
 
+// both = lokaal eerst en aanvullen via TMDB, local = alleen lokaal, online = alleen TMDB
+export const libMeta = (libraryId) => libraries.find((l) => l.id === libraryId)?.meta || 'both';
+
 export function loadLibraries() {
   const rows = db.prepare('SELECT * FROM libraries ORDER BY created, name').all();
   libraries.length = 0;
-  for (const r of rows) libraries.push({ id: r.id, name: r.name, kind: r.kind, paths: JSON.parse(r.paths) });
+  for (const r of rows) libraries.push({ id: r.id, name: r.name, kind: r.kind, paths: JSON.parse(r.paths), meta: r.meta || 'both' });
 }
 
 // Bij de eerste start nemen we LIBRARIES uit de omgeving over. Dezelfde naam meerdere keer geeft één bibliotheek.
@@ -205,7 +208,7 @@ function eval01(frac) {
   return b ? Math.round((a / b) * 1000) / 1000 : undefined;
 }
 
-const sortName = (s) => s.toLowerCase().replace(/^(the|een|de|het|a|an)\s+/i, '');
+export const sortName = (s) => s.toLowerCase().replace(/^(the|een|de|het|a|an)\s+/i, '');
 
 // ---------- Scannen ----------
 
@@ -267,7 +270,8 @@ INSERT INTO items (id,type,parent_id,library_id,series_id,season_id,name,sort_na
 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 ON CONFLICT(id) DO UPDATE SET
   type=excluded.type, parent_id=excluded.parent_id, library_id=excluded.library_id, series_id=excluded.series_id,
-  season_id=excluded.season_id, name=excluded.name, sort_name=excluded.sort_name, year=excluded.year,
+  season_id=excluded.season_id, name=COALESCE(items.disp_name, excluded.name), sort_name=COALESCE(items.disp_sort, excluded.sort_name),
+  file_name=excluded.name, year=excluded.year,
   season=excluded.season, episode=excluded.episode, path=excluded.path, container=excluded.container,
   size=excluded.size, bitrate=excluded.bitrate, runtime_ticks=excluded.runtime_ticks, streams=excluded.streams,
   image_path=excluded.image_path, backdrop_path=excluded.backdrop_path, mtime=excluded.mtime, seen=excluded.seen

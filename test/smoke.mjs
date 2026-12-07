@@ -38,7 +38,7 @@ const tmdbMock = http.createServer((req, res) => {
   if (u.pathname === '/genre/movie/list') return out({ genres: [{ id: 28, name: 'Actie' }] });
   if (u.pathname === '/genre/tv/list') return out({ genres: [{ id: 18, name: 'Drama' }] });
   const q = u.searchParams.get('query');
-  if (u.pathname === '/search/movie' && q === 'Test Film') return out({ results: [{ id: 101, title: 'Test Film', original_title: 'Test Film', release_date: '2020-05-01', overview: 'Een testfilm.', genre_ids: [28], vote_average: 7.46, poster_path: '/p101.jpg', backdrop_path: '/b101.jpg' }] });
+  if (u.pathname === '/search/movie' && q === 'Test Film') return out({ results: [{ id: 101, title: 'Testfilm', original_title: 'Test Film', release_date: '2020-05-01', overview: 'Een testfilm.', genre_ids: [28], vote_average: 7.46, poster_path: '/p101.jpg', backdrop_path: '/b101.jpg' }] });
   if (u.pathname === '/search/tv' && q === 'Test Show') return out({ results: [{ id: 202, name: 'Test Show', original_name: 'Test Show', first_air_date: '2019-01-01', overview: 'Een testserie.', genre_ids: [18], vote_average: 8, poster_path: '/p202.jpg', backdrop_path: null }] });
   // Onbekende titel: een slechte treffer die genegeerd moet worden
   if (u.pathname.startsWith('/search/')) return out({ results: [{ id: 999, title: 'Heel Iets Anders', release_date: '1950-01-01', poster_path: '/x.jpg', genre_ids: [] }] });
@@ -315,7 +315,8 @@ try {
   ok('metadata opgehaald, slechte treffers genegeerd');
 
   const movies2 = await json("/Items?IncludeItemTypes=Movie&Recursive=true&Fields=Overview,Genres");
-  const tf = movies2.Items.find((m) => m.Name === 'Test Film');
+  const tf = movies2.Items.find((m) => m.Name === 'Testfilm');
+  assert.ok(tf, 'Nederlandse titel van TMDB wordt getoond');
   assert.equal(tf.Overview, 'Een testfilm.');
   assert.deepEqual(tf.Genres, ['Actie']);
   assert.equal(tf.CommunityRating, 7.5);
@@ -335,6 +336,69 @@ try {
   await sleep(2500);
   assert.ok(tmdbCalls.slice(before).filter((c) => c.startsWith('/search/')).length === 0, 'al bekende titels worden niet opnieuw opgezocht');
   ok('geen dubbele zoekopdrachten');
+
+  // ---------- Lokale informatie en titelvoorkeur ----------
+
+  const filmsLib = (await json('/iplay/api/status')).libraries.find((l) => l.name === 'Films');
+  assert.equal(filmsLib.meta, 'both');
+  fs.writeFileSync(path.join(media, 'films2', 'Third Movie (2021)', 'Third Movie (2021).nfo'),
+    '<?xml version="1.0"?><movie><title>Derde Film</title><originaltitle>Third Movie</originaltitle><plot><![CDATA[Een &amp; lokale samenvatting.]]></plot><genre>Drama</genre><genre>Komedie</genre><rating>6.5</rating></movie>');
+  await api('/iplay/api/scan', { method: 'POST' });
+  const byId = async () => Object.fromEntries((await json('/Items?IncludeItemTypes=Movie&Recursive=true')).Items.map((m) => [m.Path.split('/').pop().split('.')[0], m]));
+  let m3;
+  for (let i = 0; i < 40; i++) {
+    m3 = (await byId())['Third Movie (2021)'];
+    if (m3?.Name === 'Derde Film') break;
+    await sleep(300);
+  }
+  assert.equal(m3.Name, 'Derde Film');
+  assert.equal(m3.Overview, 'Een & lokale samenvatting.');
+  assert.deepEqual(m3.Genres, ['Drama', 'Komedie']);
+  assert.equal(m3.CommunityRating, 6.5);
+  ok('NFO: lokale titel, samenvatting, genres en beoordeling');
+
+  assert.equal((await api('/iplay/api/settings', { method: 'PUT', body: { titleMode: 'frans' } })).status, 400);
+  await api('/iplay/api/settings', { method: 'PUT', body: { titleMode: 'original' } });
+  let all = await byId();
+  assert.equal(all['Third Movie (2021)'].Name, 'Third Movie');
+  assert.equal(all['Test Film (2020)'].Name, 'Test Film');
+  await api('/iplay/api/settings', { method: 'PUT', body: { titleMode: 'file' } });
+  all = await byId();
+  assert.equal(all['Third Movie (2021)'].Name, 'Third Movie');
+  assert.equal(all['Test Film (2020)'].Overview, 'Een testfilm.');
+  await api('/iplay/api/settings', { method: 'PUT', body: { titleMode: 'nl' } });
+  all = await byId();
+  assert.equal(all['Test Film (2020)'].Name, 'Testfilm');
+  assert.equal(all['Third Movie (2021)'].Name, 'Derde Film');
+  ok('titelvoorkeur: Nederlands, origineel en zoals in de map');
+
+  // zoeken werkt op alle titels
+  assert.equal((await json('/iplay/api/items?type=Movie&q=Third')).total, 1);
+  assert.equal((await json('/iplay/api/items?type=Movie&q=Derde')).total, 1);
+  ok('zoeken op Nederlandse en originele titel');
+
+  // alleen lokaal: TMDB-gegevens worden niet getoond
+  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, { method: 'PUT', body: { meta: 'local' } })).status, 200);
+  all = await byId();
+  assert.equal(all['Test Film (2020)'].Name, 'Test Film');
+  assert.equal(all['Test Film (2020)'].Overview, undefined);
+  assert.equal(all['Third Movie (2021)'].Name, 'Derde Film');
+  assert.equal((await api(`/Items/${all['Test Film (2020)'].Id}/Images/Backdrop`)).status, 404);
+  ok('alleen lokaal: geen TMDB-gegevens');
+
+  // alleen online: NFO wordt genegeerd
+  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, { method: 'PUT', body: { meta: 'online' } })).status, 200);
+  all = await byId();
+  assert.equal(all['Third Movie (2021)'].Name, 'Third Movie');
+  assert.equal(all['Third Movie (2021)'].Overview, undefined);
+  for (let i = 0; i < 30 && all['Test Film (2020)'].Name !== 'Testfilm'; i++) {
+    await sleep(300);
+    all = await byId();
+  }
+  assert.equal(all['Test Film (2020)'].Name, 'Testfilm');
+  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, { method: 'PUT', body: { meta: 'raar' } })).status, 400);
+  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, { method: 'PUT', body: { meta: 'both' } })).status, 200);
+  ok('alleen online: NFO genegeerd, TMDB zichtbaar');
 
   console.log(`\n${passed} controles geslaagd`);
 } catch (e) {

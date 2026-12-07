@@ -189,6 +189,7 @@ const emptyState = (text) => h('div', { class: 'empty-state' }, text);
 
 // ---------- Kolom links ----------
 
+const META_LABEL = { both: 'Lokaal en online', local: 'Alleen lokaal', online: 'Alleen online' };
 const kindIcon = (k) => (k === 'tvshows' ? 'tv' : 'film');
 
 function sidebar(route) {
@@ -292,6 +293,7 @@ async function pageLibraries() {
       ? dataTable([
           { label: 'Naam', render: (l) => h('a', { href: `#/lib/${l.id}` }, l.name) },
           { label: 'Soort', render: (l) => h('span', { class: 'pill' }, l.kind === 'tvshows' ? 'Series' : 'Films') },
+          { label: 'Informatie', render: (l) => META_LABEL[l.meta] || 'Lokaal en online' },
           { label: 'Mappen', cls: 'wrap', render: (l) => l.paths.map((p) => h('div', {}, p)) },
           { label: 'Titels', num: true, render: (l) => (l.kind === 'tvshows' ? `${l.series} series, ${l.episodes} afl.` : l.movies) },
           { label: 'Grootte', num: true, render: (l) => fmtBytes(l.size) },
@@ -319,16 +321,27 @@ async function deleteLibrary(l) {
 }
 
 function libraryDialog(existing) {
-  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', paths: [...(existing?.paths || [])] };
+  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', meta: existing?.meta || 'both', paths: [...(existing?.paths || [])] };
   const err = h('div', { class: 'error', hidden: true });
   const nameInput = h('input', { type: 'text', value: lib.name, placeholder: 'Bijvoorbeeld Films', maxlength: 60 });
   const folders = h('div');
   const kindSeg = h('div', { class: 'seg' });
+  const metaSeg = h('div', { class: 'seg' });
+  const metaHint = h('div', { class: 'hint' });
+  const META_HINT = {
+    both: 'Eerst wat er in de map staat (NFO-bestanden en afbeeldingen). Ontbreekt er iets, dan vult TMDB het aan.',
+    local: 'Alleen NFO-bestanden en afbeeldingen uit je mappen. Er wordt niets online opgezocht.',
+    online: 'Alleen TMDB. NFO-bestanden in je mappen worden genegeerd. Afbeeldingen in je mappen gaan wel voor.',
+  };
 
   const draw = () => {
     kindSeg.replaceChildren(
       ...[['movies', 'Films'], ['tvshows', 'Series']].map(([k, label]) =>
         h('button', { type: 'button', class: lib.kind === k ? 'on' : '', onclick: () => { lib.kind = k; draw(); } }, label)));
+    metaSeg.replaceChildren(
+      ...[['both', 'Lokaal en online'], ['local', 'Alleen lokaal'], ['online', 'Alleen online']].map(([k, label]) =>
+        h('button', { type: 'button', class: lib.meta === k ? 'on' : '', onclick: () => { lib.meta = k; draw(); } }, label)));
+    metaHint.textContent = META_HINT[lib.meta];
     folders.replaceChildren(
       h('div', { class: 'folders' },
         lib.paths.length
@@ -348,6 +361,7 @@ function libraryDialog(existing) {
       h('div', { class: 'field' }, h('label', {}, 'Naam'), nameInput),
       h('div', { class: 'field' }, h('label', {}, 'Soort'), kindSeg,
         h('div', { class: 'hint' }, 'Films: elke video is een film. Series: de eerste map is de serie, daarbinnen seizoenen en afleveringen.')),
+      h('div', { class: 'field' }, h('label', {}, 'Informatie en posters'), metaSeg, metaHint),
       h('div', { class: 'field' }, h('label', {}, 'Mappen'), folders,
         h('div', { class: 'hint' }, 'Je kunt meerdere mappen van verschillende schijven combineren in één bibliotheek.'))),
     footer: [
@@ -355,7 +369,7 @@ function libraryDialog(existing) {
       h('button', { class: 'btn primary', onclick: async () => {
         err.hidden = true;
         try {
-          const body = { name: nameInput.value, kind: lib.kind, paths: lib.paths };
+          const body = { name: nameInput.value, kind: lib.kind, meta: lib.meta, paths: lib.paths };
           if (existing) await api(`/iplay/api/libraries/${existing.id}`, { method: 'PUT', body });
           else await api('/iplay/api/libraries', { method: 'POST', body });
           m.close();
@@ -519,6 +533,8 @@ async function itemPanel(id) {
     r.seriesName ? ['Serie', r.seriesName] : null,
     r.season != null ? ['Seizoen en aflevering', `${r.season}x${String(r.episode ?? '').padStart(2, '0')}`] : null,
     r.year ? ['Jaar', r.year] : null,
+    r.fileName && r.fileName !== r.name ? ['Naam in de map', r.fileName] : null,
+    r.originalTitle && r.originalTitle !== r.name ? ['Originele titel', r.originalTitle] : null,
     ['Duur', fmtDur(r.seconds)],
     ['Grootte', fmtBytes(r.size)],
     ['Container', (r.container || '').toUpperCase()],
@@ -613,16 +629,22 @@ async function pageSettings() {
   const mins = h('input', { type: 'number', value: s.scanMinutes, min: 0, max: 10080 });
   const tmdbKey = h('input', { type: 'password', placeholder: s.hasTmdbKey ? 'Sleutel is ingesteld (leeg laten om te behouden)' : 'Plak hier je TMDB-sleutel', autocomplete: 'off' });
   const meta = state.status.meta;
+  let titleMode = s.titleMode;
+  const titleSeg = h('div', { class: 'seg' });
+  const drawTitle = () => titleSeg.replaceChildren(...[['nl', 'Nederlands'], ['original', 'Originele titel'], ['file', 'Zoals in de map']].map(([k, label]) =>
+    h('button', { type: 'button', class: titleMode === k ? 'on' : '', onclick: () => { titleMode = k; drawTitle(); } }, label)));
+  drawTitle();
   const addr = `${location.hostname}:${location.port || (location.protocol === 'https:' ? 443 : 80)}`;
   const wrap = h('div', {}, pageHead('Instellingen', 'Algemene instellingen van de server'));
   wrap.append(h('div', { class: 'content' },
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Algemeen')),
       h('div', { class: 'pad', style: 'max-width:520px' },
         h('div', { class: 'field' }, h('label', {}, 'Servernaam'), name, h('div', { class: 'hint' }, 'Deze naam zie je in Infuse, Swiftfin en andere apps.')),
+        h('div', { class: 'field' }, h('label', {}, 'Voorkeur voor titels'), titleSeg, h('div', { class: 'hint' }, 'Geldt voor films en series. Lukt het niet in die taal, dan nemen we de titel zoals die in de map staat. Afleveringen houden hun bestandsnaam.')),
         h('div', { class: 'field' }, h('label', {}, 'Automatisch scannen (minuten)'), mins, h('div', { class: 'hint' }, 'Hoe vaak iPlay op nieuwe bestanden controleert. 0 zet het uit.')),
         h('button', { class: 'btn primary', onclick: async () => {
           try {
-            await api('/iplay/api/settings', { method: 'PUT', body: { serverName: name.value, scanMinutes: Number(mins.value) } });
+            await api('/iplay/api/settings', { method: 'PUT', body: { serverName: name.value, scanMinutes: Number(mins.value), titleMode } });
             toast('Opgeslagen');
             await refreshStatus();
             render();

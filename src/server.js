@@ -9,7 +9,7 @@ import { cfg, md5, normId, TICKS } from './config.js';
 import { db, ensureAdmin, checkLogin, createToken, userByToken, setUserData, getUserData, getSetting } from './db.js';
 import { libraries, requestScan, seedLibraries, startScheduler } from './scanner.js';
 import { registerAdmin } from './admin.js';
-import { userDto, itemDto, libraryDto, mediaSource, findLibrary } from './dto.js';
+import { userDto, itemDto, libraryDto, mediaSource, findLibrary, posterOf, backdropOf } from './dto.js';
 
 ensureAdmin();
 seedLibraries();
@@ -518,14 +518,14 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
   const type = c.m[2];
   let file = null;
   if (type === 'primary' || type === 'thumb') {
-    file = row.image_path || row.tmdb_poster;
+    file = posterOf(row);
     if (!file && row.type === 'Season') {
-      const sr = db.prepare('SELECT image_path, tmdb_poster FROM items WHERE id = ?').get(row.series_id);
-      file = sr?.image_path || sr?.tmdb_poster;
+      const sr = db.prepare('SELECT * FROM items WHERE id = ?').get(row.series_id);
+      file = sr && posterOf(sr);
     }
     if (!file && (row.type === 'Movie' || row.type === 'Episode')) file = await generateFrame(row);
   } else if (type === 'backdrop' || type === 'art') {
-    file = row.backdrop_path || row.tmdb_backdrop;
+    file = backdropOf(row);
   }
   if (!file || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Geen afbeelding' });
   c.res.setHeader('Cache-Control', 'public, max-age=86400');

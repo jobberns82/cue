@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { cfg, md5, TICKS } from './config.js';
 import { db, getUserData } from './db.js';
-import { libraries } from './scanner.js';
+import { libraries, libMeta } from './scanner.js';
 
 const iso = (ms) => new Date(ms || Date.now()).toISOString();
 
@@ -128,7 +128,7 @@ export function itemDto(item, userId, fields = '') {
     ParentId: item.parent_id,
     LocationType: 'FileSystem',
     ImageBlurHashes: {},
-    BackdropImageTags: item.backdrop_path || item.tmdb_backdrop ? [md5(item.backdrop_path || item.tmdb_backdrop)] : [],
+    BackdropImageTags: backdropOf(item) ? [md5(backdropOf(item))] : [],
   };
   if (item.overview) base.Overview = item.overview;
   if (item.genres) {
@@ -138,7 +138,7 @@ export function itemDto(item, userId, fields = '') {
   }
   if (item.rating) base.CommunityRating = Math.round(item.rating * 10) / 10;
   if (item.tmdb_id) base.ProviderIds = { Tmdb: String(item.tmdb_id) };
-  const tag = md5('img' + item.id + (item.image_path || item.tmdb_poster || 'gen'));
+  const tag = md5('img' + item.id + (posterOf(item) || 'gen'));
 
   if (item.type === 'Movie' || item.type === 'Episode') {
     const src = mediaSource(item);
@@ -178,7 +178,7 @@ export function itemDto(item, userId, fields = '') {
       IsFolder: true,
       ChildCount: item.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(item.id).n : c.total,
       RecursiveItemCount: c.total,
-      ImageTags: item.image_path || item.tmdb_poster ? { Primary: tag } : {},
+      ImageTags: posterOf(item) ? { Primary: tag } : {},
       UserData: userData(userId, item.id, { UnplayedItemCount: c.unplayed, Played: c.total > 0 && c.unplayed === 0 }),
     });
     if (item.type === 'Season') {
@@ -189,6 +189,10 @@ export function itemDto(item, userId, fields = '') {
   void fields;
   return base;
 }
+
+// Een lokale afbeelding gaat voor; TMDB-afbeeldingen alleen als de bibliotheek online mag
+export const posterOf = (item) => item.image_path || (libMeta(item.library_id) !== 'local' ? item.tmdb_poster : null) || null;
+export const backdropOf = (item) => item.backdrop_path || (libMeta(item.library_id) !== 'local' ? item.tmdb_backdrop : null) || null;
 
 export function libraryDto(lib) {
   return {
