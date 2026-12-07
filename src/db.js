@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS userdata (
     ['file_name', 'TEXT'], ['disp_name', 'TEXT'], ['disp_sort', 'TEXT'], ['nfo_title', 'TEXT'], ['nfo_orig', 'TEXT'], ['nfo_overview', 'TEXT'],
     ['nfo_genres', 'TEXT'], ['nfo_rating', 'REAL'], ['nfo_mtime', 'INTEGER'], ['tmdb_title', 'TEXT'], ['tmdb_orig', 'TEXT'],
     ['tmdb_overview', 'TEXT'], ['tmdb_genres', 'TEXT'], ['tmdb_rating', 'REAL'],
-    ['tmdb_json', 'TEXT'], ['nfo_json', 'TEXT'], ['extra', 'TEXT']]) {
+    ['tmdb_json', 'TEXT'], ['nfo_json', 'TEXT'], ['extra', 'TEXT'], ['custom_poster', 'TEXT']]) {
     if (!have.has(col)) db.exec(`ALTER TABLE items ADD COLUMN ${col} ${type}`);
   }
 }

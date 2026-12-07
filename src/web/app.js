@@ -562,7 +562,33 @@ function posterGrid(items, libId) {
       h('div', { class: 's' }, [r.year, r.type === 'Series' ? `${r.children} seizoenen` : fmtRes(r.height)].filter(Boolean).join(' · ')))));
 }
 
-const imgUrl = (id, kind, w) => `/Items/${id}/Images/${kind}?maxWidth=${w || 500}&api_key=${encodeURIComponent(state.token)}`;
+let imgBust = 0;
+const imgUrl = (id, kind, w) => `/Items/${id}/Images/${kind}?maxWidth=${w || 500}&api_key=${encodeURIComponent(state.token)}${imgBust ? '&v=' + imgBust : ''}`;
+
+// Afbeelding kiezen, verkleinen tot maximaal 800 px breed en als JPEG bewaren
+function pickImage() {
+  return new Promise((resolve) => {
+    const inp = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
+    inp.addEventListener('change', () => {
+      const f = inp.files[0];
+      if (!f) return resolve(null);
+      const url = URL.createObjectURL(f);
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 800 / im.width);
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * k);
+        cv.height = Math.round(im.height * k);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        resolve(cv.toDataURL('image/jpeg', 0.9));
+      };
+      im.onerror = () => resolve(null);
+      im.src = url;
+    });
+    inp.click();
+  });
+}
 const tmdbUrl = (p, size) => `/iplay/api/tmdb-img?s=${size}&p=${encodeURIComponent(p)}&api_key=${encodeURIComponent(state.token)}`;
 const langName = (c) => {
   try {
@@ -663,6 +689,12 @@ async function showTitle(id) {
   const actions = h('div', { class: 'dv-actions' },
     isSeries ? h('a', { class: 'btn primary', href: `#/lib/${r.libraryId}/series/${r.id}`, onclick: closeTitle }, 'Bekijk afleveringen') : null,
     x.trailer ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, '▶ Trailer') : null,
+    h('button', { class: 'btn', type: 'button', onclick: async () => {
+      const data = await pickImage();
+      if (!data) return toast('Geen afbeelding gekozen');
+      try { await api(`/iplay/api/item/${r.id}/poster`, { method: 'PUT', body: { data } }); imgBust = Date.now(); toast('Poster gewijzigd'); showTitle(r.id); render(); } catch (e) { toast(e.message); }
+    } }, 'Poster wijzigen'),
+    r.customPoster ? h('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/iplay/api/item/${r.id}/poster`, { method: 'DELETE' }); imgBust = Date.now(); toast('Standaard poster hersteld'); showTitle(r.id); render(); } }, 'Standaard poster') : null,
     h('button', { class: 'btn', type: 'button', onclick: () => panel.querySelector('.dv-file')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 'Bestand en sporen'));
 
   const people = x.cast?.length

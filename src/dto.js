@@ -191,7 +191,7 @@ export function itemDto(item, userId, fields = '') {
 }
 
 // Een lokale afbeelding gaat voor; TMDB-afbeeldingen alleen als de bibliotheek online mag
-export const posterOf = (item) => item.image_path || (libMeta(item.library_id) !== 'local' ? item.tmdb_poster : null) || null;
+export const posterOf = (item) => item.custom_poster || item.image_path || (libMeta(item.library_id) !== 'local' ? item.tmdb_poster : null) || null;
 export const backdropOf = (item) => item.backdrop_path || (libMeta(item.library_id) !== 'local' ? item.tmdb_backdrop : null) || null;
 
 export function libraryDto(lib) {

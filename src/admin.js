@@ -332,7 +332,7 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, {
       ...rowOut(r),
       container: r.container, bitrate: r.bitrate, streams: r.streams ? JSON.parse(r.streams) : [],
-      intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
+      customPoster: !!r.custom_poster, intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
       seasons: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(r.id).n : null,
       episodes: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Episode' AND series_id = ?").get(r.id).n : null,
       related: related(r, extra),
@@ -340,6 +340,30 @@ export function registerAdmin({ route, send }) {
   });
 
   // Foto's en logo's van TMDB, met een kopie op schijf
+  // Eigen poster per titel: upload (al verkleind door de browser) of terug naar de standaard
+  A('PUT', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster$/, (c) => {
+    const r = db.prepare('SELECT id, custom_poster FROM items WHERE id = ?').get(c.m[1]);
+    if (!r) return fail(c, 'Niet gevonden', 404);
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(c.body.data || ''));
+    if (!m) return fail(c, 'Kies een JPEG-, PNG- of WebP-afbeelding');
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length < 200 || buf.length > 1_800_000) return fail(c, 'De afbeelding is te groot of leeg');
+    const dir = path.join(cfg.dataDir, 'posters');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${r.id}-${Date.now()}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`);
+    fs.writeFileSync(file, buf);
+    if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
+    db.prepare('UPDATE items SET custom_poster = ? WHERE id = ?').run(file, r.id);
+    send(c.res, 200, { ok: true });
+  });
+  A('DELETE', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster$/, (c) => {
+    const r = db.prepare('SELECT id, custom_poster FROM items WHERE id = ?').get(c.m[1]);
+    if (!r) return fail(c, 'Niet gevonden', 404);
+    if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
+    db.prepare('UPDATE items SET custom_poster = NULL WHERE id = ?').run(r.id);
+    send(c.res, 200, { ok: true });
+  });
+
   A('GET', /^\/iplay\/api\/tmdb-img$/, async (c) => {
     const file = await cachedImage(c.q.s || 'w185', c.q.p);
     if (!file) return fail(c, 'Geen afbeelding', 404);
