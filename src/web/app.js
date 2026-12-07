@@ -646,22 +646,20 @@ async function pageTitle(id) {
   const isSeries = r.type === 'Series';
   const meta = [];
   if (r.year) meta.push(h('span', { class: 'jr' }, r.year));
-  const vs = (r.streams || []).find((st) => st.Type === 'Video');
-  if (vs) {
-    const hgt = Math.max(vs.Height || 0, Math.round((vs.Width || 0) * 9 / 16));
-    const q = hgt >= 2000 ? '4K' : hgt >= 1000 ? '1080p' : hgt >= 700 ? '720p' : hgt ? 'SD' : '';
-    if (q) meta.push(h('span', { class: 'qb', title: `${vs.Width}x${vs.Height}` }, q));
-    const vr = String(vs.VideoRangeType || '');
-    const hdr = /DOVI/i.test(vr) ? ['Dolby Vision', /HDR10Plus/i.test(vr) ? 'HDR10+' : /HDR10/i.test(vr) ? 'HDR10' : null] : /HDR10Plus/i.test(vr) ? ['HDR10+'] : /HDR10/i.test(vr) ? ['HDR10'] : /HLG/i.test(vr) ? ['HLG'] : [];
-    hdr.filter(Boolean).forEach((t) => meta.push(h('span', { class: 'qb hdr' }, t)));
-    const ad = (r.streams || []).find((st) => st.Type === 'Audio');
-    if (ad && /atmos/i.test(`${ad.Title || ''} ${ad.Profile || ''} ${ad.DisplayTitle || ''}`)) meta.push(h('span', { class: 'qb' }, 'Atmos'));
-  }
   if (x.cert) meta.push(h('span', { class: 'kw', title: CERT[x.cert] ? `Kijkwijzer: ${CERT[x.cert]}` : '' }, x.cert));
   if (x.langs?.length) meta.push(h('span', {}, h('b', {}, x.langs.length > 1 ? 'Talen: ' : 'Taal: '), x.langs.slice(0, 4).map(langName).join(', ')));
   if (r.rating) meta.push(h('span', {}, `★ ${r.rating.toFixed(1).replace('.', ',')}`));
   const mins = r.seconds ? Math.round(r.seconds / 60) : x.runtime;
   if (mins) meta.push(h('span', {}, h('b', {}, isSeries ? 'Duur per aflevering: ' : 'Duur: '), mins >= 60 ? `${Math.floor(mins / 60)} u ${mins % 60} min` : `${mins} min`));
+  const vs = (r.streams || []).find((st) => st.Type === 'Video');
+  if (vs) {
+    const hgt = Math.max(vs.Height || 0, Math.round((vs.Width || 0) * 9 / 16));
+    const res = hgt >= 2000 ? '4K' : hgt >= 1000 ? '1080p' : hgt >= 700 ? '720p' : hgt ? 'SD' : '';
+    const vr = String(vs.VideoRangeType || '');
+    const hdr = /DOVI/i.test(vr) ? 'Dolby Vision' : /HDR10Plus/i.test(vr) ? 'HDR10+' : /HDR10/i.test(vr) ? 'HDR10' : /HLG/i.test(vr) ? 'HLG' : '';
+    const text = [res, hdr].filter(Boolean).join(' ');
+    if (text) meta.push(h('span', { title: `${vs.Width}x${vs.Height}` }, h('b', {}, text)));
+  }
   if (isSeries && r.seasons) meta.push(h('span', {}, `${r.seasons} ${r.seasons === 1 ? 'seizoen' : 'seizoenen'}${r.episodes ? `, ${r.episodes} afleveringen` : ''}`));
   if (r.genres?.length) meta.push(h('span', {}, r.genres.join(', ')));
 
