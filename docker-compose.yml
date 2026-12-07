@@ -10,10 +10,13 @@ services:
       ADMIN_USER: job
       ADMIN_PASSWORD: kies-een-wachtwoord
       # Naam=pad:soort, gescheiden door puntkomma. Soort is movies of tvshows.
-      LIBRARIES: "Films=/media/films:movies;Series=/media/series:tvshows"
+      # Dezelfde naam twee keer geeft één bibliotheek met twee mappen.
+      LIBRARIES: "Films=/media/films1:movies;Films=/media/films2:movies;Series=/media/series1:tvshows;Series=/media/series2:tvshows"
       SCAN_INTERVAL_MIN: "30"
     volumes:
       - /DATA/AppData/iplay:/data
-      # Pas deze twee paden aan naar je eigen mappen. Alleen lezen is genoeg.
-      - /media/Media/Films:/media/films:ro
-      - /media/Media/Series:/media/series:ro
+      # Alleen lezen is genoeg.
+      - "/media/Media/Media/Films:/media/films1:ro"
+      - "/media/Media 2/Media 2/Films:/media/films2:ro"
+      - "/media/Media/Media/Series:/media/series1:ro"
+      - "/media/Media 2/Media 2/Series:/media/series2:ro"

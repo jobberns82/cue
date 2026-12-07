@@ -31,7 +31,7 @@ Ook `Film.2020.1080p.BluRay.mkv` en `Serie.S01E01.mkv` worden herkend.
 
 ## Installeren op ZimaOS
 
-1. Pas in `docker-compose.yml` het wachtwoord en de twee mappen aan.
+1. Pas in `docker-compose.yml` het wachtwoord en de mappen aan. Zet je dezelfde bibliotheeknaam bij meerdere mappen, dan wordt het één bibliotheek.
 2. Importeer het bestand als eigen app in ZimaOS, of draai `docker compose up -d`.
 3. Open in Infuse of Swiftfin een nieuwe server op `http://<ip van je server>:8096` en log in met je gebruikersnaam en wachtwoord.
 

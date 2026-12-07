@@ -18,13 +18,14 @@ function clip(file, seconds = 4) {
 
 clip(path.join(media, 'films', 'Test Film (2020)', 'Test Film (2020).mp4'));
 clip(path.join(media, 'films', 'Another.Movie.2018.1080p.BluRay.x264.mkv'));
+clip(path.join(media, 'films2', 'Third Movie (2021)', 'Third Movie (2021).mp4'));
 clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S01E01 - Pilot.mp4'));
 clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S01E02 - Tweede.mp4'));
 clip(path.join(media, 'series', 'Test Show (2019)', 'Season 02', 'Test.Show.S02E01.mkv'));
 
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.js'], {
   env: { ...process.env, PORT: String(port), DATA_DIR: data, ADMIN_USER: 'job', ADMIN_PASSWORD: 'geheim', SCAN_INTERVAL_MIN: '0',
-    LIBRARIES: `Films=${path.join(media, 'films')}:movies;Series=${path.join(media, 'series')}:tvshows` },
+    LIBRARIES: `Films=${path.join(media, 'films')}:movies;Films=${path.join(media, 'films2')}:movies;Series=${path.join(media, 'series')}:tvshows` },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let log = '';
@@ -77,17 +78,17 @@ try {
   let movies;
   for (let i = 0; i < 100; i++) {
     movies = await json('/Items?IncludeItemTypes=Movie&Recursive=true');
-    if (movies.TotalRecordCount >= 2) break;
+    if (movies.TotalRecordCount >= 3) break;
     await sleep(300);
   }
-  assert.equal(movies.TotalRecordCount, 2);
+  assert.equal(movies.TotalRecordCount, 3);
   const names = movies.Items.map((m) => m.Name).sort();
-  assert.deepEqual(names, ['Another Movie', 'Test Film']);
+  assert.deepEqual(names, ['Another Movie', 'Test Film', 'Third Movie']);
   assert.equal(movies.Items.find((m) => m.Name === 'Test Film').ProductionYear, 2020);
-  ok('films gescand en namen ontleed');
+  ok('films uit twee mappen gescand en namen ontleed');
 
   const views = await json('/UserViews');
-  assert.equal(views.Items.length, 2);
+  assert.equal(views.Items.length, 2); // twee mappen Films tellen als één bibliotheek
   assert.deepEqual(views.Items.map((v) => v.CollectionType).sort(), ['movies', 'tvshows']);
   ok('bibliotheken (UserViews)');
 
@@ -165,9 +166,9 @@ try {
   ok('volgende aflevering (NextUp)');
 
   const unplayed = await json('/Items?IncludeItemTypes=Movie&Recursive=true&Filters=IsUnplayed');
-  assert.equal(unplayed.TotalRecordCount, 1);
+  assert.equal(unplayed.TotalRecordCount, 2);
   const latestRes = await json(`/Items/Latest?ParentId=${views.Items.find((v) => v.CollectionType === 'movies').Id}`);
-  assert.equal(latestRes.length, 2);
+  assert.equal(latestRes.length, 3);
   ok('filters en Latest');
 
   const search = await json('/Items?Recursive=true&SearchTerm=another');

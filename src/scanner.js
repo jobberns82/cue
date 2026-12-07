@@ -7,7 +7,14 @@ import { db } from './db.js';
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
 const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 
-export const libraries = cfg.libraries.map((l) => ({ ...l, id: md5('library:' + l.name) }));
+// Dezelfde naam op meerdere plekken geeft één bibliotheek met meerdere mappen
+const grouped = new Map();
+for (const l of cfg.libraries) {
+  const g = grouped.get(l.name);
+  if (g) g.paths.push(l.path);
+  else grouped.set(l.name, { ...l, id: md5('library:' + l.name), paths: [l.path] });
+}
+export const libraries = [...grouped.values()];
 
 // ---------- Namen ontleden ----------
 
@@ -182,12 +189,18 @@ export async function scanAll() {
   try {
     const runId = started;
     for (const lib of libraries) {
-      if (!fs.existsSync(lib.path)) {
-        console.warn(`[scan] Map bestaat niet: ${lib.path}`);
-        continue;
+      let reachable = 0;
+      for (const root of lib.paths) {
+        if (!fs.existsSync(root)) {
+          console.warn(`[scan] Map bestaat niet: ${root}`);
+          continue;
+        }
+        reachable++;
+        if (lib.kind === 'tvshows') await scanTv(lib, root, runId, stats);
+        else await scanMovies(lib, root, runId, stats);
       }
-      if (lib.kind === 'tvshows') await scanTv(lib, runId, stats);
-      else await scanMovies(lib, runId, stats);
+      // Is geen enkele map bereikbaar (schijf even weg), dan verwijderen we niets
+      if (!reachable) continue;
       const res = db.prepare('DELETE FROM items WHERE library_id = ? AND seen <> ?').run(lib.id, runId);
       stats.removed += Number(res.changes);
     }
@@ -227,8 +240,8 @@ async function fileFacts(file) {
   return { id, st, mtime, added: old?.added || Date.now(), streams, runtime: dur, bitrate, container, isNew: !old };
 }
 
-async function scanMovies(lib, runId, stats) {
-  const files = walk(lib.path);
+async function scanMovies(lib, root, runId, stats) {
+  const files = walk(root);
   for (const file of files) {
     const f = await fileFacts(file);
     const { title, year } = parseMovieName(file);
@@ -241,13 +254,13 @@ async function scanMovies(lib, runId, stats) {
   }
 }
 
-async function scanTv(lib, runId, stats) {
-  const files = walk(lib.path);
+async function scanTv(lib, root, runId, stats) {
+  const files = walk(root);
   const seriesSeen = new Map();
   for (const file of files) {
-    const rel = path.relative(lib.path, file).split(path.sep);
+    const rel = path.relative(root, file).split(path.sep);
     if (rel.length < 2) continue; // losse bestanden direct in de map worden overgeslagen
-    const seriesDir = path.join(lib.path, rel[0]);
+    const seriesDir = path.join(root, rel[0]);
     const { title: seriesTitle, year: seriesYear } = parseSeriesFolder(rel[0]);
     const seriesId = md5('series:' + lib.id + ':' + rel[0]);
 

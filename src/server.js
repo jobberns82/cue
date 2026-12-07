@@ -199,7 +199,7 @@ const viewsList = (c) => {
 route('GET', /^\/userviews$/, viewsList);
 route('GET', /^\/users\/[0-9a-f-]+\/views$/, viewsList);
 route('GET', /^\/library\/virtualfolders$/, (c) =>
-  send(c.res, 200, libraries.map((l) => ({ Name: l.name, Locations: [l.path], CollectionType: l.kind, ItemId: l.id, LibraryOptions: {} }))),
+  send(c.res, 200, libraries.map((l) => ({ Name: l.name, Locations: l.paths, CollectionType: l.kind, ItemId: l.id, LibraryOptions: {} }))),
 );
 route('POST', /^\/library\/refresh$/, (c) => {
   if (!c.user.admin) return send(c.res, 403, { Message: 'Alleen voor beheerders' });
