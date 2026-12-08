@@ -10,6 +10,9 @@ services:
       ADMIN_USER: jobb82
       ADMIN_PASSWORD: kies-een-wachtwoord
       SCAN_INTERVAL_MIN: "30"
+    # GPU voor het omzetten van video in de browser (AMD of Intel). Verwijder deze twee regels als je geen GPU hebt.
+    devices:
+      - /dev/dri:/dev/dri
     volumes:
       - /DATA/AppData/iplay:/data
       # Alle schijven, alleen lezen. In het beheerscherm kies je hieruit je mappen.

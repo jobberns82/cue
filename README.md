@@ -33,6 +33,7 @@ Ook `Film.2020.1080p.BluRay.mkv` en `Serie.S01E01.mkv` worden herkend.
 
 1. Pas in `docker-compose.yml` het wachtwoord en de mappen aan. Zet je dezelfde bibliotheeknaam bij meerdere mappen, dan wordt het één bibliotheek.
 2. Importeer het bestand als eigen app in ZimaOS, of draai `docker compose up -d`.
+   De compose geeft de container toegang tot de GPU (`/dev/dri`) voor het omzetten van video in de browser. Heb je geen GPU, verwijder dan het blok `devices`.
 3. Open in Infuse of Swiftfin een nieuwe server op `http://<ip van je server>:7097` en log in met je gebruikersnaam en wachtwoord.
 
 Is er geen wachtwoord ingesteld, dan maakt iPlay er eenmalig een aan en toont dat in de log.

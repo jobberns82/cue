@@ -22,28 +22,54 @@ function itemStreams(row) {
   return row.streams ? JSON.parse(row.streams) : [];
 }
 
+// GPU-versnelling (VAAPI, bijvoorbeeld AMD of Intel): alleen als de GPU in de container zit en een proefopname lukt
+const GPU = '/dev/dri/renderD128';
+const hasGpu = (() => {
+  if (!fs.existsSync(GPU)) return false;
+  try {
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-vaapi_device', GPU, '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:d=0.2', '-vf', 'format=nv12,hwupload', '-c:v', 'h264_vaapi', '-f', 'null', '-'], { timeout: 20_000 });
+    return r.status === 0;
+  } catch {
+    return false;
+  }
+})();
+console.log(`[play] GPU-versnelling: ${hasGpu ? 'aan (VAAPI)' : 'niet beschikbaar, de processor wordt gebruikt'}`);
+
+const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv';
+const GPU_DECODE = new Set(['h264', 'hevc']);
+
 // De video wordt gekopieerd als de browser hem kan afspelen (H.264, of HEVC als de browser dat meldt), anders omgezet naar H.264.
 export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false, hevc = false } = {}) {
   const streams = itemStreams(row);
   const v = streams.find((s) => s.Type === 'Video');
   const auds = streams.filter((s) => s.Type === 'Audio');
   const a = auds[audio] || auds[0];
+  const copy = mode !== 'transcode' && v && (v.Codec === 'h264' || (v.Codec === 'hevc' && hevc));
+  const hdr = !!(v && v.VideoRangeType && v.VideoRangeType !== 'SDR');
+  const gpuDecode = hasGpu && !copy && v && GPU_DECODE.has(v.Codec);
   const args = ['-v', 'error', '-nostdin'];
   if (hls) args.push('-readrate', '4');
   if (start > 0) args.push('-ss', String(start));
+  if (hasGpu && !copy) args.push(...(gpuDecode ? ['-hwaccel', 'vaapi', '-hwaccel_device', GPU, '-hwaccel_output_format', 'vaapi'] : ['-vaapi_device', GPU]));
   args.push('-i', row.path, '-map', '0:V:0');
   if (a) args.push('-map', `0:a:${Math.max(0, auds.indexOf(a))}`);
   args.push('-sn', '-dn');
-  const hdr = v && v.VideoRangeType && v.VideoRangeType !== 'SDR';
-  const copy = mode !== 'transcode' && v && (v.Codec === 'h264' || (v.Codec === 'hevc' && hevc));
-  if (!copy) {
+  if (copy) {
+    args.push('-c:v', 'copy');
+    if (v.Codec === 'hevc') args.push('-tag:v', 'hvc1');
+  } else if (hasGpu) {
+    // Verkleinen op de GPU, HDR omrekenen naar SDR op 1080p-formaat, coderen op de GPU
+    const tone = hdr && hasZscale;
+    const size = "w='min(1920,iw)':h=-2";
+    const filters = gpuDecode
+      ? [`scale_vaapi=${size}:format=${tone ? 'p010' : 'nv12'}`, ...(tone ? ['hwdownload', 'format=p010le', TONEMAP, 'format=nv12', 'hwupload'] : [])]
+      : [...(tone ? [TONEMAP] : []), "scale='min(1920,iw)':-2", 'format=nv12', 'hwupload'];
+    args.push('-c:v', 'h264_vaapi', '-qp', '23', '-vf', filters.join(','));
+  } else {
     const filters = [];
-    if (hdr && hasZscale) filters.push('zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv');
+    if (hdr && hasZscale) filters.push(TONEMAP);
     filters.push("scale='min(1920,iw)':-2", 'format=yuv420p');
     args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-vf', filters.join(','));
-  } else {
-    args.push('-c:v', 'copy');
-    if (v?.Codec === 'hevc') args.push('-tag:v', 'hvc1');
   }
   if (a) {
     if (a.Codec === 'aac' && (a.Channels || 2) <= 2) args.push('-c:a', 'copy');
