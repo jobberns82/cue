@@ -2,6 +2,16 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.0.0
+
+Controle voor 1.0: geen nieuwe functies, wel stabieler.
+
+- Netjes afsluiten bij `docker stop`: lopende ffmpeg-sessies stoppen, verbindingen sluiten, database bijwerken
+- Inloggen: na vijf foute pogingen voor dezelfde naam steeds langer wachten (maximaal 5 minuten)
+- Een te grote aanvraag geeft nu een 413 in plaats van een algemene fout
+- Onbekende aanvragen worden alleen nog in debugmodus gelogd (het bestand unhandled.log is vervallen)
+- De ongebruikte kolom `featured` wordt uit bestaande databases verwijderd
+
 ## 0.18.7
 
 - De Uitgelicht-balk op de startpagina is weggehaald, samen met de keuze "Tonen in Uitgelicht" per bibliotheek, de bijbehorende opmaak en de gegevens die de server daarvoor klaarzette. Een bestaande database houdt een ongebruikt veld `featured`; dat doet niets en wordt bij een nieuwe database niet meer aangemaakt.

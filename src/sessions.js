@@ -19,6 +19,7 @@ export function track(ss) {
   live.add(ss);
 }
 export const untrack = (ss) => live.delete(ss);
+export const stopAll = () => { for (const ss of [...live]) ss.stop(); };
 
 setInterval(() => {
   for (const ss of [...live]) if (Date.now() - ss.seen > IDLE_MS) ss.stop();

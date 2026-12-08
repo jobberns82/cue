@@ -14,6 +14,7 @@ import { trickplayPlaylist, trickplaySheet } from './trickplay.js';
 import { registerPlay } from './play.js';
 import { registerTranscode, playbackSource } from './transcode.js';
 import { libraryImage } from './libimage.js';
+import { stopAll } from './sessions.js';
 import { userDto, itemDto, libraryDto, nameItemDto, findLibrary, posterOf, backdropOf, episodeStill, seriesArt } from './dto.js';
 import { cachedImage } from './meta.js';
 import { index as peopleIndex, namesOfIds } from './people.js';
@@ -60,7 +61,7 @@ async function readBody(req) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > (req.url.startsWith('/iplay/api/restore') ? 300_000_000 : 2_000_000)) throw new Error('body te groot');
+    if (size > (req.url.startsWith('/iplay/api/restore') ? 300_000_000 : 2_000_000)) throw Object.assign(new Error('body te groot'), { status: 413 });
     chunks.push(c);
   }
   const text = Buffer.concat(chunks).toString('utf8');
@@ -110,14 +111,13 @@ const server = http.createServer(async (req, res) => {
       if (DEBUG) console.log(`[req] ${req.method} ${pathname}${url.search}`);
       return await r.handler(c);
     }
-    console.log(`[404] ${req.method} ${pathname}${url.search}`);
-    try {
-      fs.appendFileSync(path.join(cfg.dataDir, 'unhandled.log'), `${new Date().toISOString()} ${req.method} ${pathname}${url.search}\n`);
-    } catch {
-      // Het logbestand is alleen hulp bij het zoeken: een fout daarin mag het antwoord niet verstoren
-    }
+    if (DEBUG) console.log(`[404] ${req.method} ${pathname}${url.search}`);
     send(res, 404, { Message: 'Niet gevonden' });
   } catch (err) {
+    if (err.status) {
+      if (!res.headersSent) send(res, err.status, { Message: err.message });
+      return res.end();
+    }
     console.error('[500]', err);
     if (!res.headersSent) send(res, 500, { Message: 'Interne fout' });
     else res.end();
@@ -143,11 +143,29 @@ route('GET', /^\/branding\/css(\.css)?$/, (c) => send(c.res, 200, '', { 'Content
 route('GET', /^\/quickconnect\/enabled$/, (c) => send(c.res, 200, false), { auth: false });
 route('GET', /^\/users\/public$/, (c) => send(c.res, 200, []), { auth: false });
 
+// Na vijf foute pogingen voor dezelfde naam moet je steeds langer wachten (2, 4, 8 seconden, tot 5 minuten),
+// zodat raden van een wachtwoord geen zin heeft. Een goede poging zet de teller terug.
+const failures = new Map();
+const FREE_TRIES = 5;
+const MAX_WAIT_MS = 300_000;
+
 route('POST', /^\/users\/authenticatebyname$/, (c) => {
   const username = c.body.Username || c.body.username || '';
   const pw = c.body.Pw ?? c.body.pw ?? c.body.Password ?? '';
+  const key = String(username).toLowerCase();
+  const fail = failures.get(key);
+  if (fail && fail.until > Date.now()) {
+    c.res.setHeader('Retry-After', Math.ceil((fail.until - Date.now()) / 1000));
+    return send(c.res, 429, { Message: 'Te veel foute pogingen, probeer het later opnieuw' });
+  }
   const u = checkLogin(username, pw);
-  if (!u) return send(c.res, 401, { Message: 'Onjuiste gebruikersnaam of wachtwoord' });
+  if (!u) {
+    const n = (fail?.n || 0) + 1;
+    failures.set(key, { n, until: n >= FREE_TRIES ? Date.now() + Math.min(MAX_WAIT_MS, 2000 * 2 ** (n - FREE_TRIES)) : 0 });
+    if (failures.size > 1000) failures.delete(failures.keys().next().value);
+    return send(c.res, 401, { Message: 'Onjuiste gebruikersnaam of wachtwoord' });
+  }
+  failures.delete(key);
   const token = createToken(u.id, {
     deviceId: c.info.deviceid, device: c.info.device, client: c.info.client, version: c.info.version,
   });
@@ -843,6 +861,19 @@ registerPlay({ route, send });
 registerTranscode({ route, send });
 
 // ---------- Start ----------
+
+// Netjes afsluiten bij docker stop: sessies van ffmpeg stoppen, verbindingen sluiten en de database bijwerken
+function shutdown(signal) {
+  console.log(`[iplay] ${signal} ontvangen, afsluiten`);
+  stopAll();
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  server.closeAllConnections();
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => shutdown(signal));
 
 server.listen(cfg.port, '0.0.0.0', () => {
   console.log(`[iplay] ${cfg.serverName} luistert op poort ${cfg.port} (server-id ${cfg.serverId})`);
