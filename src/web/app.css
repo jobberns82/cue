@@ -314,7 +314,8 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .dv-more { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; margin-bottom: 6px; }
 .dv-fact { margin: 6px 0; font-size: 0.95rem; }
 .dv-fact span { font-weight: 700; }
-.dv-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.dv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.dv-actions a.btn { display: inline-flex; align-items: center; justify-content: center; }
 .dv-sec { padding: 8px 40px 28px; }
 .dv-sec h2 { font-size: 1.15rem; margin: 0 0 12px; }
 .dv-strip { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 12px; }

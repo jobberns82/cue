@@ -14,6 +14,8 @@ const ICONS = {
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01',
+  trailer: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10.5 8.8v6.4l5-3.2z',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6h.01',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   x: 'M6 6l12 12M18 6L6 18',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
@@ -845,14 +847,14 @@ async function pageTitle(id) {
       }
       return h('button', { class: 'btn primary', onclick: () => openPlayer(r.id) }, icon('play'), r.resume?.position > 30 && !r.resume.played ? `Verder kijken ${fmtClock(r.resume.position)}` : 'Afspelen');
     })(),
-    x.trailer ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, '▶ Trailer') : null,
-    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: `btn${r.resume?.played ? ' on' : ''}`, type: 'button', title: r.resume?.played ? 'Markeer als niet gezien' : 'Markeer als gezien', onclick: async () => {
+    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: `btn icon${r.resume?.played ? ' on' : ''}`, type: 'button', title: r.resume?.played ? 'Markeer als niet gezien' : 'Markeer als gezien', 'aria-label': 'Gezien', onclick: async () => {
       await api(`/UserPlayedItems/${r.id}`, { method: r.resume?.played ? 'DELETE' : 'POST' });
       render();
-    } }, icon(r.resume?.played ? 'seen' : 'unseen'), r.resume?.played ? 'Gezien' : 'Niet gezien') : null,
-    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: 'btn', type: 'button', onclick: () => identifyDialog(r) }, 'Opnieuw identificeren') : null,
-    h('button', { class: 'btn', type: 'button', onclick: () => imagesDialog(r) }, 'Afbeeldingen wijzigen'),
-    h('button', { class: 'btn', type: 'button', onclick: () => { const d = panel.querySelector('.dv-file'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Bestand en sporen'));
+    } }, icon(r.resume?.played ? 'seen' : 'unseen')) : null,
+    x.trailer ? h('a', { class: 'btn icon', target: '_blank', rel: 'noopener noreferrer', title: 'Trailer', 'aria-label': 'Trailer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, icon('trailer')) : null,
+    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: 'btn icon', type: 'button', title: 'Opnieuw identificeren', 'aria-label': 'Opnieuw identificeren', onclick: () => identifyDialog(r) }, icon('search')) : null,
+    h('button', { class: 'btn icon', type: 'button', title: 'Afbeeldingen wijzigen', 'aria-label': 'Afbeeldingen wijzigen', onclick: () => imagesDialog(r) }, icon('image')),
+    h('button', { class: 'btn icon', type: 'button', title: 'Bestand en sporen', 'aria-label': 'Bestand en sporen', onclick: () => { const d = panel.querySelector('.dv-file'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, icon('info')));
 
   const people = x.cast?.length
     ? h('section', { class: 'dv-sec' }, h('h2', {}, 'Acteurs'),
