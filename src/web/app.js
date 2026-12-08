@@ -231,7 +231,7 @@ function sidebar(route) {
 
 function homeCard(r) {
   const label = r.type === 'Episode' ? `${r.seriesName || ''} ${r.season}x${String(r.episode ?? '').padStart(2, '0')}`.trim() : [r.year, r.type === 'Series' ? 'Serie' : ''].filter(Boolean).join(' · ');
-  return h('div', { class: 'poster', title: r.name, onclick: () => (r.type === 'Episode' ? itemPanel(r.id) : showTitle(r.id)) },
+  return h('div', { class: 'poster', title: r.name, onclick: () => showTitle(r.type === 'Episode' && r.seriesId ? r.seriesId : r.id) },
     h('div', { class: `img${r.type === 'Episode' ? ' wide' : ''}` },
       h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 400) }),
       r.progress != null ? h('div', { class: 'bar' }, h('div', { style: `width:${Math.round(r.progress * 100)}%` })) : null,

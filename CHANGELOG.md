@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.12.1
+
+- Een aflevering in Verder kijken opent nu de serie zelf, waar de knop Verder kijken met het afleveringsnummer staat, en niet meer het zijpaneel.
+
 ## 0.12.0
 
 - De zijbalk is altijd even hoog als het scherm, ook op lange pagina's.

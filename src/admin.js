@@ -300,7 +300,7 @@ export function registerAdmin({ route, send }) {
       return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), posters: top };
     });
     const card = (r) => ({
-      id: r.id, type: r.type, name: r.name, year: r.year, seriesName: r.series_name || null,
+      id: r.id, type: r.type, name: r.name, year: r.year, seriesName: r.series_name || null, seriesId: r.series_id || null,
       season: r.season, episode: r.episode, added: r.added,
       progress: r.runtime_ticks && r.position ? Math.min(1, r.position / r.runtime_ticks) : null,
     });
