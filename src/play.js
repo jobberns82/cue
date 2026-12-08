@@ -33,31 +33,33 @@ const hasGpu = (() => {
     return false;
   }
 })();
+// Mislukt het omzetten met de GPU, dan valt de server terug op de processor en probeert de GPU niet opnieuw
+const gpu = { ok: hasGpu };
 console.log(`[play] GPU-versnelling: ${hasGpu ? 'aan (VAAPI)' : 'niet beschikbaar, de processor wordt gebruikt'}`);
 
 const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv';
 const GPU_DECODE = new Set(['h264', 'hevc']);
 
 // De video wordt gekopieerd als de browser hem kan afspelen (H.264, of HEVC als de browser dat meldt), anders omgezet naar H.264.
-export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false, hevc = false } = {}) {
+export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false, hevc = false, useGpu = gpu.ok } = {}) {
   const streams = itemStreams(row);
   const v = streams.find((s) => s.Type === 'Video');
   const auds = streams.filter((s) => s.Type === 'Audio');
   const a = auds[audio] || auds[0];
   const copy = mode !== 'transcode' && v && (v.Codec === 'h264' || (v.Codec === 'hevc' && hevc));
   const hdr = !!(v && v.VideoRangeType && v.VideoRangeType !== 'SDR');
-  const gpuDecode = hasGpu && !copy && v && GPU_DECODE.has(v.Codec);
+  const gpuDecode = useGpu && !copy && v && GPU_DECODE.has(v.Codec);
   const args = ['-v', 'error', '-nostdin'];
   if (hls) args.push('-readrate', '4');
   if (start > 0) args.push('-ss', String(start));
-  if (hasGpu && !copy) args.push(...(gpuDecode ? ['-hwaccel', 'vaapi', '-hwaccel_device', GPU, '-hwaccel_output_format', 'vaapi'] : ['-vaapi_device', GPU]));
+  if (useGpu && !copy) args.push(...(gpuDecode ? ['-hwaccel', 'vaapi', '-hwaccel_device', GPU, '-hwaccel_output_format', 'vaapi'] : ['-vaapi_device', GPU]));
   args.push('-i', row.path, '-map', '0:V:0');
   if (a) args.push('-map', `0:a:${Math.max(0, auds.indexOf(a))}`);
   args.push('-sn', '-dn');
   if (copy) {
     args.push('-c:v', 'copy');
     if (v.Codec === 'hevc') args.push('-tag:v', 'hvc1');
-  } else if (hasGpu) {
+  } else if (useGpu) {
     // Verkleinen op de GPU, HDR omrekenen naar SDR op 1080p-formaat, coderen op de GPU
     const tone = hdr && hasZscale;
     const size = "w='min(1920,iw)':h=-2";
@@ -81,6 +83,7 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   } else {
     args.push('-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-');
   }
+  args.usesGpu = !!(useGpu && !copy);
   return args;
 }
 
@@ -106,26 +109,39 @@ export function registerPlay({ route, send }) {
     const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.body.mode === 'transcode' ? 'transcode' : 'remux';
+    const opts = { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true, hevc: !!c.body.hevc };
     const sid = crypto.randomBytes(16).toString('hex');
     const dir = path.join(HLS_ROOT, sid);
     fs.mkdirSync(dir, { recursive: true });
-    const args = buildArgs(row, { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true, hevc: !!c.body.hevc });
-    const ff = spawn('ffmpeg', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
-    let err = '';
-    ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
-    const ss = { ff, dir, seen: Date.now(), failed: false };
-    ff.on('close', (code) => { if (code && code !== 255) { ss.failed = true; console.warn(`[play] hls ffmpeg faalde voor ${row.name}: ${err.trim().split('\n').pop()}`); } });
-    sessions.set(sid, ss);
-    // Wachten tot er minstens één segment klaar staat
-    const t0 = Date.now();
     const ready = () => {
-      try {
-        const pl = fs.readFileSync(path.join(dir, 'index.m3u8'), 'utf8');
-        return /#EXTINF/.test(pl);
-      } catch { return false; }
+      try { return /#EXTINF/.test(fs.readFileSync(path.join(dir, 'index.m3u8'), 'utf8')); } catch { return false; }
     };
-    while (!ready() && !ss.failed && Date.now() - t0 < 45_000) await new Promise((r) => setTimeout(r, 250));
-    if (!ready()) { stopSession(sid); return send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' }); }
+    // Start ffmpeg en wacht tot er minstens één segment klaar staat
+    const launch = async (useGpu) => {
+      const args = buildArgs(row, { ...opts, useGpu });
+      const ff = spawn('ffmpeg', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
+      let err = '';
+      ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
+      const ss = { ff, dir, seen: Date.now(), failed: false, usesGpu: args.usesGpu, err: () => err.trim().split('\n').pop() };
+      ff.on('close', (code) => { if (code && code !== 255) ss.failed = true; });
+      sessions.set(sid, ss);
+      const t0 = Date.now();
+      while (!ready() && !ss.failed && Date.now() - t0 < 45_000) await new Promise((r) => setTimeout(r, 250));
+      return ss;
+    };
+    let ss = await launch(gpu.ok);
+    if (!ready() && ss.usesGpu) {
+      gpu.ok = false;
+      console.warn(`[play] omzetten met de GPU lukte niet, we gebruiken voortaan de processor: ${ss.err()}`);
+      try { ss.ff.kill('SIGKILL'); } catch {}
+      for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { force: true });
+      ss = await launch(false);
+    }
+    if (!ready()) {
+      console.warn(`[play] hls ffmpeg faalde voor ${row.name}: ${ss.err()}`);
+      stopSession(sid);
+      return send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' });
+    }
     send(c.res, 200, { sid, url: `/iplay/play/hls/${sid}/index.m3u8` });
   });
   route('POST', /^\/iplay\/play\/hls\/([0-9a-f]{32})\/stop$/, (c) => { stopSession(c.m[1]); send(c.res, 204, ''); });
@@ -146,23 +162,38 @@ export function registerPlay({ route, send }) {
     const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.q.mode === 'transcode' ? 'transcode' : 'remux';
-    const args = buildArgs(row, { mode, start: Math.max(0, Number(c.q.start) || 0), audio: Number(c.q.audio) || 0, hevc: c.q.hevc === '1' });
-    const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
-    let started = false;
-    let err = '';
-    ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
-    ff.stdout.once('data', () => {
-      started = true;
-    });
-    c.res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
-    ff.stdout.pipe(c.res);
+    const opts = { mode, start: Math.max(0, Number(c.q.start) || 0), audio: Number(c.q.audio) || 0, hevc: c.q.hevc === '1' };
+    let ff = null;
+    const run = (useGpu) => {
+      const args = buildArgs(row, { ...opts, useGpu });
+      ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+      const proc = ff;
+      let started = false;
+      let err = '';
+      proc.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
+      // Pas antwoorden als er beeld is, zodat een mislukte start nog kan terugvallen op de processor
+      proc.stdout.once('data', (first) => {
+        started = true;
+        c.res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+        c.res.write(first);
+        proc.stdout.pipe(c.res);
+      });
+      proc.on('close', (code) => {
+        if (started) return c.res.end();
+        const reason = err.trim().split('\n').pop();
+        if (args.usesGpu) {
+          gpu.ok = false;
+          console.warn(`[play] omzetten met de GPU lukte niet, we gebruiken voortaan de processor: ${reason}`);
+          return run(false);
+        }
+        console.warn(`[play] ffmpeg faalde voor ${row.name}: ${reason}`);
+        send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' });
+      });
+    };
+    run(gpu.ok);
     const stop = () => { try { ff.kill('SIGKILL'); } catch {} };
     c.res.on('close', stop);
     c.req.on('aborted', stop);
-    ff.on('close', (code) => {
-      if (code && !started) console.warn(`[play] ffmpeg faalde voor ${row.name}: ${err.trim().split('\n').pop()}`);
-      c.res.end();
-    });
   });
 
   // Ondertitel als WebVTT (alleen tekstondertitels)

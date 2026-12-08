@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.7.1
+- Lukt het omzetten met de GPU niet, dan schakelt de server vanzelf over op de processor en meldt de reden in het Logboek. De film speelt dan gewoon.
+
 ## 0.7.0
 - GPU-versnelling (VAAPI, AMD en Intel) voor het omzetten van video in de browser: decoderen, verkleinen en coderen op de GPU. Is er geen GPU in de container, dan werkt alles op de processor zoals voorheen. Het Logboek meldt bij het starten of de GPU wordt gebruikt.
 - Docker-image bevat de GPU-stuurprogramma's; in de compose staat `/dev/dri`.
