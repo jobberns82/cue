@@ -1,3 +1,6 @@
+/* Rustige scrollbalken overal, in de kleuren van het thema */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent; }
+
 /* iPlay beheer-UI. Zelfde stijl als Jellyskin: vlak, zakelijk, Jellyfin-kleuren. */
 
 :root {
@@ -314,7 +317,7 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .dv-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .dv-sec { padding: 8px 40px 28px; }
 .dv-sec h2 { font-size: 1.15rem; margin: 0 0 12px; }
-.dv-strip { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 12px; scrollbar-width: thin; }
+.dv-strip { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 12px; }
 .dv-strip .poster { flex: none; width: 128px; }
 .dv-person { flex: none; width: 104px; display: flex; flex-direction: column; gap: 3px; text-align: center; align-items: center; }
 .dv-person .face { position: relative; width: 84px; height: 84px; border-radius: 50%; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); display: grid; place-items: center; color: var(--muted); font-weight: 700; }

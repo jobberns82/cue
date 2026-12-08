@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.9.1
+
+- Scrollbalken zijn overal dun en rustig, in de kleuren van het thema (voorheen een witte balk onder de rijen in de donkere modus).
+
 ## 0.9.0
 
 - Startpagina uitgebreid: een uitgelichte titel bovenaan (wisselt per dag), en rijen Verder kijken, Volgende aflevering, Nieuwe films, Nieuwe series, Hoog beoordeeld, Nog niet gekeken en de drie grootste genres. Lege rijen verdwijnen vanzelf.
