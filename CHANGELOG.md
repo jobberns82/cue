@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.11.5
+
+- Knoppen met tekst hebben weer een rustige dunne rand zonder kleurverloop. Icoonknoppen (menu, dag en nacht, uitloggen, oog, hartje, potlood en info) hebben geen kader en tonen alleen bij hover een lichte achtergrond.
+
 ## 0.11.4
 
 - De iconen naast Afspelen op de titelpagina hebben geen kader meer.
