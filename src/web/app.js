@@ -1065,7 +1065,7 @@ function episodesSection(r, data) {
   const tabs = h('div', { class: 'ep-tabs' });
   const list = h('div', { class: 'ep-list' });
   const draw = () => {
-    tabs.replaceChildren(...seasons.map((s) => h('button', { type: 'button', class: s.season === active ? 'on' : '', onclick: () => { active = s.season; draw(); } }, s.season === 0 ? 'Specials' : `Seizoen ${s.season}`)));
+    tabs.replaceChildren(seasons.length > 1 ? h('span', { class: 'lbl' }, 'Seizoen') : null, ...seasons.map((s) => h('button', { type: 'button', class: s.season === active ? 'on' : '', onclick: () => { active = s.season; draw(); } }, s.season === 0 ? 'Specials' : String(s.season))));
     const eps = seasons.find((s) => s.season === active).episodes;
     list.replaceChildren(...eps.map((e) => {
       const pct = e.seconds && e.position ? Math.min(100, Math.round((e.position / e.seconds) * 100)) : 0;

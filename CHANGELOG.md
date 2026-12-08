@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.7.2
+- Serie: afleveringen veel compacter (kleinere afbeelding, titel op één regel, omschrijving maximaal twee regels) en de seizoenen staan als compacte nummers naast elkaar.
+
 ## 0.7.1
 - Lukt het omzetten met de GPU niet, dan schakelt de server vanzelf over op de processor en meldt de reden in het Logboek. De film speelt dan gewoon.
 
