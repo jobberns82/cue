@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.11.3
+
+- De verloop-rand van gelijnde knoppen is dikker (2 pixel) en sluit nu strak aan, zonder grijze rand of streep. Dat gold ook voor de knoppen in Uitgelicht.
+- Gevulde knoppen hebben geen streep meer aan de rand.
+
 ## 0.11.2
 
 - De verloop-rand van gelijnde knoppen is iets dikker.

@@ -130,13 +130,12 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .btn:hover { border-color: var(--accent); }
 /* Gelijnde knoppen: dunne rand in het kleurverloop van de gevulde knoppen */
 .btn:not(.primary):not(.danger) { position: relative; border-color: transparent; }
-.btn:not(.primary):not(.danger)::before { content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: var(--grad); pointer-events: none; opacity: 0.9;
+.btn:not(.primary):not(.danger)::before { content: ""; position: absolute; inset: -1px; padding: 2px; border-radius: inherit; background: var(--grad); pointer-events: none;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .btn:not(.primary):not(.danger):hover { border-color: transparent; }
-.btn:not(.primary):not(.danger):hover::before { opacity: 1; }
-.btn:disabled::before { opacity: 0.3 !important; }
-.btn:disabled { opacity: 0.5; cursor: default; border-color: var(--border); }
-.btn.primary { background: var(--grad); color: #fff; border-color: transparent; font-weight: 600; }
+.btn:disabled::before { opacity: 0.4; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.primary { background: var(--grad) border-box; color: #fff; border-color: transparent; font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.danger { color: var(--danger); }
 .btn.danger:hover { border-color: var(--danger); }
@@ -381,7 +380,7 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .featured .dv-logo { max-height: 90px; margin-bottom: 10px; }
 .featured .ft-meta { color: rgba(255, 255, 255, 0.78); font-size: 0.9rem; }
 .featured p { margin: 10px 0 0; line-height: 1.5; color: rgba(255, 255, 255, 0.9); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.featured .btn.line { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+.featured .btn.line { color: #fff; }
 .ft-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 12, 28, 0.6); color: #fff; cursor: pointer; backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.15s; }
 .featured:hover .ft-nav, .ft-nav:focus-visible { opacity: 1; }
 .ft-nav:hover { background: var(--accent); }
