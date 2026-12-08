@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { cfg, md5, TICKS } from './config.js';
-import { db, keepRestore } from './db.js';
+import { db } from './db.js';
 
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
 const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -245,18 +245,9 @@ export async function scanAll() {
       }
       // Is geen enkele map bereikbaar (schijf even weg), dan verwijderen we niets
       if (!reachable) continue;
-      // Zijn er opeens heel veel titels weg (netwerkschijf half bereikbaar), dan verwijderen we niets
-      const total = db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ?').get(lib.id).n;
-      const gone = db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ? AND seen <> ?').get(lib.id, runId).n;
-      if (gone > 0 && (gone === total || (total >= 4 && gone > total / 2))) {
-        console.warn(`[scan] ${lib.name}: ${gone} van ${total} titels niet gevonden, niets verwijderd (schijf niet volledig bereikbaar?)`);
-        continue;
-      }
-      if (gone) console.log(`[scan] ${lib.name}: ${gone} titel(s) verwijderd`);
       const res = db.prepare('DELETE FROM items WHERE library_id = ? AND seen <> ?').run(lib.id, runId);
       stats.removed += Number(res.changes);
     }
-    keepRestore();
     console.log(`[scan] klaar in ${((Date.now() - started) / 1000).toFixed(1)}s, ${stats.added} nieuw, ${stats.removed} verwijderd`);
   } finally {
     scanState.running = false;
@@ -333,15 +324,7 @@ async function scanMovies(lib, root, runId, stats) {
   scanState.total += files.length;
   for (const file of files) {
     scanState.done++;
-    let f;
-    try {
-      f = await fileFacts(file);
-    } catch (e) {
-      console.warn(`[scan] overgeslagen: ${file}: ${e.message}`);
-      // Wel als gezien markeren, zodat een tijdelijk probleem de titel niet verwijdert
-      db.prepare('UPDATE items SET seen = ? WHERE id = ?').run(runId, md5('file:' + file));
-      continue;
-    }
+    const f = await fileFacts(file);
     const { title, year } = parseMovieName(file);
     const dir = path.dirname(file);
     const base = path.basename(file, path.extname(file));

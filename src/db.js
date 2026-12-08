@@ -71,11 +71,6 @@ CREATE TABLE IF NOT EXISTS episode_meta (
   PRIMARY KEY (series_id, season, episode)
 );
 
--- Eigen keuzes per titel (poster, vastgezette TMDB-koppeling): blijven bestaan ook als een titel even uit de bibliotheek verdwijnt
-CREATE TABLE IF NOT EXISTS item_keep (
-  id TEXT PRIMARY KEY, custom_poster TEXT, tmdb_id INTEGER, tmdb_lock INTEGER
-);
-
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT
@@ -203,25 +198,6 @@ export function getSetting(key, fallback) {
 
 export function setSetting(key, value) {
   db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, String(value));
-}
-
-// Keuzes die al in items stonden overnemen in item_keep
-db.exec(`INSERT OR IGNORE INTO item_keep (id, custom_poster, tmdb_id, tmdb_lock)
-  SELECT id, custom_poster, CASE WHEN tmdb_lock = 1 THEN tmdb_id END, tmdb_lock FROM items WHERE custom_poster IS NOT NULL OR tmdb_lock = 1`);
-
-export function keepSet(id, patch) {
-  const cur = db.prepare('SELECT * FROM item_keep WHERE id = ?').get(id) || { id, custom_poster: null, tmdb_id: null, tmdb_lock: null };
-  const n = { ...cur, ...patch };
-  if (!n.custom_poster && !n.tmdb_lock) db.prepare('DELETE FROM item_keep WHERE id = ?').run(id);
-  else db.prepare('INSERT OR REPLACE INTO item_keep (id, custom_poster, tmdb_id, tmdb_lock) VALUES (?,?,?,?)').run(id, n.custom_poster, n.tmdb_id, n.tmdb_lock);
-}
-
-// Na een scan: keuzes terugzetten bij titels waar ze (door verwijderen en weer toevoegen) kwijt zijn
-export function keepRestore() {
-  db.exec(`UPDATE items SET custom_poster = (SELECT custom_poster FROM item_keep k WHERE k.id = items.id)
-    WHERE custom_poster IS NULL AND id IN (SELECT id FROM item_keep WHERE custom_poster IS NOT NULL)`);
-  db.exec(`UPDATE items SET tmdb_lock = 1, tmdb_id = (SELECT tmdb_id FROM item_keep k WHERE k.id = items.id)
-    WHERE tmdb_lock IS NULL AND id IN (SELECT id FROM item_keep WHERE tmdb_lock = 1)`);
 }
 
 // Bibliotheken zonder eigen titelvoorkeur nemen de huidige algemene keuze over

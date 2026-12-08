@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.5.10
+- Workarounds uit 0.5.6 en 0.5.7 teruggedraaid (aparte bewaartabel voor posters, herstel na scan, beveiliging tegen massaal verwijderen). De scan werkt weer zoals voorheen.
+
 ## 0.5.9
 - Opgeruimd: overbodige timer in de speler verwijderd.
 

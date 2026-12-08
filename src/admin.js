@@ -7,7 +7,7 @@ import { detectIntros, introState, introCounts, introOf } from './intro.js';
 import { libraries, libMeta, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
 import { cachedImage, getKey, metaState, refreshMetadata, refreshEpisodes, tmdbSearch, identify, tmdbPosters } from './meta.js';
-import { getUserData, keepSet } from './db.js';
+import { getUserData } from './db.js';
 import { posterOf, backdropOf } from './dto.js';
 import { applyMeta, getTitleMode, refreshLocal } from './titles.js';
 
@@ -387,7 +387,6 @@ export function registerAdmin({ route, send }) {
     if (c.body.auto) {
       // Terug naar automatisch zoeken
       db.prepare('UPDATE items SET tmdb_lock = NULL, tmdb_id = NULL, meta_at = NULL WHERE id = ?').run(r.id);
-      keepSet(r.id, { tmdb_lock: null, tmdb_id: null });
       refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
       return send(c.res, 200, { ok: true });
     }
@@ -396,7 +395,6 @@ export function registerAdmin({ route, send }) {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
     try {
       await identify(r, id);
-      keepSet(r.id, { tmdb_lock: 1, tmdb_id: id });
       applyMeta();
       send(c.res, 200, { ok: true });
     } catch (e) {
@@ -418,7 +416,6 @@ export function registerAdmin({ route, send }) {
     fs.writeFileSync(file, buf);
     if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
     db.prepare('UPDATE items SET custom_poster = ? WHERE id = ?').run(file, r.id);
-    keepSet(r.id, { custom_poster: file });
     send(c.res, 200, { ok: true });
   });
   A('GET', /^\/iplay\/api\/tmdb-posters$/, async (c) => {
@@ -442,7 +439,6 @@ export function registerAdmin({ route, send }) {
     fs.copyFileSync(file, dest);
     if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
     db.prepare('UPDATE items SET custom_poster = ? WHERE id = ?').run(dest, r.id);
-    keepSet(r.id, { custom_poster: dest });
     send(c.res, 200, { ok: true });
   });
   A('DELETE', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster$/, (c) => {
@@ -450,7 +446,6 @@ export function registerAdmin({ route, send }) {
     if (!r) return fail(c, 'Niet gevonden', 404);
     if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
     db.prepare('UPDATE items SET custom_poster = NULL WHERE id = ?').run(r.id);
-    keepSet(r.id, { custom_poster: null });
     send(c.res, 200, { ok: true });
   });
 
