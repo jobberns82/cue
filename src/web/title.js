@@ -312,7 +312,7 @@ export function episodesSection(r, data) {
     const eps = seasons.find((s) => s.season === active).episodes;
     list.replaceChildren(...eps.map((e) => {
       const pct = e.seconds && e.position ? Math.min(100, Math.round((e.position / e.seconds) * 100)) : 0;
-      const img = h('img', { loading: 'lazy', alt: '', onerror: (ev) => ev.target.remove(), src: e.still ? tmdbUrl(e.still, 'w342') : imgUrl(e.id, 'Primary', 400) });
+      const img = h('img', { loading: 'lazy', alt: '', onerror: (ev) => ev.target.remove(), src: imgUrl(e.id, 'Primary', 400) });
       const q = e.range ? [e.range.h >= 2000 ? '4K' : e.range.h >= 1000 ? '1080p' : e.range.h >= 700 ? '720p' : '', /DOVI/.test(e.range.r || '') ? 'Dolby Vision' : /HDR|HLG/.test(e.range.r || '') ? 'HDR' : ''].filter(Boolean).join(' ') : '';
       const isNext = e.id === data.next;
       return h('div', { class: `ep${e.played ? ' seen' : ''}${isNext ? ' next' : ''}`, onclick: () => openPlayer(e.id) },

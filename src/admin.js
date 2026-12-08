@@ -594,7 +594,7 @@ export function registerAdmin({ route, send }) {
       const u = getUserData(c.user.id, r.id);
       const ep = {
         id: r.id, season: r.season ?? 0, episode: r.episode, name: m?.name || r.name, fileName: r.file_name || r.name,
-        overview: m?.overview || null, still: m?.still || null,
+        overview: m?.overview || null,
         seconds: r.runtime_ticks ? Math.round(r.runtime_ticks / TICKS) : (m?.runtime ? m.runtime * 60 : null),
         position: Math.round((u.position || 0) / TICKS), played: !!u.played, intro: !!introOf(r.id),
         range: (() => { const v = (r.streams ? JSON.parse(r.streams) : []).find((x) => x.Type === 'Video'); return v ? { h: v.Height, w: v.Width, r: v.VideoRangeType } : null; })(),
