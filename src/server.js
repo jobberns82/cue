@@ -10,6 +10,7 @@ import { db, ensureAdmin, checkLogin, createToken, userByToken, setUserData, get
 import { libraries, requestScan, seedLibraries, startScheduler } from './scanner.js';
 import { registerAdmin } from './admin.js';
 import { introOf } from './intro.js';
+import { trickplayPlaylist, trickplaySheet } from './trickplay.js';
 import { registerPlay } from './play.js';
 import { userDto, itemDto, libraryDto, mediaSource, findLibrary, posterOf, backdropOf } from './dto.js';
 
@@ -54,7 +55,7 @@ async function readBody(req) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > 2_000_000) throw new Error('body te groot');
+    if (size > (req.url.startsWith('/iplay/api/restore') ? 300_000_000 : 2_000_000)) throw new Error('body te groot');
     chunks.push(c);
   }
   const text = Buffer.concat(chunks).toString('utf8');
@@ -506,6 +507,19 @@ function streamItem(c) {
 }
 route('GET', /^\/videos\/([0-9a-f-]+)\/(?:stream|original)(?:\.\w+)?$/, streamItem);
 route('GET', /^\/items\/([0-9a-f-]+)\/download$/, streamItem);
+
+// Voorvertoning bij spoelen (Jellyfin 10.9+)
+route('GET', /^\/videos\/([0-9a-f-]+)\/trickplay\/\d+\/tiles\.m3u8$/, (c) => {
+  const list = trickplayPlaylist(normId(c.m[1]));
+  if (!list) return send(c.res, 404, { Message: 'Geen voorvertoning' });
+  c.res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'max-age=3600' });
+  c.res.end(list);
+});
+route('GET', /^\/videos\/([0-9a-f-]+)\/trickplay\/\d+\/(\d+)\.jpg$/, (c) => {
+  const file = trickplaySheet(normId(c.m[1]), Number(c.m[2]));
+  if (!file) return send(c.res, 404, { Message: 'Geen voorvertoning' });
+  serveFile(c, file, 'image/jpeg');
+});
 
 // ---------- Afbeeldingen ----------
 

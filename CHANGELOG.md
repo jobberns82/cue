@@ -2,6 +2,16 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.13.0
+
+- Zoeken over alles: knop in de zijbalk of Ctrl+K (of /) zoekt in titels, afleveringen en acteurs.
+- Voorvertoning bij spoelen (trickplay): nieuwe taak die beeldjes voor de tijdbalk maakt, in het formaat van Jellyfin 10.9 en hoger. Loopt na elke scan automatisch mee met de instelling voor intro's.
+- Back-up en herstellen bij Instellingen: kijkstatus, favorieten, eigen afbeeldingen, handmatige koppelingen en instellingen.
+- Titelpagina krijgt een zachte kleurtint uit de poster, en bij een serie staat de volgende aflevering gemarkeerd.
+- De zijbalk blijft nu op elke pagina staan, ook op de titelpagina waar de hele pagina meescrolde.
+- Telefoon: kleinere posters, en de knoppen bovenaan staan onder de titel in plaats van ernaast.
+- Instellingen: de keuze voor titelvoorkeur heeft weer gelijke knoppen.
+
 ## 0.12.1
 
 - Een aflevering in Verder kijken opent nu de serie zelf, waar de knop Verder kijken met het afleveringsnummer staat, en niet meer het zijpaneel.

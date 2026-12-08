@@ -285,6 +285,22 @@ try {
   assert.equal((await json('/iplay/api/users')).find((u) => u.you).movies, 0);
   ok('favorieten, filters, opruimen en kijkgeschiedenis');
 
+  // zoeken en back-up
+  const found = await json(`/iplay/api/search?q=${encodeURIComponent(detail.name.slice(0, 4))}`);
+  assert.ok(found.items.some((x) => x.id === detail.id));
+  assert.deepEqual((await json('/iplay/api/search?q=a')).items, []);
+  await api(`/UserFavoriteItems/${detail.id}`, { method: 'POST' });
+  const backup = await json('/iplay/api/backup');
+  assert.equal(backup.app, 'iplay');
+  assert.ok(backup.userdata.some((d) => d.favorite === 1));
+  await api(`/UserFavoriteItems/${detail.id}`, { method: 'DELETE' });
+  const restored = await api('/iplay/api/restore', { method: 'POST', body: backup });
+  assert.ok((await restored.json()).status >= 1);
+  assert.equal((await json(`/iplay/api/item/${detail.id}`)).favorite, true);
+  assert.equal((await api('/iplay/api/restore', { method: 'POST', body: { nope: 1 } })).status, 400);
+  await api(`/UserFavoriteItems/${detail.id}`, { method: 'DELETE' });
+  ok('zoeken en back-up');
+
   // eigen poster, wallpaper en logo per titel
   const dataUrl = `data:image/jpeg;base64,${fs.readFileSync(jpg).toString('base64')}`;
   for (const kind of ['poster', 'backdrop', 'logo']) {

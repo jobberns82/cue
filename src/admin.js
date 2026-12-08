@@ -1,4 +1,5 @@
 // Beheer-API voor de web-UI, alles onder /iplay/api/ en alleen voor beheerders
+import { buildTrickplay, trickplayState, trickplayCounts } from './trickplay.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, md5, normId, TICKS } from './config.js';
@@ -417,6 +418,98 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, { id, name: found, photo, items });
   });
 
+
+  const IMAGE_KINDS = { poster: ['custom_poster', 'w780'], backdrop: ['custom_backdrop', 'w1280'], logo: ['custom_logo', 'w500'] };
+
+  // Zoeken over alles: titels, afleveringen en acteurs
+  A('GET', /^\/iplay\/api\/search$/, (c) => {
+    const q = String(c.q.q || '').trim();
+    if (q.length < 2) return send(c.res, 200, { items: [], people: [] });
+    const like = `%${q.replace(/[\\%_]/g, (m) => '\\' + m)}%`;
+    const rows = db.prepare(`SELECT i.id, i.type, i.name, i.year, i.season, i.episode, i.series_id, (SELECT name FROM items s WHERE s.id = i.series_id) AS series_name
+      FROM items i WHERE i.type IN ('Movie','Series','Episode') AND (i.name LIKE ? ESCAPE '\\' OR i.file_name LIKE ? ESCAPE '\\')
+      ORDER BY CASE i.type WHEN 'Movie' THEN 0 WHEN 'Series' THEN 1 ELSE 2 END, (i.name LIKE ? ESCAPE '\\') DESC, i.sort_name LIMIT 14`).all(like, like, `${q.replace(/[\\%_]/g, (m) => '\\' + m)}%`);
+    const people = new Map();
+    const low = q.toLowerCase();
+    for (const o of db.prepare("SELECT extra FROM items WHERE type IN ('Movie','Series') AND extra LIKE ? ESCAPE '\\'").all(like)) {
+      for (const a of JSON.parse(o.extra).cast || []) {
+        if (!a.name.toLowerCase().includes(low)) continue;
+        const k = a.id || a.name;
+        const p = people.get(k) || { id: a.id || 0, name: a.name, photo: a.photo || null, count: 0 };
+        p.count++;
+        people.set(k, p);
+      }
+    }
+    send(c.res, 200, {
+      items: rows.map((r) => ({ id: r.id, type: r.type, name: r.name, year: r.year, seriesName: r.series_name || null, seriesId: r.series_id || null, season: r.season, episode: r.episode })),
+      people: [...people.values()].sort((a, b) => b.count - a.count).slice(0, 6),
+    });
+  });
+
+  // Back-up: kijkstatus, favorieten, eigen afbeeldingen en keuzes, zonder de TMDB-sleutel
+  A('GET', /^\/iplay\/api\/backup$/, (c) => {
+    const userdata = db.prepare(`SELECT u.name AS user, i.path, d.position, d.played, d.play_count, d.favorite, d.last_played
+      FROM userdata d JOIN users u ON u.id = d.user_id JOIN items i ON i.id = d.item_id WHERE i.path IS NOT NULL`).all();
+    const images = [];
+    for (const r of db.prepare('SELECT path, custom_poster, custom_backdrop, custom_logo FROM items WHERE custom_poster IS NOT NULL OR custom_backdrop IS NOT NULL OR custom_logo IS NOT NULL').all()) {
+      for (const kind of ['poster', 'backdrop', 'logo']) {
+        const f = r[`custom_${kind}`];
+        if (!f || !fs.existsSync(f)) continue;
+        images.push({ path: r.path, kind, ext: path.extname(f).slice(1) || 'jpg', data: fs.readFileSync(f).toString('base64') });
+      }
+    }
+    const locks = db.prepare('SELECT path, tmdb_id FROM items WHERE tmdb_lock = 1 AND tmdb_id IS NOT NULL AND path IS NOT NULL').all();
+    const settings = Object.fromEntries(['serverName', 'scanMinutes', 'introAuto', 'titleMode'].map((k) => [k, getSetting(k, null)]).filter(([, v]) => v !== null));
+    const libs = libraries.map((l) => ({ name: l.name, kind: l.kind, paths: l.paths, meta: l.meta, titleMode: l.titleMode || null, featured: l.featured }));
+    const body = JSON.stringify({ app: 'iplay', format: 1, version: cfg.appVersion, created: new Date().toISOString(), settings, libraries: libs, userdata, locks, images });
+    c.res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="iplay-backup-${new Date().toISOString().slice(0, 10)}.json"` });
+    c.res.end(body);
+  });
+  A('POST', /^\/iplay\/api\/restore$/, (c) => {
+    const b = c.body;
+    if (b?.app !== 'iplay' || b.format !== 1 || !Array.isArray(b.userdata)) return fail(c, 'Dit is geen iPlay-back-up');
+    const byPath = new Map(db.prepare('SELECT id, path FROM items WHERE path IS NOT NULL').all().map((r) => [r.path, r.id]));
+    const users = new Map(db.prepare('SELECT id, name FROM users').all().map((u) => [u.name.toLowerCase(), u.id]));
+    let status = 0, images = 0, locks = 0;
+    db.exec('BEGIN');
+    try {
+      for (const d of b.userdata) {
+        const item = byPath.get(d.path), user = users.get(String(d.user).toLowerCase());
+        if (!item || !user) continue;
+        db.prepare('INSERT OR REPLACE INTO userdata (user_id, item_id, position, played, play_count, favorite, last_played) VALUES (?,?,?,?,?,?,?)')
+          .run(user, item, d.position || 0, d.played ? 1 : 0, d.play_count || 0, d.favorite ? 1 : 0, d.last_played || null);
+        status++;
+      }
+      for (const l of b.locks || []) {
+        const item = byPath.get(l.path);
+        if (!item || !Number.isInteger(l.tmdb_id)) continue;
+        db.prepare('UPDATE items SET tmdb_id = ?, tmdb_lock = 1, meta_at = NULL WHERE id = ?').run(l.tmdb_id, item);
+        locks++;
+      }
+      const dir = path.join(cfg.dataDir, 'posters');
+      fs.mkdirSync(dir, { recursive: true });
+      for (const im of b.images || []) {
+        const item = byPath.get(im.path);
+        const col = IMAGE_KINDS[im.kind]?.[0];
+        if (!item || !col || !/^(jpg|png|webp)$/.test(im.ext)) continue;
+        const file = path.join(dir, `${item}-${im.kind}-${Date.now()}.${im.ext}`);
+        fs.writeFileSync(file, Buffer.from(im.data, 'base64'));
+        const old = db.prepare(`SELECT ${col} AS cur FROM items WHERE id = ?`).get(item)?.cur;
+        if (old) fs.rmSync(old, { force: true });
+        db.prepare(`UPDATE items SET ${col} = ? WHERE id = ?`).run(file, item);
+        images++;
+      }
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      return fail(c, `Herstellen mislukt: ${e.message}`, 500);
+    }
+    for (const [k, v] of Object.entries(b.settings || {})) if (['scanMinutes', 'introAuto', 'titleMode'].includes(k)) setSetting(k, v);
+    if (b.settings?.titleMode) applyMeta();
+    if (locks) refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
+    send(c.res, 200, { status, images, locks });
+  });
+
   // Opruimen: dubbele titels en titels die al lang staan maar nooit zijn bekeken (alleen lezen, er wordt niets verwijderd)
   A('GET', /^\/iplay\/api\/maintenance$/, (c) => {
     const norm = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -542,7 +635,6 @@ export function registerAdmin({ route, send }) {
   });
 
   // Afbeeldingen per titel: poster, wallpaper en logo. Eigen bestand of een keuze van TMDB, of terug naar de standaard
-  const IMAGE_KINDS = { poster: ['custom_poster', 'w780'], backdrop: ['custom_backdrop', 'w1280'], logo: ['custom_logo', 'w500'] };
   const saveImage = (c, kind, make) => {
     const col = IMAGE_KINDS[kind]?.[0];
     const r = col && db.prepare(`SELECT id, ${col} AS cur FROM items WHERE id = ?`).get(c.m[1]);
@@ -672,17 +764,19 @@ export function registerAdmin({ route, send }) {
       tasks: [
         { id: 'scan', name: 'Bibliotheken scannen', text: 'Zoekt nieuwe, gewijzigde en verwijderde bestanden.', running: scanState.running, progress: scanState.total ? scanState.done / scanState.total : null, last: scanState.finishedAt, info: scanState.running ? `${scanState.done} van ${scanState.total} bestanden${scanState.library ? ' in ' + scanState.library : ''}` : scanState.stats ? `${scanState.stats.added} nieuw, ${scanState.stats.removed} verwijderd` : '' },
         { id: 'meta', name: 'Informatie en posters ophalen', text: 'Haalt omschrijvingen, acteurs en posters op bij TMDB.', running: !!m.running, progress: m.total ? m.done / m.total : null, last: m.finishedAt || null, info: getKey() ? `${m.found || 0} gevonden, ${m.missing || 0} niet gevonden` : 'TMDB-sleutel ontbreekt', disabled: !getKey() },
+        { id: 'trickplay', name: 'Voorvertoning maken', text: 'Maakt kleine beeldjes voor op de tijdbalk als je spoelt in Infuse en andere apps.', running: trickplayState.running, progress: trickplayState.total ? trickplayState.done / trickplayState.total : null, last: trickplayState.finishedAt, info: `${trickplayCounts().ready} van ${trickplayCounts().videos} titels hebben voorvertoning` },
         { id: 'intro', name: 'Intro\'s zoeken', text: 'Vergelijkt afleveringen van een seizoen en markeert de intro, zodat je apps Intro overslaan tonen.', running: introState.running, progress: introState.total ? introState.done / introState.total : null, last: introState.finishedAt, info: `${ic.withIntro} van ${ic.episodes} afleveringen hebben een intro` },
       ],
     });
   });
-  A('POST', /^\/iplay\/api\/tasks\/(scan|meta|intro)\/run$/, (c) => {
+  A('POST', /^\/iplay\/api\/tasks\/(scan|meta|intro|trickplay)\/run$/, (c) => {
     const id = c.m[1];
     if (id === 'scan') requestScan();
     else if (id === 'meta') {
       if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
       refreshMetadata({ force: !!c.body.force }).then(() => refreshEpisodes({ force: !!c.body.force })).catch((e) => console.error('[meta]', e));
-    } else detectIntros({ all: !!c.body.all }).catch((e) => console.error('[intro]', e));
+    } else if (id === 'trickplay') buildTrickplay().catch((e) => console.error('[trickplay]', e));
+    else detectIntros({ all: !!c.body.all }).catch((e) => console.error('[intro]', e));
     send(c.res, 200, { started: true });
   });
 
