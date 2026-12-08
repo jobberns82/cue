@@ -161,6 +161,8 @@ try {
   // Beeld van een aflevering voor apps: altijd een afbeelding, ook zonder eigen beeld
   {
     assert.ok(eps.Items[0].ImageTags.Primary);
+    const show = await json(`/Items/${showId}`);
+    if (show.ImageTags.Primary) assert.equal(eps.Items[0].SeriesPrimaryImageTag, show.ImageTags.Primary);
     const r = await fetch(`${base}/Items/${eps.Items[0].Id}/Images/Primary`);
     assert.equal(r.status, 200);
     assert.match(r.headers.get('content-type'), /^image\//);

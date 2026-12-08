@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.18.2
+
+- Afleveringen geven nu ook de standaardvelden van Jellyfin mee voor de afbeeldingen van hun serie (`SeriesPrimaryImageTag`, `ParentBackdropItemId`, `ParentBackdropImageTags`), zodat apps zelf op de serie kunnen terugvallen. De server levert voor een aflevering zonder eigen beeld nog steeds zelf de afbeelding van de serie.
+
 ## 0.18.1
 
 - Beeld van afleveringen in apps (bijvoorbeeld bij Verder kijken): eerst een eigen beeld naast het bestand, dan het beeld van de aflevering zelf van TMDB, dan de achtergrond of poster van de serie. Een momentopname uit de film is alleen nog de laatste noodoplossing, omdat die vaak donker of onhandig is of ontbreekt. De afbeeldingstag verandert mee, zodat apps het nieuwe beeld ophalen.

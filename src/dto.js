@@ -189,8 +189,9 @@ export function itemDto(item, userId, fields = '') {
       Height: src.MediaStreams.find((s) => s.Type === 'Video')?.Height,
     });
     if (item.type === 'Episode') {
-      const series = db.prepare('SELECT name FROM items WHERE id = ?').get(item.series_id);
+      const series = db.prepare('SELECT * FROM items WHERE id = ?').get(item.series_id);
       const season = db.prepare('SELECT name FROM items WHERE id = ?').get(item.season_id);
+      const seriesBackdrop = series && backdropOf(series);
       Object.assign(base, {
         SeriesName: series?.name,
         SeriesId: item.series_id,
@@ -198,7 +199,10 @@ export function itemDto(item, userId, fields = '') {
         SeasonName: season?.name,
         ParentIndexNumber: item.season,
         IndexNumber: item.episode || undefined,
-        SeriesPrimaryImageTag: undefined,
+        // Zodat een app zelf kan terugvallen op de afbeeldingen van de serie, zoals bij Jellyfin
+        SeriesPrimaryImageTag: series && posterOf(series) ? md5('img' + series.id + posterOf(series)) : undefined,
+        ParentBackdropItemId: seriesBackdrop ? series.id : undefined,
+        ParentBackdropImageTags: seriesBackdrop ? [md5(seriesBackdrop)] : undefined,
       });
     }
   } else if (item.type === 'Series' || item.type === 'Season') {
