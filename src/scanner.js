@@ -10,7 +10,6 @@ const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 // Bibliotheken staan in de database en worden live bijgehouden in deze lijst
 export const libraries = [];
 
-// both = lokaal eerst en aanvullen via TMDB, local = alleen lokaal, online = alleen TMDB
 // Haalt deze bibliotheek informatie op bij TMDB? (meta is 'tmdb' of 'off')
 export const useTmdb = (libraryId) => (libraries.find((l) => l.id === libraryId)?.meta || 'tmdb') !== 'off';
 

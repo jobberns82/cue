@@ -8,7 +8,7 @@ import { libraries, useTmdb, loadLibraries, requestScan, scanState, setScanInter
 import { logLines } from './log.js';
 import { cachedImage, getKey, metaState, refreshMetadata, refreshEpisodes, tmdbSearch, identify, tmdbImages } from './meta.js';
 import { getUserData } from './db.js';
-import { posterOf, backdropOf } from './dto.js';
+import { backdropOf } from './dto.js';
 import { applyMeta, getTitleMode } from './titles.js';
 
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
@@ -206,7 +206,7 @@ export function registerAdmin({ route, send }) {
       audio: audio.map((a) => [a.Language, a.Codec, a.ChannelLayout].filter(Boolean).join(' ')).join(', '),
       subtitles: streams.filter((s) => s.Type === 'Subtitle').length,
       size: r.size, added: r.added, path: r.path,
-      fileName: r.file_name || r.name, originalTitle: r.tmdb_orig || null, overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null, hasPoster: !!posterOf(r),
+      fileName: r.file_name || r.name, originalTitle: r.tmdb_orig || null, overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null,
     };
   }
 

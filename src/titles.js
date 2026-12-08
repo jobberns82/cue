@@ -1,5 +1,5 @@
 // De keuze welke titel, samenvatting en genres we tonen.
-import { db, getSetting, setSetting } from './db.js';
+import { db, getSetting } from './db.js';
 import { libraries, scanHooks, sortName } from './scanner.js';
 
 export const getTitleMode = () => {

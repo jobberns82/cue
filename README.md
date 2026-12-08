@@ -4,18 +4,20 @@ Een eigen mediaserver die de Jellyfin-API spreekt. Je gebruikt hem met een besta
 
 Hij draait zonder externe pakketten (alleen Node 22 en ffmpeg) en is bedoeld voor ZimaOS.
 
-## Wat werkt in fase 1
+## Wat het doet
 
-- Inloggen met gebruikersnaam en wachtwoord
-- Bibliotheken met films en series, gescand uit je mappen
-- Namen en jaartallen uit bestands- en mapnamen, seizoenen en afleveringen
+- Inloggen met gebruikersnaam en wachtwoord, meerdere gebruikers met eigen kijkvoortgang
+- Bibliotheken met films en series, gescand uit je mappen, met seizoenen en afleveringen
 - Technische gegevens via ffprobe (duur, video, audio, ondertitels, HDR en Dolby Vision)
-- Afspelen zonder omzetten (direct play), met spoelen
-- Afbeeldingen: poster.jpg, folder.jpg of fanart.jpg uit de map, anders een beeld uit de video
-- Verder kijken, volgende aflevering, gezien-status en favorieten
+- Informatie van TMDB in het Nederlands: titel, omschrijving, acteurs, genres, beoordeling, poster, wallpaper en logo. Per bibliotheek aan of uit, met een eigen titelvoorkeur
+- Afbeeldingen: een poster of achtergrond uit de map (`poster.jpg`, `folder.jpg`, `fanart.jpg`) gaat voor TMDB, en wat je zelf kiest gaat altijd voor
+- Afspelen zonder omzetten waar het kan; anders wordt de video omgezet naar H.264, met de GPU (VAAPI) als die er is en anders met de processor
+- Verder kijken, volgende aflevering, gezien en niet gezien (ook per seizoen en serie) en favorieten
+- Intro's overslaan, ondertitels en audiosporen kiezen
 - Zoeken, filteren en sorteren
+- Beheerscherm in de browser met een eigen speler, startpagina, afbeeldingen wijzigen en opnieuw identificeren
 
-Nog niet: metadata van TMDB (posters, beschrijvingen), skip intro, externe ondertitels, transcoderen en meerdere gebruikers beheren via een scherm.
+Nog niet: externe ondertitels downloaden.
 
 ## Mappen
 
@@ -49,6 +51,8 @@ Is er geen wachtwoord ingesteld, dan maakt iPlay er eenmalig een aan en toont da
 | `LIBRARIES` | (leeg) | `Naam=pad:soort;Naam=pad:soort` met soort `movies` of `tvshows` |
 | `SCAN_INTERVAL_MIN` | 30 | Hoe vaak opnieuw scannen, 0 is uit |
 | `DATA_DIR` | ./data | Database en afbeeldingen |
+| `TMDB_API_KEY` | (leeg) | TMDB-sleutel; ook in te vullen bij Instellingen in het beheerscherm |
+| `BROWSE_ROOTS` | /media | Mappen waarbinnen de mapkiezer blijft |
 
 ## Testen
 
@@ -68,4 +72,4 @@ Een bestand krijgt zijn id van het pad. Hernoem of verplaats je een bestand, dan
 
 ## Beheerscherm
 
-Open `http://<ip van je server>:7097` in je browser en log in als beheerder. Links staat alles: overzicht, bibliotheken, gebruikers, instellingen en logboek. Bibliotheken maak je daar zelf aan door mappen te kiezen. `LIBRARIES` wordt alleen bij de allereerste start gebruikt. De mapkiezer blijft binnen `BROWSE_ROOTS` (standaard `/media`).
+Open `http://<ip van je server>:7097` in je browser en log in als beheerder. Links staat alles: overzicht, bibliotheken, gebruikers, instellingen en logboek. Bibliotheken maak je daar zelf aan door mappen te kiezen. `LIBRARIES` wordt alleen bij de allereerste start gebruikt.

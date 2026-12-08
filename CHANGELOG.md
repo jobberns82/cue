@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.10.2
+
+- Opfrisbeurt: README bijgewerkt (wat het nu doet, instellingen), verouderde opmerkingen en een ongebruikt veld en een ongebruikte import weggehaald, posters in het overzicht gebruiken dezelfde afbeeldingsfunctie als de rest.
+- Tekst bij Informatie in de bibliotheekinstellingen klopt nu met de volgorde: eigen keuze, dan map, dan TMDB.
+
 ## 0.10.1
 
 - Titelpagina compacter: naast Afspelen staan nu alleen iconen (gezien, trailer, opnieuw identificeren, afbeeldingen, bestand en sporen), met de naam als hint bij de muis.
@@ -91,11 +96,11 @@ Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, e
 ## 0.5.8
 - Geen geknipper meer tijdens een scan: het scherm wordt pas opnieuw getekend als de scan klaar is, en de Taken-pagina werkt alleen de voortgang bij.
 
-## 0.5.7
+## 0.5.7 (teruggedraaid in 0.5.10)
 - Een scan verwijdert geen titels meer als meer dan de helft ineens niet gevonden wordt (schijf half bereikbaar). Dit voorkomt dat posters en achtergronden verdwijnen.
 - Het logboek meldt welke bibliotheek titels kwijt was.
 
-## 0.5.6
+## 0.5.6 (deels teruggedraaid in 0.5.10)
 - Eigen posters en vastgezette TMDB-koppelingen worden apart bewaard en na elke scan teruggezet, ook als een titel tijdelijk uit de bibliotheek verdwijnt.
 - Een bestand dat tijdelijk niet leesbaar is wordt overgeslagen in plaats van de titel te verwijderen.
 - Taken: scanvoortgang toont "x van y bestanden" met een echte balk.

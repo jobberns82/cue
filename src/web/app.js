@@ -385,7 +385,7 @@ function libraryDialog(existing) {
   const titleSegL = h('div', { class: 'seg' });
   const metaHint = h('div', { class: 'hint' });
   const META_HINT = {
-    tmdb: 'Omschrijving, acteurs, logo, achtergrond en poster komen van TMDB, in het Nederlands. Afbeeldingen in je mappen gaan voor.',
+    tmdb: 'Omschrijving, acteurs, logo, achtergrond en poster komen van TMDB, in het Nederlands. Een poster of achtergrond in de map gaat voor, en wat je zelf kiest gaat altijd voor.',
     off: 'Er wordt niets opgezocht. Alleen de bestandsnaam en afbeeldingen uit je mappen worden gebruikt.',
   };
 
@@ -603,7 +603,7 @@ function posterGrid(items, libId) {
   return h('div', { class: 'posters' }, items.map((r) =>
     h('div', { class: 'poster', onclick: () => showTitle(r.id) },
       h('div', { class: 'img' },
-        h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: `/Items/${r.id}/Images/Primary?maxWidth=400&api_key=${encodeURIComponent(state.token)}` }),
+        h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 400) }),
         r.range && r.range !== 'SDR' ? h('span', { class: 'pill accent badge' }, r.range) : null,
         editButton(r)),
       h('div', { class: 't', title: r.name }, r.name),

@@ -190,7 +190,7 @@ export function itemDto(item, userId, fields = '') {
   return base;
 }
 
-// Een lokale afbeelding gaat voor; TMDB-afbeeldingen alleen als de bibliotheek online mag
+// Eigen keuze gaat voor, dan een afbeelding uit de map, dan TMDB (alleen als de bibliotheek TMDB gebruikt)
 export const posterOf = (item) => item.custom_poster || item.image_path || (useTmdb(item.library_id) ? item.tmdb_poster : null) || null;
 export const backdropOf = (item) => item.custom_backdrop || item.backdrop_path || (useTmdb(item.library_id) ? item.tmdb_backdrop : null) || null;
 
