@@ -14,7 +14,8 @@ import { trickplayPlaylist, trickplaySheet } from './trickplay.js';
 import { registerPlay } from './play.js';
 import { registerTranscode, playbackSource } from './transcode.js';
 import { libraryImage } from './libimage.js';
-import { userDto, itemDto, libraryDto, nameItemDto, findLibrary, posterOf, backdropOf } from './dto.js';
+import { userDto, itemDto, libraryDto, nameItemDto, findLibrary, posterOf, backdropOf, episodeStill, seriesArt } from './dto.js';
+import { cachedImage } from './meta.js';
 import { index as peopleIndex, namesOfIds } from './people.js';
 import { allStreams, subtitleBuffer } from './subs.js';
 
@@ -711,6 +712,14 @@ async function personImage(c, photo) {
   serveFile(c, file, 'image/jpeg');
 }
 
+// Beeld van een aflevering voor apps: het eigen beeld van TMDB, anders de achtergrond of poster van de serie.
+// Een momentopname uit de film blijft alleen over als er helemaal geen beeld is, want die is vaak donker of onhandig.
+async function episodeImage(row) {
+  const still = episodeStill(row);
+  const file = still && (await cachedImage('w780', still));
+  return file || seriesArt(row);
+}
+
 route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
   const id = normId(c.m[1]);
   const type = c.m[2];
@@ -730,6 +739,7 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
       const sr = itemById(row.series_id);
       file = sr && posterOf(sr);
     }
+    if (!file && row.type === 'Episode') file = await episodeImage(row);
     if (!file && (row.type === 'Movie' || row.type === 'Episode')) file = await generateFrame(row);
   } else if (type === 'backdrop' || type === 'art') {
     file = backdropOf(row);

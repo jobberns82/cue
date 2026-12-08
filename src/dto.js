@@ -167,7 +167,7 @@ export function itemDto(item, userId, fields = '') {
   }
   if (item.rating) base.CommunityRating = Math.round(item.rating * 10) / 10;
   if (item.tmdb_id) base.ProviderIds = { Tmdb: String(item.tmdb_id) };
-  const tag = md5('img' + item.id + (posterOf(item) || 'gen'));
+  const tag = md5('img' + item.id + (posterOf(item) || episodeStill(item) || (item.type === 'Episode' && seriesArt(item)) || 'gen'));
 
   if (item.type === 'Movie' || item.type === 'Episode') {
     const src = mediaSource(item);
@@ -222,6 +222,14 @@ export function itemDto(item, userId, fields = '') {
 
 // Eigen keuze gaat voor, dan een afbeelding uit de map, dan TMDB (alleen als de bibliotheek TMDB gebruikt)
 export const posterOf = (item) => item.custom_poster || item.image_path || (useTmdb(item.library_id) ? item.tmdb_poster : null) || null;
+const stillQuery = db.prepare('SELECT still FROM episode_meta WHERE series_id = ? AND season = ? AND episode = ?');
+// Eigen beeld van TMDB bij een aflevering (alleen bij bibliotheken die TMDB gebruiken)
+export const episodeStill = (item) => (item.type === 'Episode' && useTmdb(item.library_id) ? stillQuery.get(item.series_id, item.season, item.episode)?.still : null) || null;
+// Achtergrond of poster van de serie waar een aflevering bij hoort, als er geen eigen beeld is
+export function seriesArt(item) {
+  const series = db.prepare('SELECT * FROM items WHERE id = ?').get(item.series_id);
+  return (series && (backdropOf(series) || posterOf(series))) || null;
+}
 export const backdropOf = (item) => item.custom_backdrop || item.backdrop_path || (useTmdb(item.library_id) ? item.tmdb_backdrop : null) || null;
 
 // De nieuwste titels van een bibliotheek met een afbeelding, voor de collage (maximaal 4)

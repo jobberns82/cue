@@ -158,6 +158,15 @@ try {
   assert.equal(eps.Items[0].ParentIndexNumber, 1);
   ok('seizoenen en afleveringen');
 
+  // Beeld van een aflevering voor apps: altijd een afbeelding, ook zonder eigen beeld
+  {
+    assert.ok(eps.Items[0].ImageTags.Primary);
+    const r = await fetch(`${base}/Items/${eps.Items[0].Id}/Images/Primary`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /^image\//);
+    ok('afbeelding van een aflevering');
+  }
+
   const film = movies.Items.find((m) => m.Name === 'Test Film');
   assert.ok(film.RunTimeTicks > 30_000_000);
   assert.ok(film.MediaSources[0].MediaStreams.some((s) => s.Type === 'Video' && s.Width === 320));
