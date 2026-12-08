@@ -208,7 +208,8 @@ function sidebar(route) {
       icon(ic), label, count != null ? h('span', { class: 'count' }, count) : null);
   const theme = document.documentElement.dataset.theme;
   return h('aside', { class: 'sidebar' },
-    h('div', { class: 'brand' }, h('img', { src: '/ui/logo.svg', alt: '' }), h('div', {}, h('div', { class: 'name' }, state.status?.serverName || 'iPlay'), h('div', { class: 'ver' }, state.status ? `Versie ${state.status.appVersion}` : ''))),
+    h('div', { class: 'brand' }, h('img', { src: '/ui/logo.svg', alt: '' }), h('div', {}, h('div', { class: 'name' }, state.status?.serverName || 'iPlay'), h('div', { class: 'ver' }, state.status ? `Versie ${state.status.appVersion}` : '')),
+      h('button', { class: 'avatar', type: 'button', title: state.user?.Name || 'Account', 'aria-label': 'Account', onclick: (e) => accountMenu(e.currentTarget) }, (state.user?.Name || '?').slice(0, 1).toUpperCase())),
     h('nav', { class: 'nav' },
       link('#/', 'film', 'Start'),
       h('h4', {}, 'Beheer'),
@@ -223,11 +224,7 @@ function sidebar(route) {
       libs.length
         ? libs.map((l) => link(`#/lib/${l.id}`, kindIcon(l.kind), l.name, l.kind === 'tvshows' ? l.series : l.movies))
         : h('div', { class: 'empty' }, 'Nog geen bibliotheken'),
-      h('button', { class: 'navlink', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')),
-    h('div', { class: 'sidefoot' },
-      h('div', { class: 'who' }, h('b', {}, state.user?.Name || ''), h('span', {}, state.user?.Policy?.IsAdministrator ? 'Beheerder' : 'Gebruiker')),
-      h('button', { class: 'btn icon', title: theme === 'dark' ? 'Lichte modus' : 'Donkere modus', onclick: () => { localStorage.setItem('iplay_theme', theme === 'dark' ? 'light' : 'dark'); applyTheme(); render(); } }, icon(theme === 'dark' ? 'sun' : 'moon')),
-      h('button', { class: 'btn icon', title: 'Uitloggen', onclick: logout }, icon('logout'))));
+      h('button', { class: 'navlink', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
 }
 
 // ---------- Pagina: Start ----------
@@ -642,6 +639,24 @@ async function editMenu(anchor, r, { withSeen = false } = {}) {
   // Past het menu niet onder de knop, dan komt het erboven
   const room = window.innerHeight - box.bottom - 12;
   pop.style.top = `${room >= pop.offsetHeight ? box.bottom + 6 : Math.max(8, box.top - pop.offsetHeight - 6)}px`;
+  setTimeout(() => document.addEventListener('mousedown', away, true));
+}
+
+// Account: naam, dag of nacht en uitloggen achter het bolletje in de zijbalk
+function accountMenu(anchor) {
+  document.querySelector('.pop')?.remove();
+  const box = anchor.getBoundingClientRect();
+  const theme = document.documentElement.dataset.theme;
+  const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
+  const away = (e) => { if (!pop.contains(e.target)) close(); };
+  const item = (label, name, fn) => h('button', { type: 'button', onclick: () => { close(); fn(); } }, icon(name), label);
+  const pop = h('div', { class: 'pop' },
+    h('div', { class: 'pop-who' }, h('b', {}, state.user?.Name || ''), h('span', {}, state.user?.Policy?.IsAdministrator ? 'Beheerder' : 'Gebruiker')),
+    item(theme === 'dark' ? 'Lichte modus' : 'Donkere modus', theme === 'dark' ? 'sun' : 'moon', () => { localStorage.setItem('iplay_theme', theme === 'dark' ? 'light' : 'dark'); applyTheme(); render(); }),
+    item('Uitloggen', 'logout', logout));
+  pop.style.left = `${Math.max(8, Math.min(box.right - 210, window.innerWidth - 230))}px`;
+  pop.style.top = `${box.bottom + 6}px`;
+  document.body.append(pop);
   setTimeout(() => document.addEventListener('mousedown', away, true));
 }
 
