@@ -229,6 +229,17 @@ function sidebar(route) {
       h('button', { class: 'navlink', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
 }
 
+// Onderbalk op telefoon en tablet, zoals in een app
+function tabbar(route) {
+  const tab = (ic, label, on, active) => h('button', { type: 'button', class: `tab${active ? ' active' : ''}`, onclick: on }, icon(ic), h('span', {}, label));
+  const app = () => document.querySelector('.app');
+  return h('nav', { class: 'tabbar' },
+    tab('film', 'Start', () => { app()?.classList.remove('open'); location.hash = '#/'; }, route === '/'),
+    tab('search', 'Zoeken', searchDialog, false),
+    tab('dash', 'Beheer', () => { app()?.classList.remove('open'); location.hash = '#/overview'; }, route.startsWith('/overview') || ['/libraries', '/users', '/cleanup', '/tasks', '/settings', '/log'].some((r) => route.startsWith(r))),
+    tab('menu', 'Menu', () => app()?.classList.toggle('open'), false));
+}
+
 // ---------- Pagina: Start ----------
 
 function homeCard(r) {
@@ -1695,7 +1706,7 @@ async function render(keepScroll) {
     if (my !== renderToken) return;
     const prevOpen = document.querySelector('.app')?.classList.contains('open');
     const oldScroll = keepScroll ? document.querySelector('.content')?.scrollTop : 0;
-    const app = h('div', { class: `app${prevOpen ? ' open' : ''}` }, sidebar(route), h('main', { class: 'main' }, page.children.length && page.firstChild.classList?.contains('topbar') ? [...page.childNodes] : page));
+    const app = h('div', { class: `app${prevOpen ? ' open' : ''}` }, sidebar(route), h('main', { class: 'main' }, page.children.length && page.firstChild.classList?.contains('topbar') ? [...page.childNodes] : page), tabbar(route));
     root.replaceChildren(app);
     const c = document.querySelector('.content');
     if (c && oldScroll) c.scrollTop = oldScroll;

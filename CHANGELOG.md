@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.15.0
+
+- Telefoon als een app: onderbalk met Start, Zoeken, Beheer en Menu (het menu schuift in vanaf links), en geen hamburgerknop meer bovenin.
+- Telefoon: drie posters naast elkaar met kleinere tekst, kleinere bibliotheekkaarten en posterrijen op Start.
+
 ## 0.14.4
 
 - Start: afleveringen bij Verder kijken tonen de poster van de serie, dus alle kaarten hebben dezelfde vorm.

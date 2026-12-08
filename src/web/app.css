@@ -116,6 +116,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .topbar .sub { color: var(--muted); font-size: 0.85rem; }
 .topbar .actions { display: flex; gap: 8px; align-items: center; }
 .menu-btn { display: none; }
+.tabbar { display: none; }
 
 .content { flex: 1; overflow: auto; padding: 24px; }
 
@@ -256,13 +257,20 @@ td.actions .btn + .btn { margin-left: 6px; }
   .app { grid-template-columns: 1fr; }
   .sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar); z-index: 45; transform: translateX(-100%); transition: transform 0.2s; }
   .app.open .sidebar { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, 0.4); }
-  .menu-btn { display: inline-flex; }
   .posters { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
-  .topbar { padding: 12px 16px; flex-wrap: wrap; row-gap: 10px; }
+  .topbar { padding: 12px 16px; flex-wrap: wrap; row-gap: 10px; min-height: 0; }
+  .topbar .menu-btn { display: none; }
   .topbar .titles { flex: 1 1 120px; }
-  .topbar .actions { flex: 1 0 100%; }
+  .topbar .actions { flex: 1 0 100%; overflow-x: auto; }
   .topbar .actions:empty { display: none; }
   .content { padding: 16px; }
+  /* Onderbalk als in een app; de zijbalk is het menu */
+  .main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding-bottom: env(safe-area-inset-bottom); background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(14px); border-top: 1px solid var(--border); }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 56px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.7rem; cursor: pointer; }
+  .tab .ico { width: 22px; height: 22px; }
+  .tab.active { color: var(--accent); }
+  .app.open .tabbar { z-index: 30; }
   .kv { grid-template-columns: 1fr; }
 }
 
@@ -535,3 +543,23 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .s-empty { padding: 24px; text-align: center; color: var(--muted); }
 .ep.next { box-shadow: inset 3px 0 0 var(--accent); }
 .ep-head .pill { margin-left: 8px; vertical-align: 1px; }
+
+/* Telefoon: drie posters naast elkaar */
+@media (max-width: 700px) {
+  .posters { grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; }
+  .poster { gap: 5px; }
+  .poster .t { font-size: 0.8rem; }
+  .poster .s { font-size: 0.7rem; margin-top: -3px; }
+  .poster .badge { top: 5px; right: 5px; font-size: 0.6rem; }
+  .poster .mark { width: 20px; height: 20px; bottom: 5px; }
+  .poster .mark.seen { right: 5px; } .poster .mark.fav { left: 5px; }
+  .poster-edit { display: none; }
+  .homerow .poster { width: 108px; }
+  .dv-strip .poster { width: 100px; }
+  .topbar h1 { font-size: 1.1rem; }
+  .libcards { grid-auto-columns: minmax(150px, 1fr); gap: 10px; }
+  .libcard .mosaic { height: 84px; }
+  .libcard .cap { padding: 10px 12px; }
+  .libcard .cap b { font-size: 1rem; }
+  .libcard .cap span { font-size: 0.8rem; }
+}
