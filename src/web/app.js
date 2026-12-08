@@ -15,6 +15,7 @@ const ICONS = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   seen: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   unseen: 'M4 4l16 16M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.5 17.5 0 0 1-3.3 4.3M6.6 6.7C3.9 8.5 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  heart: 'M12 20.5l-7.4-7.3a4.7 4.7 0 0 1 6.6-6.7l.8.8.8-.8a4.7 4.7 0 0 1 6.6 6.7z',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01',
   trailer: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10.5 8.8v6.4l5-3.2z',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6h.01',
@@ -214,6 +215,7 @@ function sidebar(route) {
       link('#/overview', 'dash', 'Overzicht'),
       link('#/libraries', 'folder', 'Bibliotheken'),
       link('#/users', 'users', 'Gebruikers'),
+      link('#/cleanup', 'trash', 'Opruimen'),
       link('#/tasks', 'refresh', 'Taken'),
       link('#/settings', 'settings', 'Instellingen'),
       link('#/log', 'log', 'Logboek'),
@@ -241,6 +243,44 @@ function homeCard(r) {
     h('div', { class: 's' }, label));
 }
 
+// Uitgelicht: bladeren met pijlen en puntjes, wisselt vanzelf tot je er met de muis op staat
+function featuredCarousel(list) {
+  let i = 0;
+  let hover = false;
+  const slide = (f) => {
+    const logoSrc = f.customLogo ? imgUrl(f.id, 'Logo', 500) : f.logo ? tmdbUrl(f.logo, 'w500') : null;
+    return h('div', { class: 'ft-slide', style: `background-image:url(${imgUrl(f.id, 'Backdrop', 1600)})` },
+      h('div', { class: 'ft' },
+        h('span', { class: 'ft-tag' }, 'Uitgelicht'),
+        logoSrc ? h('img', { class: 'dv-logo', alt: f.name, src: logoSrc }) : h('h2', {}, f.name),
+        h('div', { class: 'ft-meta' }, [f.year, f.type === 'Series' ? 'Serie' : 'Film', f.rating ? `★ ${f.rating.toFixed(1)}` : '', f.genres.slice(0, 3).join(', ')].filter(Boolean).join(' · ')),
+        f.overview ? h('p', {}, f.overview) : null,
+        h('div', { class: 'dv-actions' },
+          f.type === 'Movie' ? h('button', { class: 'btn primary', onclick: () => openPlayer(f.id) }, icon('play'), 'Afspelen') : null,
+          h('button', { class: 'btn line', onclick: () => showTitle(f.id) }, 'Meer info'))));
+  };
+  const slides = list.map(slide);
+  const dots = list.map((_, n) => h('button', { type: 'button', class: 'ft-dot', 'aria-label': `Uitgelicht ${n + 1}`, onclick: () => go(n) }));
+  const go = (n) => {
+    i = (n + list.length) % list.length;
+    slides.forEach((el, k) => el.classList.toggle('on', k === i));
+    dots.forEach((el, k) => el.classList.toggle('on', k === i));
+  };
+  const root = h('div', { class: 'featured', onmouseenter: () => { hover = true; }, onmouseleave: () => { hover = false; } },
+    ...slides,
+    list.length > 1 ? [
+      h('button', { type: 'button', class: 'ft-nav prev', 'aria-label': 'Vorige', onclick: () => go(i - 1) }, icon('chev')),
+      h('button', { type: 'button', class: 'ft-nav next', 'aria-label': 'Volgende', onclick: () => go(i + 1) }, icon('chev')),
+      h('div', { class: 'ft-dots' }, dots),
+    ] : null);
+  go(0);
+  const timer = setInterval(() => {
+    if (!root.isConnected) return clearInterval(timer);
+    if (!hover && !document.hidden) go(i + 1);
+  }, 9000);
+  return root;
+}
+
 async function pageHome() {
   const d = await api('/iplay/api/home');
   const wrap = h('div', {}, pageHead('Start', 'Al je bibliotheken en wat je laatst deed', h('button', { class: 'btn', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
@@ -257,19 +297,7 @@ async function pageHome() {
   } else {
     content.append(h('div', { class: 'card' }, emptyState('Nog geen bibliotheken. Voeg er een toe om te beginnen.')));
   }
-  const f = d.featured;
-  if (f) {
-    const logoSrc = f.customLogo ? imgUrl(f.id, 'Logo', 500) : f.logo ? tmdbUrl(f.logo, 'w500') : null;
-    content.prepend(h('div', { class: 'featured', style: `background-image:url(${imgUrl(f.id, 'Backdrop', 1600)})` },
-      h('div', { class: 'ft' },
-        h('span', { class: 'ft-tag' }, 'Uitgelicht'),
-        logoSrc ? h('img', { class: 'dv-logo', alt: f.name, src: logoSrc }) : h('h2', {}, f.name),
-        h('div', { class: 'ft-meta' }, [f.year, f.type === 'Series' ? 'Serie' : 'Film', f.rating ? `★ ${f.rating.toFixed(1)}` : '', f.genres.slice(0, 3).join(', ')].filter(Boolean).join(' · ')),
-        f.overview ? h('p', {}, f.overview) : null,
-        h('div', { class: 'dv-actions' },
-          f.type === 'Movie' ? h('button', { class: 'btn primary', onclick: () => openPlayer(f.id) }, icon('play'), 'Afspelen') : null,
-          h('button', { class: 'btn', onclick: () => showTitle(f.id) }, 'Meer info')))));
-  }
+  if (d.featured.length) content.prepend(featuredCarousel(d.featured));
   content.append(...d.rows.map((r) => h('section', { class: 'homerow' }, h('h2', {}, r.title), h('div', { class: 'dv-strip' }, r.items.map(homeCard)))));
   wrap.append(content);
   return wrap;
@@ -378,13 +406,14 @@ async function deleteLibrary(l) {
 }
 
 function libraryDialog(existing) {
-  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', meta: existing?.meta || 'tmdb', titleMode: existing?.titleMode || 'nl', paths: [...(existing?.paths || [])] };
+  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', meta: existing?.meta || 'tmdb', titleMode: existing?.titleMode || 'nl', featured: existing?.featured ?? true, paths: [...(existing?.paths || [])] };
   const err = h('div', { class: 'error', hidden: true });
   const nameInput = h('input', { type: 'text', value: lib.name, placeholder: 'Bijvoorbeeld Films', maxlength: 60 });
   const folders = h('div');
   const kindSeg = h('div', { class: 'seg' });
   const metaSeg = h('div', { class: 'seg' });
   const titleSegL = h('div', { class: 'seg' });
+  const featuredBox = h('input', { type: 'checkbox', checked: lib.featured ? true : null, onchange: (e) => { lib.featured = e.target.checked; } });
   const metaHint = h('div', { class: 'hint' });
   const META_HINT = {
     tmdb: 'Omschrijving, acteurs, logo, achtergrond en poster komen van TMDB, in het Nederlands. Een poster of achtergrond in de map gaat voor, en wat je zelf kiest gaat altijd voor.',
@@ -424,6 +453,7 @@ function libraryDialog(existing) {
       h('div', { class: 'field' }, h('label', {}, 'Informatie'), metaSeg, metaHint),
       h('div', { class: 'field' }, h('label', {}, 'Voorkeur voor titels'), titleSegL,
         h('div', { class: 'hint' }, 'Lukt het niet in die taal, dan nemen we de titel zoals die in de map staat. Afleveringen houden hun bestandsnaam.')),
+      h('div', { class: 'field' }, h('label', { class: 'check', style: 'padding:0' }, featuredBox, h('span', {}, h('b', {}, 'Tonen in Uitgelicht'), h('small', {}, 'Titels uit deze bibliotheek komen in de uitgelichte rij op de startpagina.')))),
       h('div', { class: 'field' }, h('label', {}, 'Mappen'), folders,
         h('div', { class: 'hint' }, 'Je kunt meerdere mappen van verschillende schijven combineren in één bibliotheek.'))),
     footer: [
@@ -431,7 +461,7 @@ function libraryDialog(existing) {
       h('button', { class: 'btn primary', onclick: async () => {
         err.hidden = true;
         try {
-          const body = { name: nameInput.value, kind: lib.kind, meta: lib.meta, titleMode: lib.titleMode, paths: lib.paths };
+          const body = { name: nameInput.value, kind: lib.kind, meta: lib.meta, titleMode: lib.titleMode, featured: lib.featured, paths: lib.paths };
           if (existing) { await api(`/iplay/api/libraries/${existing.id}`, { method: 'PUT', body }); imgBust = Date.now(); }
           else await api('/iplay/api/libraries', { method: 'POST', body });
           m.close();
@@ -491,18 +521,23 @@ async function pageLibrary(libId, seriesId) {
   const lib = state.status.libraries.find((l) => l.id === libId);
   if (!lib) return h('div', { class: 'content' }, emptyState('Bibliotheek niet gevonden'));
   const key = `${libId}/${seriesId || ''}`;
-  const st = (listState[key] ||= { type: lib.kind === 'tvshows' ? 'Series' : 'Movie', q: '', sort: 'name', order: 'asc', offset: 0 });
+  const st = (listState[key] ||= { type: lib.kind === 'tvshows' ? 'Series' : 'Movie', q: '', sort: 'name', order: 'asc', offset: 0, filter: '', genre: '', decade: '' });
   if (seriesId) st.type = 'Episode';
   const limit = 50;
 
   const params = new URLSearchParams({ library: libId, type: st.type, q: st.q, sort: st.sort, order: st.order, limit, offset: st.offset });
+  const filterable = st.type !== 'Episode' && !seriesId;
+  if (filterable) for (const k of ['filter', 'genre', 'decade']) if (st[k]) params.set(k, st[k]);
   let seriesFilter = null;
   if (seriesId) {
     seriesFilter = await api(`/iplay/api/item/${seriesId}`);
     params.set('seriesid', seriesId);
     if (st.sort === 'name') params.set('sort', 'episode');
   }
-  const data = await api(`/iplay/api/items?${params}`);
+  const [data, facets] = await Promise.all([
+    api(`/iplay/api/items?${params}`),
+    filterable ? api(`/iplay/api/facets?library=${libId}&type=${st.type}`) : null,
+  ]);
 
   const reload = () => render(true);
   const setSort = (k) => {
@@ -555,9 +590,18 @@ async function pageLibrary(libId, seriesId) {
       h('button', { class: (posterView ? 'posters' : 'table') === v ? 'on' : '', onclick: () => { localStorage.setItem('iplay_view', v); reload(); } }, label))));
   }
   content.append(bar);
+  if (facets && (facets.genres.length || facets.decades.length)) {
+    const chip = (key, value, label, n) => h('button', { type: 'button', class: `chip${st[key] === value ? ' on' : ''}`, onclick: () => { st[key] = st[key] === value ? '' : value; st.offset = 0; reload(); } }, label, n != null ? h('small', {}, n) : null);
+    content.append(h('div', { class: 'chips' },
+      [['unplayed', 'Niet gekeken'], ['played', 'Gezien'], ['favorite', 'Favorieten']].map(([v, l]) => chip('filter', v, l)),
+      h('span', { class: 'chip-sep' }),
+      facets.genres.slice(0, 12).map((g) => chip('genre', g.name, g.name, g.n)),
+      h('span', { class: 'chip-sep' }),
+      facets.decades.map((d) => chip('decade', String(d.decade), `${d.decade}s`, d.n))));
+  }
   const card = h('div', { class: 'card' });
   if (data.items.length) {
-    card.append(posterView ? posterGrid(data.items, libId) : dataTable(cols, data.items, {
+    card.append(posterView ? posterGrid(data.items) : dataTable(cols, data.items, {
       sort: { key: st.sort, order: st.order },
       onSort: setSort,
       onRow: (r) => (r.type === 'Episode' ? itemPanel(r.id) : showTitle(r.id)),
@@ -570,7 +614,7 @@ async function pageLibrary(libId, seriesId) {
       h('span', {}, `${page} / ${pages}`),
       h('button', { class: 'btn small', disabled: page >= pages, onclick: () => { st.offset += limit; reload(); } }, 'Volgende')));
   } else {
-    card.append(emptyState(state.status.scan.running ? 'Er wordt nog gescand. Titels verschijnen zodra ze zijn ingelezen.' : st.q ? 'Niets gevonden' : 'Nog geen titels in deze bibliotheek'));
+    card.append(emptyState(state.status.scan.running ? 'Er wordt nog gescand. Titels verschijnen zodra ze zijn ingelezen.' : st.q || st.filter || st.genre || st.decade ? 'Niets gevonden' : 'Nog geen titels in deze bibliotheek'));
   }
   content.append(card);
   wrap.append(content);
@@ -607,15 +651,19 @@ function editButton(r) {
   return h('button', { class: 'poster-edit', type: 'button', title: 'Bewerken', onclick: (ev) => { ev.stopPropagation(); editMenu(ev.currentTarget, r, { withSeen: true }); } }, icon('edit'));
 }
 
-function posterGrid(items, libId) {
+function posterGrid(items, sub) {
+  const subOf = sub || ((r) => [r.year, r.type === 'Series' ? `${r.children} seizoenen` : fmtRes(r.height)].filter(Boolean).join(' · '));
   return h('div', { class: 'posters' }, items.map((r) =>
     h('div', { class: 'poster', onclick: () => showTitle(r.id) },
       h('div', { class: 'img' },
         h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 400) }),
         r.range && r.range !== 'SDR' ? h('span', { class: 'pill accent badge' }, r.range) : null,
+        r.favorite ? h('span', { class: 'mark fav', title: 'Favoriet' }, icon('heart')) : null,
+        r.played ? h('span', { class: 'mark seen', title: 'Gezien' }, icon('seen')) : null,
+        r.progress ? h('div', { class: 'bar' }, h('div', { style: `width:${Math.round(r.progress * 100)}%` })) : null,
         editButton(r)),
       h('div', { class: 't', title: r.name }, r.name),
-      h('div', { class: 's' }, [r.year, r.type === 'Series' ? `${r.children} seizoenen` : fmtRes(r.height)].filter(Boolean).join(' · ')))));
+      h('div', { class: 's' }, subOf(r)))));
 }
 
 let imgBust = 0;
@@ -860,6 +908,10 @@ async function pageTitle(id) {
       await api(`/UserPlayedItems/${r.id}`, { method: r.resume?.played ? 'DELETE' : 'POST' });
       render();
     } }, icon(r.resume?.played ? 'seen' : 'unseen')) : null,
+    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: `btn icon fav${r.favorite ? ' on' : ''}`, type: 'button', title: r.favorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten', 'aria-label': 'Favoriet', onclick: async () => {
+      await api(`/UserFavoriteItems/${r.id}`, { method: r.favorite ? 'DELETE' : 'POST' });
+      render();
+    } }, icon('heart')) : null,
     r.type === 'Movie' || r.type === 'Series' ? h('button', { class: 'btn icon', type: 'button', title: 'Bewerken', 'aria-label': 'Bewerken', onclick: (ev) => editMenu(ev.currentTarget, r) }, icon('edit')) : null,
     h('button', { class: 'btn icon', type: 'button', title: 'Bestand en sporen', 'aria-label': 'Bestand en sporen', onclick: () => modal({ title: 'Bestand en sporen', wide: true, body: fileInfo(r) }) }, icon('info')));
 
@@ -869,18 +921,18 @@ async function pageTitle(id) {
           const photo = a.photo ? h('img', { loading: 'lazy', alt: '', src: tmdbUrl(a.photo, 'w185') }) : null;
           const face = h('div', { class: 'face' }, photo, h('span', {}, a.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('')));
           if (photo) photo.addEventListener('error', () => photo.remove());
-          return h('div', { class: 'dv-person' }, face, h('b', {}, a.name), a.role ? h('em', {}, a.role) : null);
+          return h('a', { class: 'dv-person', href: `#/person/${a.id || 0}/${encodeURIComponent(a.name)}` }, face, h('b', {}, a.name), a.role ? h('em', {}, a.role) : null);
         })))
     : null;
 
-  const rel = r.related?.length
-    ? h('section', { class: 'dv-sec' }, h('h2', {}, 'Gerelateerd'),
-        h('div', { class: 'dv-strip' }, r.related.map((o) =>
-          h('div', { class: 'poster', title: o.name, onclick: () => showTitle(o.id) },
-            h('div', { class: 'img' }, h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(o.id, 'Primary', 300) })),
-            h('div', { class: 't' }, o.name),
-            h('div', { class: 's' }, o.year || '')))))
-    : null;
+  const strip = (title, list) => h('section', { class: 'dv-sec' }, h('h2', {}, title),
+    h('div', { class: 'dv-strip' }, list.map((o) =>
+      h('div', { class: 'poster', title: o.name, onclick: () => showTitle(o.id) },
+        h('div', { class: 'img' }, h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(o.id, 'Primary', 300) })),
+        h('div', { class: 't' }, o.name),
+        h('div', { class: 's' }, o.year || '')))));
+  const series = r.collection ? strip(r.collection.name, r.collection.items) : null;
+  const rel = r.related?.length ? strip('Gerelateerd', r.related) : null;
 
   panel.replaceChildren(
     h('button', { class: 'btn dv-close', onclick: () => history.back() }, '← Terug'),
@@ -898,12 +950,47 @@ async function pageTitle(id) {
           x.directors?.length ? h('div', { class: 'dv-fact' }, h('span', {}, isSeries ? 'Bedenker: ' : 'Regie: '), x.directors.join(', ')) : null,
           actions))),
     people),
-    ...[epData ? episodesSection(r, epData) : null, rel].filter(Boolean));
+    ...[epData ? episodesSection(r, epData) : null, series, rel].filter(Boolean));
   const wrap = h('div', { class: 'dvpage' }, panel);
   requestAnimationFrame(() => { if (overview.scrollHeight > overview.clientHeight + 2) moreBtn.hidden = false; });
   return wrap;
 }
 
+
+// ---------- Pagina: Acteur ----------
+
+async function pagePerson(id, name) {
+  const d = await api(`/iplay/api/person?id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`);
+  const face = d.photo ? h('img', { class: 'person-photo', alt: '', src: tmdbUrl(d.photo, 'w185') }) : null;
+  const wrap = h('div', {}, pageHead(d.name, `${d.items.length} ${d.items.length === 1 ? 'titel' : 'titels'} in je bibliotheek`, h('button', { class: 'btn', onclick: () => history.back() }, '← Terug')));
+  wrap.append(h('div', { class: 'content' }, face,
+    d.items.length ? h('div', { class: 'card' }, posterGrid(d.items, (r) => [r.year, r.role].filter(Boolean).join(' · '))) : h('div', { class: 'card' }, emptyState('Geen titels gevonden'))));
+  return wrap;
+}
+
+// ---------- Pagina: Opruimen ----------
+
+async function pageCleanup() {
+  const d = await api('/iplay/api/maintenance');
+  const wrap = h('div', {}, pageHead('Opruimen', 'Alleen kijken: er wordt hier niets verwijderd'));
+  const link = (r) => h('a', { href: `#/title/${r.id}` }, r.year ? `${r.name} (${r.year})` : r.name);
+  const dup = h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Dubbele titels'), h('span', { class: 'pill' }, d.duplicates.length)),
+    d.duplicates.length
+      ? d.duplicates.map((g) => h('div', { class: 'pad dupe' }, h('b', {}, g.name), g.items.map((r) => h('div', { class: 'dupe-row' },
+          link(r), h('span', {}, [fmtRes(r.height), fmtBytes(r.size)].filter(Boolean).join(' · ')), h('code', {}, r.path || '')))))
+      : emptyState('Geen dubbele titels gevonden'));
+  const never = h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Lang niet bekeken'), h('span', { class: 'pill' }, `${d.never.length} titels, ${fmtBytes(d.neverSize)}`)),
+    h('div', { class: 'pad sub', style: 'color:var(--muted)' }, 'Titels die al meer dan 60 dagen in je bibliotheek staan en door niemand zijn gezien, de grootste eerst.'),
+    d.never.length ? dataTable([
+      { label: 'Titel', render: link },
+      { label: 'Soort', render: (r) => (r.type === 'Series' ? 'Serie' : 'Film') },
+      { label: 'Beeld', render: (r) => fmtRes(r.height) },
+      { label: 'Grootte', num: true, render: (r) => fmtBytes(r.size) },
+      { label: 'Toegevoegd', render: (r) => fmtDay(r.added) },
+    ], d.never) : emptyState('Alles is bekeken'));
+  wrap.append(h('div', { class: 'content' }, dup, never));
+  return wrap;
+}
 
 // ---------- Speler ----------
 
@@ -1199,13 +1286,26 @@ async function pageUsers() {
       { label: 'Naam', render: (u) => [u.name, u.you ? h('span', { class: 'pill', style: 'margin-left:8px' }, 'jij') : null] },
       { label: 'Rol', render: (u) => h('span', { class: u.admin ? 'pill accent' : 'pill' }, u.admin ? 'Beheerder' : 'Gebruiker') },
       { label: 'Apparaten', num: true, key: 'devices' },
+      { label: 'Gezien', render: (u) => `${u.movies} films, ${u.episodes} afl.` },
       { label: 'Laatst actief', render: (u) => fmtDate(u.lastSeen) },
       { label: '', cls: 'actions', render: (u) => [
+        h('button', { class: 'btn small', title: 'Kijkgeschiedenis wissen', onclick: () => clearHistory(u) }, icon('unseen'), 'Wis gezien'),
         h('button', { class: 'btn small', onclick: () => userDialog(u) }, icon('edit'), 'Wijzig'),
         u.you ? null : h('button', { class: 'btn small danger', onclick: () => deleteUser(u) }, icon('trash'), 'Verwijder'),
       ] },
     ], users))));
   return wrap;
+}
+
+async function clearHistory(u) {
+  if (!(await confirmBox('Kijkgeschiedenis wissen', `Alles wat ${u.name} heeft gezien en de plek waar hij of zij gebleven is wissen? Favorieten blijven staan.`, 'Wissen'))) return;
+  try {
+    await api(`/iplay/api/users/${u.id}/history`, { method: 'DELETE' });
+    toast('Kijkgeschiedenis gewist');
+    render(true);
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 async function deleteUser(u) {
@@ -1443,6 +1543,8 @@ async function render(keepScroll) {
     else if (parts[0] === 'lib') page = await pageLibrary(parts[1], parts[2] === 'series' ? parts[3] : null);
     else if (parts[0] === 'users') page = await pageUsers();
     else if (parts[0] === 'title') page = await pageTitle(parts[1]);
+    else if (parts[0] === 'person') page = await pagePerson(parts[1], decodeURIComponent(parts[2] || ''));
+    else if (parts[0] === 'cleanup') page = await pageCleanup();
     else if (parts[0] === 'tasks') page = await pageTasks();
     else if (parts[0] === 'settings') page = await pageSettings();
     else if (parts[0] === 'log') page = await pageLog();

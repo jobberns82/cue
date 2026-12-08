@@ -2,6 +2,17 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.11.0
+
+- Uitgelicht toont nu twaalf titels met pijlen en bolletjes en wisselt vanzelf. Per bibliotheek stel je in of die meedoet.
+- Posters tonen een oog voor gezien, een hartje voor favoriet en een voortgangsbalkje.
+- Bibliotheken hebben filters op gezien, favoriet, genre en decennium.
+- Favorieten via het hartje op de titelpagina, met een rij op de startpagina.
+- Films uit dezelfde collectie staan als rij op de titelpagina. Een acteur aanklikken toont zijn of haar titels in je bibliotheek. Titels krijgen daarvoor eenmalig opnieuw hun TMDB-gegevens.
+- Nieuwe pagina Opruimen: dubbele titels en lang niet bekeken titels op grootte. Er wordt niets verwijderd.
+- Gebruikers: aantal gezien en een knop om de kijkgeschiedenis te wissen.
+- Opnieuw ophalen van TMDB-gegevens laat bestaande gegevens staan als de aanvraag mislukt.
+
 ## 0.10.3
 
 - Titelpagina: Bestand en sporen opent in een venster. Gezien en niet gezien zijn een oog. Afbeeldingen wijzigen en Opnieuw identificeren zitten onder één potlood. De trailer is een knop met alleen een lijn.

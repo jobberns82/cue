@@ -259,6 +259,32 @@ try {
   assert.equal((await json(`/iplay/api/item/${showId}`)).resume.played, false);
   ok('gezien en niet gezien');
 
+  // favorieten, filters, opruimen en gebruikers
+  await api(`/UserFavoriteItems/${detail.id}`, { method: 'POST' });
+  assert.equal((await json(`/iplay/api/item/${detail.id}`)).favorite, true);
+  const favs = await json(`/iplay/api/items?type=Movie&filter=favorite`);
+  assert.deepEqual(favs.items.map((x) => x.id), [detail.id]);
+  assert.equal(favs.items[0].favorite, true);
+  assert.ok((await json('/iplay/api/home')).rows.some((r) => r.title === 'Favorieten'));
+  await api(`/UserFavoriteItems/${detail.id}`, { method: 'DELETE' });
+  assert.equal((await json(`/iplay/api/items?type=Movie&filter=favorite`)).total, 0);
+  const notSeen = await json(`/iplay/api/items?library=${status.libraries.find((l) => l.name === 'Films').id}&type=Movie&filter=unplayed`);
+  const seenList = await json(`/iplay/api/items?library=${status.libraries.find((l) => l.name === 'Films').id}&type=Movie&filter=played`);
+  assert.equal(notSeen.total + seenList.total, rows.total);
+  const facets = await json(`/iplay/api/facets?library=${status.libraries.find((l) => l.name === 'Films').id}&type=Movie`);
+  assert.ok(Array.isArray(facets.genres) && Array.isArray(facets.decades));
+  const maint = await json('/iplay/api/maintenance');
+  assert.ok(Array.isArray(maint.duplicates) && Array.isArray(maint.never));
+  const person = await json('/iplay/api/person?id=0&name=Niemand');
+  assert.equal(person.items.length, 0);
+  const meId = (await json('/iplay/api/users')).find((u) => u.you).id;
+  const seenBefore = (await json('/iplay/api/users')).find((u) => u.you).movies;
+  await api(`/UserPlayedItems/${detail.id}`, { method: 'POST' });
+  assert.equal((await json('/iplay/api/users')).find((u) => u.you).movies, seenBefore + 1);
+  assert.equal((await api(`/iplay/api/users/${meId}/history`, { method: 'DELETE' })).status, 204);
+  assert.equal((await json('/iplay/api/users')).find((u) => u.you).movies, 0);
+  ok('favorieten, filters, opruimen en kijkgeschiedenis');
+
   // eigen poster, wallpaper en logo per titel
   const dataUrl = `data:image/jpeg;base64,${fs.readFileSync(jpg).toString('base64')}`;
   for (const kind of ['poster', 'backdrop', 'logo']) {

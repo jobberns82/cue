@@ -39,7 +39,7 @@ export function registerAdmin({ route, send }) {
     const libs = libraries.map((l) => {
       const q = (type) => db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ? AND type = ?').get(l.id, type).n;
       const size = db.prepare("SELECT COALESCE(SUM(size),0) AS s FROM items WHERE library_id = ? AND type IN ('Movie','Episode')").get(l.id).s;
-      return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, titleMode: l.titleMode || getTitleMode(), paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
+      return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, titleMode: l.titleMode || getTitleMode(), featured: l.featured, paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
     });
     const devices = db
       .prepare(
@@ -142,7 +142,8 @@ export function registerAdmin({ route, send }) {
     if (!['tmdb', 'off'].includes(meta)) return { error: 'Kies of informatie bij TMDB wordt opgehaald' };
     const titleMode = body.titleMode ?? existing?.titleMode ?? getTitleMode();
     if (!['nl', 'original', 'file'].includes(titleMode)) return { error: 'Kies Nederlands, origineel of bestandsnaam voor de titels' };
-    return { name, kind, paths: clean, meta, titleMode };
+    const featured = body.featured ?? existing?.featured ?? true;
+    return { name, kind, paths: clean, meta, titleMode, featured: !!featured };
   }
 
   A('POST', /^\/iplay\/api\/libraries$/, (c) => {
@@ -151,7 +152,7 @@ export function registerAdmin({ route, send }) {
     const v = validateLibrary(c.body);
     if (v.error) return fail(c, v.error);
     const id = md5('library:' + v.name);
-    db.prepare('INSERT INTO libraries (id,name,kind,paths,created,meta,title_mode) VALUES (?,?,?,?,?,?,?)').run(id, v.name, v.kind, JSON.stringify(v.paths), Date.now(), v.meta, v.titleMode);
+    db.prepare('INSERT INTO libraries (id,name,kind,paths,created,meta,title_mode,featured) VALUES (?,?,?,?,?,?,?,?)').run(id, v.name, v.kind, JSON.stringify(v.paths), Date.now(), v.meta, v.titleMode, v.featured ? 1 : 0);
     loadLibraries();
     console.log(`[iplay] Bibliotheek aangemaakt: ${v.name}`);
     requestScan();
@@ -162,13 +163,13 @@ export function registerAdmin({ route, send }) {
     const id = normId(c.m[1]);
     const row = db.prepare('SELECT * FROM libraries WHERE id = ?').get(id);
     if (!row) return fail(c, 'Bibliotheek niet gevonden', 404);
-    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths), meta: row.meta || 'tmdb', titleMode: row.title_mode || null };
+    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths), meta: row.meta || 'tmdb', titleMode: row.title_mode || null, featured: row.featured !== 0 };
     const v = validateLibrary(c.body, existing, id);
     if (v.error) return fail(c, v.error);
     const dup = db.prepare('SELECT id FROM libraries WHERE name = ? AND id <> ?').get(v.name, id);
     if (dup) return fail(c, 'Er is al een bibliotheek met deze naam', 409);
     if (v.kind !== row.kind) db.prepare('DELETE FROM items WHERE library_id = ?').run(id);
-    db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ?, meta = ?, title_mode = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), v.meta, v.titleMode, id);
+    db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ?, meta = ?, title_mode = ?, featured = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), v.meta, v.titleMode, v.featured ? 1 : 0, id);
     loadLibraries();
     if (v.meta !== (row.meta || 'tmdb') || v.titleMode !== (row.title_mode || getTitleMode())) {
       // Direct zichtbaar maken wat de nieuwe keuze betekent, daarna eventueel bij TMDB aanvullen
@@ -194,7 +195,20 @@ export function registerAdmin({ route, send }) {
 
   const SORT = { name: 'i.sort_name', year: 'i.year', added: 'i.added', duration: 'i.runtime_ticks', size: 'i.size', episode: 'i.season, i.episode' };
 
-  function rowOut(r) {
+  // Een serie telt als gezien als al haar afleveringen gezien zijn
+  const seriesPlayed = (uid, id) =>
+    !!db.prepare("SELECT COUNT(*) AS n FROM items WHERE type = 'Episode' AND series_id = ?").get(id).n
+    && !db.prepare("SELECT 1 FROM items i WHERE i.type = 'Episode' AND i.series_id = ? AND NOT EXISTS (SELECT 1 FROM userdata d WHERE d.user_id = ? AND d.item_id = i.id AND d.played = 1)").get(id, uid);
+
+  // Kijkstatus van één gebruiker voor een titel: gezien, voortgang en favoriet
+  function userState(uid, r) {
+    const u = getUserData(uid, r.id);
+    const played = r.type === 'Series' ? seriesPlayed(uid, r.id) : !!u.played;
+    const progress = !played && u.position && r.runtime_ticks ? Math.min(1, u.position / r.runtime_ticks) : null;
+    return { played, progress, favorite: !!u.favorite };
+  }
+
+  function rowOut(r, uid) {
     const streams = r.streams ? JSON.parse(r.streams) : [];
     const v = streams.find((s) => s.Type === 'Video');
     const audio = streams.filter((s) => s.Type === 'Audio');
@@ -207,6 +221,7 @@ export function registerAdmin({ route, send }) {
       subtitles: streams.filter((s) => s.Type === 'Subtitle').length,
       size: r.size, added: r.added, path: r.path,
       fileName: r.file_name || r.name, originalTitle: r.tmdb_orig || null, overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null,
+      ...(uid ? userState(uid, r) : {}),
     };
   }
 
@@ -234,6 +249,28 @@ export function registerAdmin({ route, send }) {
       where.push('(i.name LIKE ? OR i.file_name LIKE ? OR i.tmdb_orig LIKE ?)');
       args.push(`%${c.q.q}%`, `%${c.q.q}%`, `%${c.q.q}%`);
     }
+    if (c.q.genre) {
+      where.push('i.genres LIKE ?');
+      args.push(`%${JSON.stringify(String(c.q.genre))}%`);
+    }
+    const decade = Number(c.q.decade);
+    if (decade >= 1900 && decade < 2100) {
+      where.push('i.year BETWEEN ? AND ?');
+      args.push(decade, decade + 9);
+    }
+    const uid = c.user.id;
+    if (c.q.filter === 'unplayed') {
+      where.push("NOT EXISTS (SELECT 1 FROM userdata u JOIN items e ON e.id = u.item_id WHERE u.user_id = ? AND u.played = 1 AND (e.id = i.id OR e.series_id = i.id))");
+      args.push(uid);
+    } else if (c.q.filter === 'played') {
+      where.push(`((i.type <> 'Series' AND EXISTS (SELECT 1 FROM userdata u WHERE u.user_id = ? AND u.item_id = i.id AND u.played = 1))
+        OR (i.type = 'Series' AND EXISTS (SELECT 1 FROM items e WHERE e.series_id = i.id AND e.type = 'Episode')
+            AND NOT EXISTS (SELECT 1 FROM items e WHERE e.series_id = i.id AND e.type = 'Episode' AND NOT EXISTS (SELECT 1 FROM userdata u WHERE u.user_id = ? AND u.item_id = e.id AND u.played = 1))))`);
+      args.push(uid, uid);
+    } else if (c.q.filter === 'favorite') {
+      where.push('EXISTS (SELECT 1 FROM userdata u WHERE u.user_id = ? AND u.item_id = i.id AND u.favorite = 1)');
+      args.push(uid);
+    }
     const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
     const col = SORT[c.q.sort] || SORT.name;
     const dir = /desc/i.test(c.q.order || '') ? 'DESC' : 'ASC';
@@ -248,7 +285,7 @@ export function registerAdmin({ route, send }) {
          FROM items i ${whereSql} ORDER BY ${orderSql}, i.id LIMIT ? OFFSET ?`,
       )
       .all(...args, limit, offset);
-    send(c.res, 200, { total, items: rows.map(rowOut) });
+    send(c.res, 200, { total, items: rows.map((r) => rowOut(r, c.user.id)) });
   });
 
   // Startpagina: bibliotheken met voorbeeldposters, recent toegevoegd, verder kijken en volgende aflevering
@@ -311,13 +348,19 @@ export function registerAdmin({ route, send }) {
     const byRating = (list) => [...list].sort((x, y) => (y.rating || 0) - (x.rating || 0));
     const strip = (list) => list.slice(0, 24).map(card);
 
-    const pick = daily(titles.filter((r) => backdropOf(r) && (r.rating || 0) >= 6.5))[0];
-    const fx = pick && (pick.extra ? JSON.parse(pick.extra) : {});
-    const featured = pick && { ...card(pick), overview: pick.overview || null, rating: pick.rating || null, logo: fx.logo || null, customLogo: !!pick.custom_logo, genres: pick.genres ? JSON.parse(pick.genres) : [] };
+    // Uitgelicht: een dozijn titels uit bibliotheken die meedoen, nog niet gezien eerst, per dag een andere volgorde
+    const inFeatured = new Set(libraries.filter((l) => l.featured).map((l) => l.id));
+    const unseen = new Set(titles.map((r) => r.id));
+    const pool = daily(all.filter((r) => inFeatured.has(r.library_id) && backdropOf(r) && (r.rating || 0) >= 6.5));
+    const featured = [...pool.filter((r) => unseen.has(r.id)), ...pool.filter((r) => !unseen.has(r.id))].slice(0, 12).map((pick) => {
+      const fx = pick.extra ? JSON.parse(pick.extra) : {};
+      return { ...card(pick), overview: pick.overview || null, rating: pick.rating || null, logo: fx.logo || null, customLogo: !!pick.custom_logo, genres: pick.genres ? JSON.parse(pick.genres) : [] };
+    });
 
     const rows = [
       { title: 'Verder kijken', items: resume },
       { title: 'Volgende aflevering', items: nextUp },
+      { title: 'Favorieten', items: strip(all.filter((r) => getUserData(uid, r.id).favorite)) },
       { title: 'Nieuwe films', items: strip(all.filter((r) => r.type === 'Movie').sort((x, y) => y.added - x.added)) },
       { title: 'Nieuwe series', items: strip(all.filter((r) => r.type === 'Series').sort((x, y) => y.added - x.added)) },
       { title: 'Hoog beoordeeld', items: strip(byRating(all.filter((r) => (r.rating || 0) >= 7.5))) },
@@ -330,6 +373,72 @@ export function registerAdmin({ route, send }) {
       rows.push({ title: g, items: strip(byRating(list)) });
     }
     send(c.res, 200, { libraries: libs, featured, rows: rows.filter((x) => x.items.length) });
+  });
+
+  // Genres en tientallen jaren in een bibliotheek, voor de filterknoppen
+  A('GET', /^\/iplay\/api\/facets$/, (c) => {
+    const rows = db.prepare('SELECT genres, year FROM items WHERE library_id = ? AND type = ?').all(normId(c.q.library), c.q.type === 'Series' ? 'Series' : 'Movie');
+    const genres = new Map();
+    const decades = new Map();
+    for (const r of rows) {
+      for (const g of r.genres ? JSON.parse(r.genres) : []) genres.set(g, (genres.get(g) || 0) + 1);
+      if (r.year) decades.set(Math.floor(r.year / 10) * 10, (decades.get(Math.floor(r.year / 10) * 10) || 0) + 1);
+    }
+    send(c.res, 200, {
+      genres: [...genres].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)),
+      decades: [...decades].map(([decade, n]) => ({ decade, n })).sort((a, b) => b.decade - a.decade),
+    });
+  });
+
+  // Andere films uit dezelfde reeks (TMDB-collectie) die je zelf hebt
+  function collectionOf(r, extra) {
+    const col = r.type === 'Movie' ? extra.collection : null;
+    if (!col?.id) return null;
+    const items = db
+      .prepare("SELECT id, name, year FROM items WHERE type = 'Movie' AND id <> ? AND extra LIKE ? ORDER BY year, sort_name")
+      .all(r.id, `%"collection":{"id":${Number(col.id)},%`);
+    return items.length ? { name: col.name, items } : null;
+  }
+
+  // Titels uit je bibliotheek waarin een acteur speelt
+  A('GET', /^\/iplay\/api\/person$/, (c) => {
+    const id = Number(c.q.id) || null;
+    const name = String(c.q.name || '');
+    let photo = null;
+    let found = name;
+    const items = [];
+    for (const o of db.prepare("SELECT id, name, year, type, extra, sort_name FROM items WHERE type IN ('Movie','Series') AND extra IS NOT NULL ORDER BY year DESC, sort_name").all()) {
+      const a = (JSON.parse(o.extra).cast || []).find((x) => (id ? x.id === id : x.name === name));
+      if (!a) continue;
+      photo ||= a.photo || null;
+      found = a.name;
+      items.push({ id: o.id, name: o.name, year: o.year, type: o.type, role: a.role || null });
+    }
+    send(c.res, 200, { id, name: found, photo, items });
+  });
+
+  // Opruimen: dubbele titels en titels die al lang staan maar nooit zijn bekeken (alleen lezen, er wordt niets verwijderd)
+  A('GET', /^\/iplay\/api\/maintenance$/, (c) => {
+    const norm = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const rows = db.prepare("SELECT *, COALESCE(size, (SELECT SUM(e.size) FROM items e WHERE e.series_id = items.id)) AS total FROM items WHERE type IN ('Movie','Series')").all();
+    const groups = new Map();
+    for (const r of rows) {
+      const key = `${r.type}:${r.tmdb_id || `${norm(r.file_name || r.name)}:${r.year || ''}`}`;
+      (groups.get(key) || groups.set(key, []).get(key)).push(r);
+    }
+    const item = (r) => ({ id: r.id, name: r.name, year: r.year, type: r.type, path: r.path, size: r.total, added: r.added, height: JSON.parse(r.streams || '[]').find((x) => x.Type === 'Video')?.Height || null });
+    const duplicates = [...groups.values()].filter((g) => g.length > 1).map((g) => ({ name: g[0].name, items: g.map(item) })).sort((a, b) => a.name.localeCompare(b.name));
+    const cutoff = Date.now() - 60 * 86_400_000;
+    const never = db
+      .prepare(
+        `SELECT *, COALESCE(size, (SELECT SUM(e.size) FROM items e WHERE e.series_id = i.id)) AS total FROM items i
+         WHERE i.type IN ('Movie','Series') AND i.added < ?
+           AND NOT EXISTS (SELECT 1 FROM userdata u JOIN items e ON e.id = u.item_id WHERE u.played = 1 AND (e.id = i.id OR e.series_id = i.id))
+         ORDER BY total DESC LIMIT 200`,
+      )
+      .all(cutoff)
+      .map(item);
+    send(c.res, 200, { duplicates, never, neverSize: never.reduce((n, r) => n + (r.size || 0), 0) });
   });
 
   // Verwante titels uit je eigen bibliotheek: TMDB-aanbevelingen, gedeelde regisseur, acteurs en genres
@@ -360,7 +469,7 @@ export function registerAdmin({ route, send }) {
     if (!r) return fail(c, 'Item niet gevonden', 404);
     const extra = r.extra ? JSON.parse(r.extra) : {};
     send(c.res, 200, {
-      ...rowOut(r),
+      ...rowOut(r, c.user.id),
       container: r.container, bitrate: r.bitrate, streams: r.streams ? JSON.parse(r.streams) : [],
       custom: { poster: !!r.custom_poster, backdrop: !!r.custom_backdrop, logo: !!r.custom_logo }, tmdbLocked: !!r.tmdb_lock, tmdbId: r.tmdb_id || null, intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
       seasons: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(r.id).n : null,
@@ -368,13 +477,9 @@ export function registerAdmin({ route, send }) {
       related: related(r, extra),
       resume: (() => {
         const u = getUserData(c.user.id, r.id);
-        // Een serie telt als gezien als al haar afleveringen gezien zijn
-        const played = r.type === 'Series'
-          ? !!db.prepare("SELECT COUNT(*) AS n FROM items WHERE type = 'Episode' AND series_id = ?").get(r.id).n
-            && !db.prepare("SELECT 1 FROM items i WHERE i.type = 'Episode' AND i.series_id = ? AND NOT EXISTS (SELECT 1 FROM userdata d WHERE d.user_id = ? AND d.item_id = i.id AND d.played = 1)").get(r.id, c.user.id)
-          : !!u.played;
-        return { position: Math.round((u.position || 0) / TICKS), played };
+        return { position: Math.round((u.position || 0) / TICKS), played: userState(c.user.id, r).played };
       })(),
+      collection: collectionOf(r, extra),
     });
   });
 
@@ -498,10 +603,20 @@ export function registerAdmin({ route, send }) {
     const rows = db
       .prepare(
         `SELECT u.id, u.name, u.admin, (SELECT COUNT(*) FROM tokens t WHERE t.user_id = u.id AND t.device <> '') AS devices,
-           (SELECT MAX(last_seen) FROM tokens t WHERE t.user_id = u.id) AS last_seen FROM users u ORDER BY u.name`,
+           (SELECT MAX(last_seen) FROM tokens t WHERE t.user_id = u.id) AS last_seen,
+           (SELECT COUNT(*) FROM userdata d JOIN items i ON i.id = d.item_id WHERE d.user_id = u.id AND d.played = 1 AND i.type = 'Movie') AS movies,
+           (SELECT COUNT(*) FROM userdata d JOIN items i ON i.id = d.item_id WHERE d.user_id = u.id AND d.played = 1 AND i.type = 'Episode') AS episodes FROM users u ORDER BY u.name`,
       )
       .all();
-    send(c.res, 200, rows.map((r) => ({ id: r.id, name: r.name, admin: !!r.admin, devices: r.devices, lastSeen: r.last_seen, you: r.id === c.user.id })));
+    send(c.res, 200, rows.map((r) => ({ id: r.id, name: r.name, admin: !!r.admin, devices: r.devices, lastSeen: r.last_seen, movies: r.movies, episodes: r.episodes, you: r.id === c.user.id })));
+  });
+
+  // Kijkgeschiedenis van een gebruiker wissen (favorieten blijven)
+  A('DELETE', /^\/iplay\/api\/users\/([0-9a-f]+)\/history$/, (c) => {
+    const id = normId(c.m[1]);
+    if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return fail(c, 'Gebruiker niet gevonden', 404);
+    db.prepare('UPDATE userdata SET played = 0, position = 0, play_count = 0, last_played = NULL WHERE user_id = ?').run(id);
+    send(c.res, 204, '');
   });
 
   A('POST', /^\/iplay\/api\/users$/, (c) => {

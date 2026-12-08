@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS userdata (
   const have = new Set(db.prepare('PRAGMA table_info(libraries)').all().map((c) => c.name));
   if (!have.has('meta')) db.exec("ALTER TABLE libraries ADD COLUMN meta TEXT DEFAULT 'tmdb'");
   if (!have.has('title_mode')) db.exec('ALTER TABLE libraries ADD COLUMN title_mode TEXT');
+  if (!have.has('featured')) db.exec('ALTER TABLE libraries ADD COLUMN featured INTEGER DEFAULT 1');
 }
 
 // ---------- Gebruikers ----------

@@ -39,6 +39,7 @@ export function applyMeta() {
             trailer: tj.trailer || null,
             runtime: tj.runtime || null,
             recs: tj.recs || [],
+            collection: tj.collection || null,
           })
         : null;
       const sort = sortName(title);

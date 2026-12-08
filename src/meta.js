@@ -58,11 +58,13 @@ export async function cachedImage(size, p) {
 }
 
 const REGION = 'NL';
+// Verhoog dit als er meer uit TMDB wordt bewaard; bestaande titels worden dan één keer opnieuw opgehaald
+const JSON_VERSION = 2;
 
 // Haalt uit het TMDB-antwoord alleen op wat we tonen: regie, acteurs, logo, trailer, leeftijd en taal
 function compact(isMovie, d) {
   const directors = (isMovie ? (d.credits?.crew || []).filter((c) => c.job === 'Director') : d.created_by || []).map((c) => c.name).filter(Boolean);
-  const cast = (d.credits?.cast || []).slice(0, 16).map((c) => ({ name: c.name, role: c.character || null, photo: c.profile_path || null }));
+  const cast = (d.credits?.cast || []).slice(0, 16).map((c) => ({ id: c.id, name: c.name, role: c.character || null, photo: c.profile_path || null }));
   let cert = '';
   if (isMovie) {
     const nl = (d.release_dates?.results || []).find((r) => r.iso_3166_1 === REGION);
@@ -88,6 +90,8 @@ function compact(isMovie, d) {
     overview: d.overview || null,
     genres: (d.genres || []).map((g) => g.name),
     json: {
+      v: JSON_VERSION,
+      collection: isMovie && d.belongs_to_collection ? { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name } : null,
       tagline: d.tagline || null,
       runtime: isMovie ? d.runtime || null : (d.episode_run_time || [])[0] || null,
       langs,
@@ -148,6 +152,8 @@ export async function storeHit(row, hit, genres) {
     if (/sleutel/.test(e.message)) throw e;
     console.warn(`[meta] details van ${row.name} niet opgehaald: ${e.message}`);
   }
+  // Alleen een id (opnieuw ophalen zonder zoeken) en de details mislukken: bewaar wat er al staat
+  if (!raw && hit.title === undefined && hit.name === undefined) return false;
   if (raw) hit = { ...raw, ...hit, genre_ids: hit.genre_ids || (raw.genres || []).map((g) => g.id), poster_path: hit.poster_path ?? raw.poster_path, backdrop_path: hit.backdrop_path ?? raw.backdrop_path, title: hit.title ?? raw.title, name: hit.name ?? raw.name, original_title: hit.original_title ?? raw.original_title, original_name: hit.original_name ?? raw.original_name, vote_average: hit.vote_average ?? raw.vote_average };
   const poster = await download('w500', hit.poster_path, `${kind}-${hit.id}-p.jpg`);
   const back = await download('w1280', hit.backdrop_path, `${kind}-${hit.id}-b.jpg`);
@@ -212,8 +218,9 @@ export async function refreshMetadata({ force = false } = {}) {
     const cutoff = Date.now() - RETRY_AFTER;
     const rows = db
       .prepare(
-        `SELECT id, type, COALESCE(file_name, name) AS name, year, library_id, image_path, tmdb_id, tmdb_lock FROM items
-         WHERE type IN ('Movie','Series') ${force ? '' : 'AND ((tmdb_id IS NULL AND (meta_at IS NULL OR meta_at < ?)) OR (tmdb_id IS NOT NULL AND tmdb_json IS NULL))'} ORDER BY name`,
+        `SELECT id, type, COALESCE(file_name, name) AS name, year, library_id, image_path, tmdb_id, tmdb_lock,
+           (tmdb_id IS NOT NULL AND tmdb_json IS NOT NULL AND COALESCE(json_extract(tmdb_json, '$.v'), 0) < ${JSON_VERSION}) AS stale FROM items
+         WHERE type IN ('Movie','Series') ${force ? '' : `AND ((tmdb_id IS NULL AND (meta_at IS NULL OR meta_at < ?)) OR (tmdb_id IS NOT NULL AND tmdb_json IS NULL) OR (tmdb_id IS NOT NULL AND COALESCE(json_extract(tmdb_json, '$.v'), 0) < ${JSON_VERSION}))`} ORDER BY name`,
       )
       .all(...(force ? [] : [cutoff]))
       .filter((r) => useTmdb(r.library_id));
@@ -232,7 +239,7 @@ export async function refreshMetadata({ force = false } = {}) {
         if (row.year) q[isMovie ? 'year' : 'first_air_date_year'] = row.year;
         let hit;
         let res;
-        if (row.tmdb_lock && row.tmdb_id) hit = { id: row.tmdb_id };
+        if ((row.tmdb_lock || row.stale) && row.tmdb_id) hit = { id: row.tmdb_id };
         else {
           res = await tmdb(`/search/${kind}`, q);
           hit = pick(res.results || [], row.name, row.year, isMovie);
@@ -248,8 +255,8 @@ export async function refreshMetadata({ force = false } = {}) {
           miss.run(Date.now(), row.id);
           metaState.missing++;
         } else {
-          await storeHit(row, hit, genres);
-          metaState.found++;
+          if ((await storeHit(row, hit, genres)) === false) metaState.missing++;
+          else metaState.found++;
         }
       } catch (e) {
         if (/sleutel/.test(e.message)) throw e;
