@@ -1035,7 +1035,6 @@ async function openPlayer(id) {
     else if (k === 'Escape' && !document.fullscreenElement) close();
   };
   document.addEventListener('keydown', keys);
-  const timer = setInterval(() => {}, 60000);
 
   document.body.append(root);
   document.body.style.overflow = 'hidden';
