@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.15.5
+
+- Afspelen start sneller: de eerste 30 seconden worden meteen ingelezen en het eerste stukje is korter. Bij omzetten is er elke 2 seconden een keyframe.
+- Ondertitels in mkv: alle tekstondertitels worden in één keer uit het bestand gehaald (op lage prioriteit, bij het starten van afspelen) en bewaard. Voorheen moest elke ondertitel het hele bestand lezen en brak dat af na een minuut, vooral bij grote films.
+
 ## 0.15.4
 
 - Telefoon: de pagina zoomt niet meer vanzelf in. Invoervelden zijn 16 px (iOS zoomt anders in bij het zoeken), dubbeltikken zoomt niet en de breedte blijft vast.

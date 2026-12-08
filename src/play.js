@@ -7,7 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db } from './db.js';
 import { normId } from './config.js';
-import { allStreams, subtitleBuffer } from './subs.js';
+import { allStreams, subtitleBuffer, ensureSubs } from './subs.js';
 
 const hasZscale = (() => {
   try {
@@ -50,7 +50,9 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   const hdr = !!(v && v.VideoRangeType && v.VideoRangeType !== 'SDR');
   const gpuDecode = useGpu && !copy && v && GPU_DECODE.has(v.Codec);
   const args = ['-v', 'error', '-nostdin'];
-  if (hls) args.push('-readrate', '4');
+  // Sneller starten: de eerste 30 seconden meteen, daarna 4x de afspeelsnelheid
+  if (hls) args.push('-readrate', '4', '-readrate_initial_burst', '30');
+  args.push('-analyzeduration', '3000000', '-probesize', '10000000');
   if (start > 0) args.push('-ss', String(start));
   if (useGpu && !copy) args.push(...(gpuDecode ? ['-hwaccel', 'vaapi', '-hwaccel_device', GPU, '-hwaccel_output_format', 'vaapi'] : ['-vaapi_device', GPU]));
   args.push('-i', row.path, '-map', '0:V:0');
@@ -83,7 +85,9 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
       '-f', 'hls', '-hls_time', String(vod.time), '-hls_list_size', '0', '-start_number', String(vod.number), '-hls_segment_type', 'fmp4',
       '-hls_fmp4_init_filename', 'init.mp4', '-hls_flags', 'independent_segments+temp_file', '-hls_segment_options', 'use_editlist=0', '-hls_segment_filename', 'seg%05d.m4s', 'ff.m3u8');
   } else if (hls) {
-    args.push('-f', 'hls', '-hls_time', '4', '-hls_playlist_type', 'event', '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
+    // Bij omzetten elke 2 seconden een keyframe, zodat het eerste stukje kort kan zijn
+    if (!copy) args.push('-force_key_frames', 'expr:gte(t,n_forced*2)');
+    args.push('-f', 'hls', '-hls_init_time', '1', '-hls_time', '4', '-hls_playlist_type', 'event', '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
       '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.m4s', 'index.m3u8');
   } else {
     args.push('-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-');
@@ -113,6 +117,7 @@ export function registerPlay({ route, send }) {
   route('POST', /^\/iplay\/play\/([0-9a-f]+)\/hls$/, async (c) => {
     const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
+    ensureSubs(row);
     const mode = c.body.mode === 'transcode' ? 'transcode' : 'remux';
     const opts = { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true, hevc: !!c.body.hevc };
     const sid = crypto.randomBytes(16).toString('hex');
@@ -131,7 +136,7 @@ export function registerPlay({ route, send }) {
       ff.on('close', (code) => { if (code && code !== 255) ss.failed = true; });
       sessions.set(sid, ss);
       const t0 = Date.now();
-      while (!ready() && !ss.failed && Date.now() - t0 < 45_000) await new Promise((r) => setTimeout(r, 250));
+      while (!ready() && !ss.failed && Date.now() - t0 < 45_000) await new Promise((r) => setTimeout(r, 100));
       return ss;
     };
     let ss = await launch(gpu.ok);
