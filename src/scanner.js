@@ -245,6 +245,14 @@ export async function scanAll() {
       }
       // Is geen enkele map bereikbaar (schijf even weg), dan verwijderen we niets
       if (!reachable) continue;
+      // Zijn er opeens heel veel titels weg (netwerkschijf half bereikbaar), dan verwijderen we niets
+      const total = db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ?').get(lib.id).n;
+      const gone = db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ? AND seen <> ?').get(lib.id, runId).n;
+      if (gone > 0 && (gone === total || (total >= 4 && gone > total / 2))) {
+        console.warn(`[scan] ${lib.name}: ${gone} van ${total} titels niet gevonden, niets verwijderd (schijf niet volledig bereikbaar?)`);
+        continue;
+      }
+      if (gone) console.log(`[scan] ${lib.name}: ${gone} titel(s) verwijderd`);
       const res = db.prepare('DELETE FROM items WHERE library_id = ? AND seen <> ?').run(lib.id, runId);
       stats.removed += Number(res.changes);
     }

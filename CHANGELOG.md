@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.5.7
+- Een scan verwijdert geen titels meer als meer dan de helft ineens niet gevonden wordt (schijf half bereikbaar). Dit voorkomt dat posters en achtergronden verdwijnen.
+- Het logboek meldt welke bibliotheek titels kwijt was.
+
 ## 0.5.6
 - Eigen posters en vastgezette TMDB-koppelingen worden apart bewaard en na elke scan teruggezet, ook als een titel tijdelijk uit de bibliotheek verdwijnt.
 - Een bestand dat tijdelijk niet leesbaar is wordt overgeslagen in plaats van de titel te verwijderen.
