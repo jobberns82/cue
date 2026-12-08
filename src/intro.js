@@ -197,7 +197,7 @@ export async function detectIntros({ all = false } = {}) {
     // opgeruimde afleveringen
     db.exec("DELETE FROM segments WHERE item_id NOT IN (SELECT id FROM items); DELETE FROM intro_done WHERE item_id NOT IN (SELECT id FROM items)");
   } catch (e) {
-    try { db.exec('ROLLBACK'); } catch {}
+    try { db.exec('ROLLBACK'); } catch { /* er was geen open transactie */ }
     console.error('[intro]', e);
   } finally {
     busy = false;

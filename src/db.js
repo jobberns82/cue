@@ -1,7 +1,7 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { cfg, md5 } from './config.js';
+import { cfg, md5, normId } from './config.js';
 
 export const db = new DatabaseSync(path.join(cfg.dataDir, 'iplay.db'));
 
@@ -171,6 +171,10 @@ export function userByToken(token) {
 }
 
 // ---------- Gebruikersdata (kijkvoortgang) ----------
+
+const itemQuery = db.prepare('SELECT * FROM items WHERE id = ?');
+// Eén item op id (met of zonder streepjes), of undefined
+export const itemById = (id) => itemQuery.get(normId(id));
 
 export function getUserData(userId, itemId) {
   return (

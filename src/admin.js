@@ -100,7 +100,9 @@ export function registerAdmin({ route, send }) {
       if (e.isSymbolicLink()) {
         try {
           isDir = fs.statSync(full).isDirectory();
-        } catch {}
+        } catch {
+          // Verwijzing naar een map die er niet meer is: geen map
+        }
       }
       if (isDir) dirs.push({ name: e.name, path: full });
       else if (VIDEO_EXT.has(path.extname(e.name).toLowerCase())) videos++;
@@ -125,7 +127,9 @@ export function registerAdmin({ route, send }) {
       let ok = false;
       try {
         ok = fs.statSync(p).isDirectory();
-      } catch {}
+      } catch {
+        // Bestaat niet: ok blijft onwaar en de melding hieronder volgt
+      }
       if (!ok) return { error: `Map bestaat niet: ${p}` };
       // Bestaande mappen mogen blijven, ook als ze buiten het bladerbereik vallen (bijvoorbeeld uit LIBRARIES)
       if (!inRoots(p) && !existing?.paths.includes(p)) return { error: `Map valt buiten het bereik van iPlay: ${p}` };

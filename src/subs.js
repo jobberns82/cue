@@ -20,7 +20,9 @@ function listDir(dir) {
   let names = [];
   try {
     names = fs.readdirSync(dir);
-  } catch {}
+  } catch {
+    // Map bestaat niet (meer): geen ondertitelbestanden
+  }
   dirMemo.set(dir, { t: Date.now(), names });
   if (dirMemo.size > 500) dirMemo.delete(dirMemo.keys().next().value);
   return names;
@@ -116,7 +118,9 @@ export function ensureSubs(row) {
   const stamp = String(row.mtime);
   try {
     if (fs.readFileSync(marker, 'utf8') === stamp) return Promise.resolve();
-  } catch {}
+  } catch {
+    // Nog geen markering: de ondertitels moeten nog uit het bestand worden gehaald
+  }
   if (jobs.has(row.id)) return jobs.get(row.id);
   const job = new Promise((resolve) => {
     fs.rmSync(dir, { recursive: true, force: true });

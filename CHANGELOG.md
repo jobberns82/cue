@@ -2,6 +2,15 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.17.2
+
+Opruimronde voor stabiliteit en netheid, zonder nieuwe functies.
+
+- Er draaien nooit meer dan 4 ffmpeg-sessies tegelijk (browserspeler en apps samen). Start je een nieuwe, dan wordt de langst ongebruikte gestopt. Voorheen bleven oude sessies tot 10 minuten staan en liep de belasting op. Opruimen na 10 minuten zonder gebruik gebeurt nu op één plek.
+- Wachten op het eerste stuk gaat nu op een melding van het bestandssysteem in plaats van elke 100 ms kijken, en stukken worden asynchroon gelezen, zodat de server tijdens het lezen niet even stilstaat.
+- Eén hulpfunctie (`itemById`) in plaats van twaalf keer dezelfde opdracht, en een stoppende ffmpeg wordt op één manier afgesloten.
+- Alle lege `catch`-blokken hebben nu een korte uitleg waarom de fout bewust wordt genegeerd.
+
 ## 0.17.1
 
 - Bibliotheekkaarten op de startpagina tonen alleen nog de naam, zonder aantal. De posters blijven binnen hun vak en lopen niet meer over de titel.

@@ -324,7 +324,7 @@ async function embeddedCover(id, file) {
   if (fs.existsSync(none)) return null;
   const out = await run('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=index:stream_disposition=attached_pic', '-of', 'json', file]);
   let idx = null;
-  try { idx = JSON.parse(out || '{}').streams?.find((x) => x.disposition?.attached_pic)?.index ?? null; } catch {}
+  try { idx = JSON.parse(out || '{}').streams?.find((x) => x.disposition?.attached_pic)?.index ?? null; } catch { /* ffprobe gaf geen leesbare uitvoer: geen ingesloten hoes */ }
   if (idx != null) {
     await run('ffmpeg', ['-v', 'error', '-y', '-i', file, '-map', `0:${idx}`, '-frames:v', '1', '-f', 'image2', jpg]);
     if (fs.existsSync(jpg) && fs.statSync(jpg).size > 500) return jpg;

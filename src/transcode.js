@@ -4,14 +4,16 @@
 // ffmpeg gemaakt op het moment dat de app ze vraagt, ook bij spoelen. Direct afspelen blijft de standaard.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { db } from './db.js';
-import { normId, TICKS } from './config.js';
+import { itemById } from './db.js';
+import { TICKS } from './config.js';
 import { buildArgs, gpu } from './play.js';
 import { mediaSource } from './dto.js';
 import { isTextSub } from './subs.js';
+import { killProc, track, untrack, waitUntil } from './sessions.js';
 
 const SEG = 6;
 const ROOT = path.join(os.tmpdir(), 'iplay-vod');
@@ -94,30 +96,31 @@ export function playbackSource(row, c) {
 const sessions = new Map();
 const segName = (n) => `seg${String(n).padStart(5, '0')}.m4s`;
 
-function head(ss) {
-  let max = -1;
+// Nummers van de stukken die nu in de map van de sessie staan (leeg als de map al weg is)
+function segments(ss) {
   try {
-    for (const f of fs.readdirSync(ss.dir)) {
+    return fs.readdirSync(ss.dir).flatMap((f) => {
       const m = f.match(/^seg(\d+)\.m4s$/);
-      if (m) max = Math.max(max, Number(m[1]));
-    }
-  } catch {}
-  return max;
+      return m ? [Number(m[1])] : [];
+    });
+  } catch (e) {
+    if (e.code === 'ENOENT') return [];
+    throw e;
+  }
 }
+const head = (ss) => Math.max(-1, ...segments(ss));
 
 function stop(ss) {
   if (!ss) return;
-  try { ss.ff?.kill('SIGCONT'); ss.ff?.kill('SIGKILL'); } catch {}
+  killProc(ss.ff);
   sessions.delete(ss.key);
+  untrack(ss);
   fs.rm(ss.dir, { recursive: true, force: true }, () => {});
 }
-setInterval(() => {
-  for (const ss of sessions.values()) if (Date.now() - ss.seen > 10 * 60_000) stop(ss);
-}, 30_000).unref();
 
 function start(ss, n) {
-  try { ss.ff?.kill('SIGCONT'); ss.ff?.kill('SIGKILL'); } catch {}
-  try { for (const f of fs.readdirSync(ss.dir)) if (/^seg\d+\.m4s/.test(f)) fs.rmSync(path.join(ss.dir, f), { force: true }); } catch {}
+  killProc(ss.ff);
+  for (const f of fs.readdirSync(ss.dir)) if (/^seg\d+\.m4s/.test(f)) fs.rmSync(path.join(ss.dir, f), { force: true });
   const run = (useGpu) => {
     const args = buildArgs(ss.row, { mode: 'transcode', hls: true, start: n * SEG, audio: ss.audio, vod: { time: SEG, number: n }, maxrate: ss.maxrate, useGpu });
     const ff = spawn('ffmpeg', args, { cwd: ss.dir, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -136,6 +139,7 @@ function start(ss, n) {
         console.warn(`[transcode] ffmpeg faalde voor ${ss.row.name}: ${ss.failed}`);
       }
       ss.running = false;
+      ss.wake?.();
     });
     ss.ff = ff;
     ss.running = true;
@@ -157,6 +161,8 @@ function session(row, q) {
     const dir = path.join(ROOT, crypto.randomBytes(8).toString('hex'));
     fs.mkdirSync(dir, { recursive: true });
     ss = { key, row, dir, audio: Math.max(0, ordinal), maxrate: Number(q.maxstreamingbitrate || 0) > 1_000_000 ? Math.round(Number(q.maxstreamingbitrate) * 0.9) : 0, ff: null, running: false, paused: false, seen: Date.now(), first: 0 };
+    ss.stop = () => stop(ss);
+    track(ss);
     sessions.set(key, ss);
   }
   ss.seen = Date.now();
@@ -166,41 +172,34 @@ function session(row, q) {
 // Zorgt dat stuk n klaarstaat: wacht erop, of start ffmpeg opnieuw vanaf dat punt (spoelen).
 // De init-file is bij elke start hetzelfde; we lezen hem één keer en bewaren hem in het geheugen.
 async function ensure(ss, n) {
+  if (sessions.get(ss.key) !== ss) return null; // de sessie is intussen gestopt (verlopen of verdrongen)
   if (n < 0 && ss.init) return ss.init;
   const file = path.join(ss.dir, n < 0 ? 'init.mp4' : segName(n));
   // De init-file is pas compleet als het eerste stuk van deze run klaarstaat
-  const ready = () => fs.existsSync(file) && (n >= 0 || fs.existsSync(path.join(ss.dir, segName(ss.first))));
+  const ready = async () => fs.existsSync(file) && (n >= 0 || fs.existsSync(path.join(ss.dir, segName(ss.first))));
   const target = n < 0 ? 0 : n;
-  if (!ready()) {
+  if (!(await ready())) {
     const ahead = ss.running && target >= ss.first && target <= Math.max(head(ss), ss.first) + 5;
     if (!ahead) start(ss, target);
     else if (ss.paused) {
-      try { ss.ff.kill('SIGCONT'); } catch {}
+      ss.ff.kill('SIGCONT');
       ss.paused = false;
     }
-    const t0 = Date.now();
-    while (!ready() && !ss.failed && Date.now() - t0 < 90_000) await new Promise((r) => setTimeout(r, 100));
-    if (!ready()) return null;
+    if (!(await waitUntil(ss.dir, ready, ss, 90_000))) return null;
   }
-  if (n < 0) {
-    ss.init = fs.readFileSync(file);
-    return ss.init;
-  }
-  return fs.readFileSync(file);
+  const buf = await fsp.readFile(file);
+  if (n < 0) ss.init = buf;
+  return buf;
 }
 
 // Niet te ver vooruit coderen en oude stukken opruimen
 function tidy(ss, n) {
   const h = head(ss);
   if (ss.running && !ss.paused && h - n > 25) {
-    try { ss.ff.kill('SIGSTOP'); ss.paused = true; } catch {}
+    ss.ff.kill('SIGSTOP');
+    ss.paused = true;
   }
-  try {
-    for (const f of fs.readdirSync(ss.dir)) {
-      const m = f.match(/^seg(\d+)\.m4s$/);
-      if (m && Number(m[1]) < n - 10) fs.rmSync(path.join(ss.dir, f), { force: true });
-    }
-  } catch {}
+  for (const i of segments(ss)) if (i < n - 10) fs.rmSync(path.join(ss.dir, segName(i)), { force: true });
 }
 
 // ---------- Routes ----------
@@ -214,7 +213,7 @@ function carry(c) {
 
 export function registerTranscode({ route, send }) {
   const find = (id) => {
-    const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(id));
+    const row = itemById(id);
     return row && row.path ? row : null;
   };
   const playlist = (type) => (c) => {
@@ -265,4 +264,3 @@ export function registerTranscode({ route, send }) {
   });
 }
 
-export const transcodeSessions = () => sessions.size;

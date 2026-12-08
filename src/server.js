@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { pipeline } from 'node:stream';
 import { cfg, md5, normId, TICKS } from './config.js';
-import { db, ensureAdmin, checkLogin, createToken, userByToken, setUserData, getUserData, getSetting } from './db.js';
+import { db, itemById, ensureAdmin, checkLogin, createToken, userByToken, setUserData, getUserData, getSetting } from './db.js';
 import { libraries, requestScan, seedLibraries, startScheduler } from './scanner.js';
 import { registerAdmin } from './admin.js';
 import { introOf } from './intro.js';
@@ -112,7 +112,9 @@ const server = http.createServer(async (req, res) => {
     console.log(`[404] ${req.method} ${pathname}${url.search}`);
     try {
       fs.appendFileSync(path.join(cfg.dataDir, 'unhandled.log'), `${new Date().toISOString()} ${req.method} ${pathname}${url.search}\n`);
-    } catch {}
+    } catch {
+      // Het logbestand is alleen hulp bij het zoeken: een fout daarin mag het antwoord niet verstoren
+    }
     send(res, 404, { Message: 'Niet gevonden' });
   } catch (err) {
     console.error('[500]', err);
@@ -354,7 +356,7 @@ function getItem(c, id) {
   if (id === md5('root')) return send(c.res, 200, rootDto());
   const lib = findLibrary(id);
   if (lib) return send(c.res, 200, libraryDto(lib));
-  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
+  const row = itemById(id);
   if (!row) {
     const e = nameEntry(id);
     return e ? send(c.res, 200, nameItemDto(e.entry, e.type, c.user.id)) : send(c.res, 404, { Message: 'Item niet gevonden' });
@@ -484,7 +486,7 @@ route('GET', /^\/search\/hints$/, (c) => {
 
 // Ondertitels per stream, in het formaat dat de app vraagt (vtt, srt of ass)
 route('GET', /^\/videos\/([0-9a-f-]+)\/[0-9a-f-]+\/subtitles\/(\d+)(?:\/\d+)?\/stream(?:\.(\w+))?$/, async (c) => {
-  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
+  const row = itemById(c.m[1]);
   if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
   const sub = allStreams(row).find((x) => x.Type === 'Subtitle' && x.Index === Number(c.m[2]));
   const ext = c.m[3] || 'vtt';
@@ -603,7 +605,7 @@ route('GET', /^\/shows\/([0-9a-f-]+)\/episodes$/, (c) => {
 // ---------- Afspelen ----------
 
 function playbackInfo(c) {
-  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
+  const row = itemById(c.m[1]);
   if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
   const { src, playSession } = playbackSource(row, c);
   send(c.res, 200, { MediaSources: [src], PlaySessionId: playSession });
@@ -653,7 +655,7 @@ function serveFile(c, file, mime) {
 }
 
 function streamItem(c) {
-  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
+  const row = itemById(c.m[1]);
   if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
   serveFile(c, row.path, MIME[path.extname(row.path).toLowerCase()]);
 }
@@ -712,7 +714,7 @@ async function personImage(c, photo) {
 route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
   const id = normId(c.m[1]);
   const type = c.m[2];
-  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
+  const row = itemById(id);
   let file = null;
   if (!row) {
     const lib = findLibrary(id);
@@ -725,7 +727,7 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
   } else if (type === 'primary' || type === 'thumb') {
     file = posterOf(row);
     if (!file && row.type === 'Season') {
-      const sr = db.prepare('SELECT * FROM items WHERE id = ?').get(row.series_id);
+      const sr = itemById(row.series_id);
       file = sr && posterOf(sr);
     }
     if (!file && (row.type === 'Movie' || row.type === 'Episode')) file = await generateFrame(row);
@@ -752,7 +754,7 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
 function progress(kind) {
   return (c) => {
     const id = normId(c.body.ItemId || c.q.itemid);
-    const row = id && db.prepare('SELECT * FROM items WHERE id = ?').get(id);
+    const row = id && itemById(id);
     if (!row) return send(c.res, 204, '');
     const pos = Number(c.body.PositionTicks || 0);
     const done = row.runtime_ticks && pos >= row.runtime_ticks * 0.9;

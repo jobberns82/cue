@@ -172,7 +172,9 @@ export async function storeHit(row, hit, genres) {
         const en = await tmdb(`/${kind}/${hit.id}`, { language: 'en-US' });
         overview = en.overview || null;
         if (!det.json.tagline && en.tagline) json = JSON.stringify({ ...det.json, tagline: en.tagline });
-      } catch {}
+      } catch {
+        // De Engelse tekst is een extra: lukt het niet, dan blijft de samenvatting leeg
+      }
     }
   }
   set.run(hit.id, (isMovie ? hit.title : hit.name) || null, (isMovie ? hit.original_title : hit.original_name) || null, overview, names.length ? JSON.stringify(names) : null, hit.vote_average || null, poster, back, json, Date.now(), row.id);
@@ -298,7 +300,7 @@ export async function refreshEpisodes({ force = false, only = null } = {}) {
         const d = await tmdb(`/tv/${sr.tmdb_id}/season/${n}`, { language: 'nl-NL' });
         let en = null;
         if ((d.episodes || []).some((e) => !e.overview)) {
-          try { en = await tmdb(`/tv/${sr.tmdb_id}/season/${n}`, { language: 'en-US' }); } catch {}
+          try { en = await tmdb(`/tv/${sr.tmdb_id}/season/${n}`, { language: 'en-US' }); } catch { /* extra: zonder Engelse tekst blijft de samenvatting leeg */ }
         }
         for (const e of d.episodes || []) {
           const fb = en?.episodes?.find((x) => x.episode_number === e.episode_number);

@@ -2,12 +2,13 @@
 // haalt tekstondertitels als WebVTT uit het bestand.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { db } from './db.js';
-import { normId } from './config.js';
+import { itemById } from './db.js';
 import { allStreams, subtitleBuffer, ensureSubs } from './subs.js';
+import { killProc, track, untrack, waitUntil } from './sessions.js';
 
 const hasZscale = (() => {
   try {
@@ -108,17 +109,15 @@ fs.mkdirSync(HLS_ROOT, { recursive: true });
 function stopSession(sid) {
   const ss = sessions.get(sid);
   if (!ss) return;
-  try { ss.ff.kill('SIGKILL'); } catch {}
+  killProc(ss.ff);
   sessions.delete(sid);
+  untrack(ss);
   fs.rm(ss.dir, { recursive: true, force: true }, () => {});
 }
-setInterval(() => {
-  for (const [sid, ss] of sessions) if (Date.now() - ss.seen > 10 * 60_000) stopSession(sid);
-}, 30_000).unref();
 
 export function registerPlay({ route, send }) {
   route('POST', /^\/iplay\/play\/([0-9a-f]+)\/hls$/, async (c) => {
-    const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
+    const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     ensureSubs(row);
     const mode = c.body.mode === 'transcode' ? 'transcode' : 'remux';
@@ -126,8 +125,8 @@ export function registerPlay({ route, send }) {
     const sid = crypto.randomBytes(16).toString('hex');
     const dir = path.join(HLS_ROOT, sid);
     fs.mkdirSync(dir, { recursive: true });
-    const ready = () => {
-      try { return /#EXTINF/.test(fs.readFileSync(path.join(dir, 'index.m3u8'), 'utf8')); } catch { return false; }
+    const ready = async () => {
+      try { return /#EXTINF/.test(await fsp.readFile(path.join(dir, 'index.m3u8'), 'utf8')); } catch { return false; }
     };
     // Start ffmpeg en wacht tot er minstens één segment klaar staat
     const launch = async (useGpu) => {
@@ -135,22 +134,26 @@ export function registerPlay({ route, send }) {
       const ff = spawn('ffmpeg', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
       let err = '';
       ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
-      const ss = { ff, dir, seen: Date.now(), failed: false, usesGpu: args.usesGpu, err: () => err.trim().split('\n').pop() };
-      ff.on('close', (code) => { if (code && code !== 255) ss.failed = true; });
+      const ss = { ff, dir, seen: Date.now(), failed: false, usesGpu: args.usesGpu, err: () => err.trim().split('\n').pop(), stop: () => stopSession(sid) };
+      ff.on('close', (code) => {
+        if (code && code !== 255) ss.failed = true;
+        ss.wake?.();
+      });
+      track(ss);
       sessions.set(sid, ss);
-      const t0 = Date.now();
-      while (!ready() && !ss.failed && Date.now() - t0 < 45_000) await new Promise((r) => setTimeout(r, 100));
+      await waitUntil(dir, ready, ss);
       return ss;
     };
     let ss = await launch(gpu.ok);
-    if (!ready() && ss.usesGpu) {
+    if (!(await ready()) && ss.usesGpu) {
       gpu.ok = false;
       console.warn(`[play] omzetten met de GPU lukte niet, we gebruiken voortaan de processor: ${ss.err()}`);
-      try { ss.ff.kill('SIGKILL'); } catch {}
-      for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { force: true });
+      killProc(ss.ff);
+      untrack(ss);
+      for (const f of await fsp.readdir(dir)) await fsp.rm(path.join(dir, f), { force: true });
       ss = await launch(false);
     }
-    if (!ready()) {
+    if (!(await ready())) {
       console.warn(`[play] hls ffmpeg faalde voor ${row.name}: ${ss.err()}`);
       stopSession(sid);
       return send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' });
@@ -172,7 +175,7 @@ export function registerPlay({ route, send }) {
   }, { auth: false });
 
   route('GET', /^\/iplay\/play\/([0-9a-f]+)\/stream$/, (c) => {
-    const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
+    const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.q.mode === 'transcode' ? 'transcode' : 'remux';
     const opts = { mode, start: Math.max(0, Number(c.q.start) || 0), audio: Number(c.q.audio) || 0, hevc: c.q.hevc === '1' };
@@ -204,14 +207,14 @@ export function registerPlay({ route, send }) {
       });
     };
     run(gpu.ok);
-    const stop = () => { try { ff.kill('SIGKILL'); } catch {} };
+    const stop = () => killProc(ff);
     c.res.on('close', stop);
     c.req.on('aborted', stop);
   });
 
   // Ondertitel als WebVTT (tekstondertitels uit het bestand of ernaast)
   route('GET', /^\/iplay\/play\/([0-9a-f]+)\/sub\/(\d+)$/, async (c) => {
-    const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
+    const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const sub = allStreams(row).filter((s) => s.Type === 'Subtitle')[Number(c.m[2])];
     const buf = await subtitleBuffer(row, sub, 'vtt');
