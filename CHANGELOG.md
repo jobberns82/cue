@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.6.2
+- De browser bewaart het scherm (app.js en app.css) niet meer in de cache, zodat een update meteen zichtbaar is. Daarvoor bleef een oude versie soms uren in beeld.
+
 ## 0.6.1
 - Speler: als afspelen mislukt, toont hij de echte reden van de server (bijvoorbeeld dat het bestand ontbreekt) in plaats van stil te blijven staan. Het logboek meldt een ontbrekend bestand.
 - Klikken op de speler zonder bron geeft geen foutmelding meer in de console.

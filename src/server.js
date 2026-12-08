@@ -622,6 +622,8 @@ const WEB_MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript;
 function serveWeb(c, name) {
   const file = path.join(WEB, name);
   if (!file.startsWith(WEB + path.sep) || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Niet gevonden' });
+  // Altijd opnieuw ophalen, zodat een update direct in de browser zichtbaar is
+  c.res.setHeader('Cache-Control', 'no-cache');
   serveFile(c, file, WEB_MIME[path.extname(file)] || 'application/octet-stream');
 }
 route('GET', /^\/$/, (c) => serveWeb(c, 'index.html'), { auth: false });
