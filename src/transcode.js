@@ -89,58 +89,6 @@ export function playbackSource(row, c) {
   };
 }
 
-// ---------- Tijdlijn van stukken na spoelen ----------
-// ffmpeg laat elke nieuwe start bij 0 beginnen. Bij het uitleveren tellen we daarom de startpositie op bij de
-// tijdstempels (tfdt) in het stuk, zodat de tijdlijn in elke sessie klopt met de lijst.
-
-function boxes(buf, from, to, fn) {
-  for (let p = from; p + 8 <= to; ) {
-    const size = buf.readUInt32BE(p);
-    if (size < 8) break;
-    fn(buf.toString('latin1', p + 4, p + 8), p, p + size);
-    p += size;
-  }
-}
-
-// track-id -> timescale uit de init-file
-function timescales(init) {
-  const out = new Map();
-  boxes(init, 0, init.length, (t, s, e) => {
-    if (t !== 'moov') return;
-    boxes(init, s + 8, e, (t2, s2, e2) => {
-      if (t2 !== 'trak') return;
-      let id = 0;
-      let scale = 0;
-      boxes(init, s2 + 8, e2, (t3, s3, e3) => {
-        if (t3 === 'tkhd') id = init.readUInt32BE(s3 + 8 + (init[s3 + 8] === 1 ? 20 : 12));
-        if (t3 === 'mdia') boxes(init, s3 + 8, e3, (t4, s4) => { if (t4 === 'mdhd') scale = init.readUInt32BE(s4 + 8 + (init[s4 + 8] === 1 ? 20 : 12)); });
-      });
-      if (id && scale) out.set(id, scale);
-    });
-  });
-  return out;
-}
-
-function shiftSegment(buf, offsetSec, scales) {
-  if (!offsetSec) return buf;
-  boxes(buf, 0, buf.length, (t, s, e) => {
-    if (t !== 'moof') return;
-    boxes(buf, s + 8, e, (t2, s2, e2) => {
-      if (t2 !== 'traf') return;
-      let id = 0;
-      boxes(buf, s2 + 8, e2, (t3, s3) => {
-        if (t3 === 'tfhd') id = buf.readUInt32BE(s3 + 12);
-        if (t3 === 'tfdt') {
-          const add = Math.round(offsetSec * (scales.get(id) || 0));
-          if (buf[s3 + 8] === 1) buf.writeBigUInt64BE(buf.readBigUInt64BE(s3 + 12) + BigInt(add), s3 + 12);
-          else buf.writeUInt32BE(buf.readUInt32BE(s3 + 12) + add, s3 + 12);
-        }
-      });
-    });
-  });
-  return buf;
-}
-
 // ---------- Sessies ----------
 
 const sessions = new Map();
@@ -215,39 +163,30 @@ function session(row, q) {
   return ss;
 }
 
-// Zorgt dat stuk n klaarstaat: wacht erop, of start ffmpeg opnieuw vanaf dat punt (spoelen)
+// Zorgt dat stuk n klaarstaat: wacht erop, of start ffmpeg opnieuw vanaf dat punt (spoelen).
+// De init-file is bij elke start hetzelfde; we lezen hem één keer en bewaren hem in het geheugen.
 async function ensure(ss, n) {
-  // De init-file is bij elke start hetzelfde; we bewaren een kopie zodat spoelen hem niet half overschrijft
-  const keep = path.join(ss.dir, 'init.keep');
-  if (n < 0 && fs.existsSync(keep)) return keep;
+  if (n < 0 && ss.init) return ss.init;
   const file = path.join(ss.dir, n < 0 ? 'init.mp4' : segName(n));
-  // De init-file is pas compleet als het eerste stuk klaarstaat
-  const ready = () => fs.existsSync(file) && (n >= 0 || (ss.running !== undefined && fs.existsSync(path.join(ss.dir, segName(ss.first)))));
-  if (ready()) {
-    if (n < 0) {
-      fs.copyFileSync(file, keep + '.tmp');
-      fs.renameSync(keep + '.tmp', keep);
-      return keep;
-    }
-    return file;
-  }
+  // De init-file is pas compleet als het eerste stuk van deze run klaarstaat
+  const ready = () => fs.existsSync(file) && (n >= 0 || fs.existsSync(path.join(ss.dir, segName(ss.first))));
   const target = n < 0 ? 0 : n;
-  const h = head(ss);
-  const ahead = ss.running && target >= ss.first && target <= Math.max(h, ss.first) + 5;
-  if (!ahead) start(ss, target);
-  else if (ss.paused) {
-    try { ss.ff.kill('SIGCONT'); } catch {}
-    ss.paused = false;
+  if (!ready()) {
+    const ahead = ss.running && target >= ss.first && target <= Math.max(head(ss), ss.first) + 5;
+    if (!ahead) start(ss, target);
+    else if (ss.paused) {
+      try { ss.ff.kill('SIGCONT'); } catch {}
+      ss.paused = false;
+    }
+    const t0 = Date.now();
+    while (!ready() && !ss.failed && Date.now() - t0 < 90_000) await new Promise((r) => setTimeout(r, 100));
+    if (!ready()) return null;
   }
-  const t0 = Date.now();
-  while (!ready() && !ss.failed && Date.now() - t0 < 90_000) await new Promise((r) => setTimeout(r, 150));
-  if (!ready()) return null;
   if (n < 0) {
-    fs.copyFileSync(file, keep + '.tmp');
-    fs.renameSync(keep + '.tmp', keep);
-    return keep;
+    ss.init = fs.readFileSync(file);
+    return ss.init;
   }
-  return file;
+  return fs.readFileSync(file);
 }
 
 // Niet te ver vooruit coderen en oude stukken opruimen
@@ -291,7 +230,9 @@ export function registerTranscode({ route, send }) {
       body = `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=${bw},AVERAGE-BANDWIDTH=${Math.round(bw * 0.7)}${w ? `,RESOLUTION=${w}x${h}` : ''},CODECS="avc1.640028,mp4a.40.2"\nmain.m3u8?${qs}\n`;
     } else {
       const total = (row.runtime_ticks || 0) / TICKS;
-      const count = Math.max(1, Math.ceil(total / SEG));
+      let count = Math.max(1, Math.ceil(total / SEG));
+      // Een restje van minder dan een halve seconde hoort bij het vorige stuk
+      if (count > 1 && total - (count - 1) * SEG < 0.5) count--;
       const lines = ['#EXTM3U', '#EXT-X-VERSION:7', `#EXT-X-TARGETDURATION:${SEG}`, '#EXT-X-MEDIA-SEQUENCE:0', '#EXT-X-PLAYLIST-TYPE:VOD', `#EXT-X-MAP:URI="hls1/main/init.mp4?${qs}"`];
       for (let i = 0; i < count; i++) {
         const len = i === count - 1 && total ? Math.max(0.1, total - i * SEG) : SEG;
@@ -311,14 +252,9 @@ export function registerTranscode({ route, send }) {
     if (!row) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const n = c.m[2] === 'init' ? -1 : Number(c.m[2]);
     const ss = session(row, c.q);
-    const file = await ensure(ss, n);
-    if (!file) return send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' });
+    const buf = await ensure(ss, n);
+    if (!buf) return send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' });
     if (n >= 0) tidy(ss, n);
-    let buf = fs.readFileSync(file);
-    if (n >= 0) {
-      if (!ss.scales) ss.scales = timescales(fs.readFileSync(path.join(ss.dir, 'init.keep')));
-      buf = shiftSegment(buf, ss.first * SEG, ss.scales);
-    }
     c.res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': buf.length, 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' });
     c.res.end(c.req.method === 'HEAD' ? undefined : buf);
   });

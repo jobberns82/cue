@@ -2,6 +2,12 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.16.0
+
+- Omzetten voor apps is eenvoudiger en stabieler gemaakt. Stukken na spoelen krijgen nu direct de echte tijd van de film (`-copyts` met de standaardschakelaar `frag_discont`), dus het achteraf aanpassen van tijdstempels en het bewaarde init-bestand zijn niet meer nodig. Het init-bestand is bij elke start hetzelfde en wordt één keer in het geheugen bewaard.
+- Vaste stukken van 6 seconden. In de browserspeler is alleen het eerste stuk 2 seconden, zodat afspelen snel begint (omzetten ongeveer 0,7 s, zonder omzetten 0,3 s).
+- De lijst voegt een restje van minder dan een halve seconde aan het einde samen met het vorige stuk.
+
 ## 0.15.5
 
 - Afspelen start sneller: de eerste 30 seconden worden meteen ingelezen en het eerste stukje is korter. Bij omzetten is er elke 2 seconden een keyframe.

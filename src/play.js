@@ -37,6 +37,7 @@ export const gpu = { ok: hasGpu };
 console.log(`[play] GPU-versnelling: ${hasGpu ? 'aan (VAAPI)' : 'niet beschikbaar, de processor wordt gebruikt'}`);
 
 const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv';
+const HLS_FIRST = 2;
 const GPU_DECODE = new Set(['h264', 'hevc']);
 
 // De video wordt gekopieerd als de browser hem kan afspelen (H.264, of HEVC als de browser dat meldt), anders omgezet naar H.264.
@@ -53,7 +54,7 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   // Sneller starten: de eerste 30 seconden meteen, daarna 4x de afspeelsnelheid
   if (hls) args.push('-readrate', '4', '-readrate_initial_burst', '30');
   args.push('-analyzeduration', '3000000', '-probesize', '10000000');
-  if (start > 0) args.push('-ss', String(start));
+  if (start > 0) args.push('-ss', String(start), ...(vod ? ['-copyts'] : []));
   if (useGpu && !copy) args.push(...(gpuDecode ? ['-hwaccel', 'vaapi', '-hwaccel_device', GPU, '-hwaccel_output_format', 'vaapi'] : ['-vaapi_device', GPU]));
   args.push('-i', row.path, '-map', '0:V:0');
   if (a) args.push('-map', `0:a:${Math.max(0, auds.indexOf(a))}`);
@@ -80,15 +81,17 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
     else args.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2');
   }
   if (maxrate && !copy) args.push('-maxrate', String(maxrate), '-bufsize', String(maxrate * 2));
-  if (hls && vod) {
-    args.push('-force_key_frames', `expr:gte(t,n_forced*${vod.time})`, '-output_ts_offset', String(start),
-      '-f', 'hls', '-hls_time', String(vod.time), '-hls_list_size', '0', '-start_number', String(vod.number), '-hls_segment_type', 'fmp4',
-      '-hls_fmp4_init_filename', 'init.mp4', '-hls_flags', 'independent_segments+temp_file', '-hls_segment_options', 'use_editlist=0', '-hls_segment_filename', 'seg%05d.m4s', 'ff.m3u8');
-  } else if (hls) {
-    // Bij omzetten elke 2 seconden een keyframe, zodat het eerste stukje kort kan zijn
-    if (!copy) args.push('-force_key_frames', 'expr:gte(t,n_forced*2)');
-    args.push('-f', 'hls', '-hls_init_time', '1', '-hls_time', '4', '-hls_playlist_type', 'event', '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
-      '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.m4s', 'index.m3u8');
+  // Vaste stukken van 6 seconden, voor elke start met de echte tijd van de film (-copyts + frag_discont),
+  // zodat stukken van verschillende ffmpeg-runs (na spoelen) gewoon op elkaar aansluiten
+  const SEGMENT = vod ? vod.time : 6;
+  if (hls) {
+    // Bij de browserspeler is het eerste stuk korter (HLS_FIRST), zodat het afspelen eerder begint
+    const first = vod ? SEGMENT : HLS_FIRST;
+    if (!copy) args.push('-force_key_frames', `expr:gte(t,if(eq(n_forced,0),${first},${first}+(n_forced-1)*${SEGMENT}))`);
+    args.push('-f', 'hls', ...(vod ? [] : ['-hls_init_time', String(first)]), '-hls_time', String(SEGMENT), '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
+      '-hls_segment_options', 'movflags=+frag_discont+frag_keyframe+empty_moov+default_base_moof', '-hls_segment_filename', 'seg%05d.m4s');
+    if (vod) args.push('-hls_list_size', '0', '-start_number', String(vod.number), '-hls_flags', 'independent_segments+temp_file', 'ff.m3u8');
+    else args.push('-hls_playlist_type', 'event', '-hls_flags', 'independent_segments', 'index.m3u8');
   } else {
     args.push('-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-');
   }
