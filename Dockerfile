@@ -5,6 +5,11 @@ FROM node:22-alpine
 # mesa-va-gallium en libva zijn voor GPU-versnelling (VAAPI) op AMD en Intel
 RUN apk add --no-cache ffmpeg tini libva mesa-va-gallium mesa-dri-gallium font-dejavu
 
+# Standaard OCI-label: hieruit lezen updaters (zoals Cockpit) het versienummer
+ARG VERSION=
+LABEL org.opencontainers.image.version=$VERSION \
+      org.opencontainers.image.source=https://github.com/jobberns82/iplay
+
 WORKDIR /app
 COPY package.json ./
 COPY src ./src

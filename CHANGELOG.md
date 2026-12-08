@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.0.2
+
+- Het image bevat nu het standaardlabel met het versienummer, zodat updaters zoals Cockpit de versie tonen
+
 ## 1.0.1
 
 - Bibliotheeklijst in het beheer toont alle titels op één pagina (scrollen in plaats van Vorige/Volgende); sorteren blijft werken
