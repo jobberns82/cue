@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.6.4
+- Speler: het instellingen-icoon is nu een echt tandwiel.
+- Speler: de melding bij mislukt afspelen noemt de reden die de browser geeft.
+
 ## 0.6.3
 - Meldingen verschenen achter de speler en waren onzichtbaar. Nu staan ze er bovenop.
 

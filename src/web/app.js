@@ -833,7 +833,7 @@ ICONS.play = PLAY_ICON;
 ICONS.pause = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
 ICONS.full = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
 ICONS.cc = 'M3 6h18v12H3zM8 10.5h2.2M8 13.5h2.2M13.5 10.5h2.2M13.5 13.5h2.2';
-ICONS.gear = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 12l2-1.5-1.5-3-2.4.6-1.6-1.5L15 3.5h-3l-.5 2.1-2.2.8-2.2-1-2 2.2 1 2.2-.8 2.2L3.5 12v3l2.1.5.8 2.2-1 2.2 2.2 2 2.2-1 2.2.8.5 2.1h3l.5-2.1 2.2-.8 2.2 1 2-2.2-1-2.2.8-2.2z';
+ICONS.gear = 'M10.46 4.76L10.64 2.30 L13.36 2.30 L13.54 4.76 A7.4 7.4 0 0 1 16.03 5.79L17.90 4.17 L19.83 6.10 L18.21 7.97 A7.4 7.4 0 0 1 19.24 10.46L21.70 10.64 L21.70 13.36 L19.24 13.54 A7.4 7.4 0 0 1 18.21 16.03L19.83 17.90 L17.90 19.83 L16.03 18.21 A7.4 7.4 0 0 1 13.54 19.24L13.36 21.70 L10.64 21.70 L10.46 19.24 A7.4 7.4 0 0 1 7.97 18.21L6.10 19.83 L4.17 17.90 L5.79 16.03 A7.4 7.4 0 0 1 4.76 13.54L2.30 13.36 L2.30 10.64 L4.76 10.46 A7.4 7.4 0 0 1 5.79 7.97L4.17 6.10 L6.10 4.17 L7.97 5.79 A7.4 7.4 0 0 1 10.46 4.76zM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0z';
 ICONS.check = 'M5 12.5l4.5 4.5L19 7.5';
 ICONS.vol = 'M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11';
 
@@ -1018,9 +1018,10 @@ async function openPlayer(id) {
         return toast(`Afspelen mislukt: ${msg || 'de server geeft fout ' + res.status}`);
       }
     } catch { /* geen antwoord van de server: doorgaan met omzetten */ }
-    if (mode === 'transcode') return toast('Afspelen lukt niet. Dit bestand kan de browser niet tonen.');
+    const why = video.error ? ` (${video.error.message || 'fout ' + video.error.code})` : '';
+    if (mode === 'transcode') return toast(`Afspelen lukt niet${why}`);
     const t = cur();
-    toast('De browser kan dit niet direct afspelen. Omzetten naar H.264…');
+    toast(`De browser kan dit niet direct afspelen${why}. Omzetten naar H.264…`);
     mode = 'transcode';
     load(t);
   });
