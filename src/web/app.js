@@ -1176,6 +1176,21 @@ async function pageTasks() {
     try { d = await api('/iplay/api/tasks'); } catch { return; }
     if (!content.isConnected && content.dataset.drawn) { clearInterval(tasksTimer); return; }
     content.dataset.drawn = '1';
+    // Alleen voortgang bijwerken als de rest gelijk blijft, zodat niets knippert
+    const key = JSON.stringify([d.introAuto, d.tasks.map((t) => [t.id, t.running, t.disabled, t.name])]);
+    if (content.dataset.key === key) {
+      const rows = content.querySelectorAll('.task');
+      d.tasks.forEach((t, i) => {
+        const row = rows[i];
+        if (!row) return;
+        const sm = row.querySelector('small');
+        if (sm) sm.textContent = `${t.info ? t.info + ' · ' : ''}${fmtAgo(t.last)}`;
+        const bar = row.querySelector('.tbar > div');
+        if (bar && t.progress != null) bar.style.width = `${Math.round(t.progress * 100)}%`;
+      });
+      return;
+    }
+    content.dataset.key = key;
     const auto = h('input', { type: 'checkbox', checked: d.introAuto, onchange: async (e) => { await api('/iplay/api/settings', { method: 'PUT', body: { introAuto: e.target.checked } }); toast(e.target.checked ? 'Intro\'s worden na elke scan gezocht' : 'Automatisch zoeken staat uit'); } });
     content.replaceChildren(
       h('div', { class: 'card' },
@@ -1354,7 +1369,15 @@ async function render(keepScroll) {
     if (c && oldScroll) c.scrollTop = oldScroll;
     // Tijdens een scan houden we het scherm bij
     if ((state.status.scan.running || state.status.meta?.running) && (route === '/' || route === '/settings' || parts[0] === 'lib' || parts[0] === 'libraries')) {
-      state.timer = setTimeout(() => render(true), 2500);
+      // Stil wachten: pas opnieuw tekenen als de scan klaar is, zodat het scherm niet knippert
+      const wait = async () => {
+        try {
+          const st = await api('/iplay/api/status');
+          if (st.scan.running || st.meta?.running) { state.timer = setTimeout(wait, 3000); return; }
+        } catch { return; }
+        render(true);
+      };
+      state.timer = setTimeout(wait, 3000);
     }
   } catch (e) {
     if (e instanceof ApiError && !state.token) return;

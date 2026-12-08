@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.5.8
+- Geen geknipper meer tijdens een scan: het scherm wordt pas opnieuw getekend als de scan klaar is, en de Taken-pagina werkt alleen de voortgang bij.
+
 ## 0.5.7
 - Een scan verwijdert geen titels meer als meer dan de helft ineens niet gevonden wordt (schijf half bereikbaar). Dit voorkomt dat posters en achtergronden verdwijnen.
 - Het logboek meldt welke bibliotheek titels kwijt was.
