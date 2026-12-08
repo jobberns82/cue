@@ -130,7 +130,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .btn:hover { border-color: var(--accent); }
 /* Gelijnde knoppen: dunne rand in het kleurverloop van de gevulde knoppen */
 .btn:not(.primary):not(.danger) { position: relative; border-color: transparent; }
-.btn:not(.primary):not(.danger)::before { content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; background: var(--grad); pointer-events: none; opacity: 0.75;
+.btn:not(.primary):not(.danger)::before { content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: var(--grad); pointer-events: none; opacity: 0.9;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .btn:not(.primary):not(.danger):hover { border-color: transparent; }
 .btn:not(.primary):not(.danger):hover::before { opacity: 1; }
