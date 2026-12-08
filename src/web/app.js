@@ -13,6 +13,8 @@ const ICONS = {
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  seen: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  unseen: 'M4 4l16 16M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.5 17.5 0 0 1-3.3 4.3M6.6 6.7C3.9 8.5 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01',
   trailer: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10.5 8.8v6.4l5-3.2z',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6h.01',
@@ -575,28 +577,34 @@ async function pageLibrary(libId, seriesId) {
   return wrap;
 }
 
+// Menu met bewerkopties voor een titel, onder het potlood (op een poster en op de titelpagina)
+async function editMenu(anchor, r, { withSeen = false } = {}) {
+  document.querySelector('.pop')?.remove();
+  const box = anchor.getBoundingClientRect();
+  let full = r;
+  if (!r.streams) {
+    try { full = await api(`/iplay/api/item/${r.id}`); } catch (e) { return toast(e.message); }
+  }
+  const played = !!full.resume?.played;
+  const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
+  const away = (e) => { if (!pop.contains(e.target)) close(); };
+  const item = (label, name, fn) => h('button', { type: 'button', onclick: (e) => { e.stopPropagation(); close(); Promise.resolve(fn(full)).catch((x) => toast(x.message)); } }, icon(name), label);
+  const pop = h('div', { class: 'pop', onclick: (e) => e.stopPropagation() },
+    withSeen ? item(played ? 'Markeer als niet gezien' : 'Markeer als gezien', played ? 'unseen' : 'seen', async () => { await api(`/UserPlayedItems/${r.id}`, { method: played ? 'DELETE' : 'POST' }); render(); }) : null,
+    item('Afbeeldingen wijzigen', 'image', (x) => imagesDialog(x)),
+    item('Opnieuw identificeren', 'refresh', (x) => identifyDialog(x)));
+  pop.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - 230))}px`;
+  document.body.append(pop);
+  // Past het menu niet onder de knop, dan komt het erboven
+  const room = window.innerHeight - box.bottom - 12;
+  pop.style.top = `${room >= pop.offsetHeight ? box.bottom + 6 : Math.max(8, box.top - pop.offsetHeight - 6)}px`;
+  setTimeout(() => document.addEventListener('mousedown', away, true));
+}
+
 // Potlood op een poster: snel bewerken zonder eerst de titel te openen
 function editButton(r) {
   if (r.type !== 'Movie' && r.type !== 'Series') return null;
-  return h('button', { class: 'poster-edit', type: 'button', title: 'Bewerken', onclick: async (ev) => {
-    ev.stopPropagation();
-    document.querySelector('.pop')?.remove();
-    const box = ev.currentTarget.getBoundingClientRect();
-    let full;
-    try { full = await api(`/iplay/api/item/${r.id}`); } catch (e) { return toast(e.message); }
-    const played = !!full.resume?.played;
-    const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
-    const away = (e) => { if (!pop.contains(e.target)) close(); };
-    const item = (label, name, fn) => h('button', { type: 'button', onclick: (e) => { e.stopPropagation(); close(); Promise.resolve(fn(full)).catch((x) => toast(x.message)); } }, icon(name), label);
-    const pop = h('div', { class: 'pop', onclick: (e) => e.stopPropagation() },
-      item(played ? 'Markeer als niet gezien' : 'Markeer als gezien', played ? 'unseen' : 'seen', async () => { await api(`/UserPlayedItems/${r.id}`, { method: played ? 'DELETE' : 'POST' }); render(); }),
-      item('Afbeeldingen wijzigen', 'image', (x) => imagesDialog(x)),
-      item('Opnieuw identificeren', 'refresh', (x) => identifyDialog(x)));
-    pop.style.left = `${Math.min(box.left, window.innerWidth - 230)}px`;
-    pop.style.top = `${box.bottom + 6}px`;
-    document.body.append(pop);
-    setTimeout(() => document.addEventListener('mousedown', away, true));
-  } }, icon('edit'));
+  return h('button', { class: 'poster-edit', type: 'button', title: 'Bewerken', onclick: (ev) => { ev.stopPropagation(); editMenu(ev.currentTarget, r, { withSeen: true }); } }, icon('edit'));
 }
 
 function posterGrid(items, libId) {
@@ -847,14 +855,13 @@ async function pageTitle(id) {
       }
       return h('button', { class: 'btn primary', onclick: () => openPlayer(r.id) }, icon('play'), r.resume?.position > 30 && !r.resume.played ? `Verder kijken ${fmtClock(r.resume.position)}` : 'Afspelen');
     })(),
+    x.trailer ? h('a', { class: 'btn line', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, icon('trailer'), 'Trailer') : null,
     r.type === 'Movie' || r.type === 'Series' ? h('button', { class: `btn icon${r.resume?.played ? ' on' : ''}`, type: 'button', title: r.resume?.played ? 'Markeer als niet gezien' : 'Markeer als gezien', 'aria-label': 'Gezien', onclick: async () => {
       await api(`/UserPlayedItems/${r.id}`, { method: r.resume?.played ? 'DELETE' : 'POST' });
       render();
     } }, icon(r.resume?.played ? 'seen' : 'unseen')) : null,
-    x.trailer ? h('a', { class: 'btn icon', target: '_blank', rel: 'noopener noreferrer', title: 'Trailer', 'aria-label': 'Trailer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, icon('trailer')) : null,
-    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: 'btn icon', type: 'button', title: 'Opnieuw identificeren', 'aria-label': 'Opnieuw identificeren', onclick: () => identifyDialog(r) }, icon('search')) : null,
-    h('button', { class: 'btn icon', type: 'button', title: 'Afbeeldingen wijzigen', 'aria-label': 'Afbeeldingen wijzigen', onclick: () => imagesDialog(r) }, icon('image')),
-    h('button', { class: 'btn icon', type: 'button', title: 'Bestand en sporen', 'aria-label': 'Bestand en sporen', onclick: () => { const d = panel.querySelector('.dv-file'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, icon('info')));
+    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: 'btn icon', type: 'button', title: 'Bewerken', 'aria-label': 'Bewerken', onclick: (ev) => editMenu(ev.currentTarget, r) }, icon('edit')) : null,
+    h('button', { class: 'btn icon', type: 'button', title: 'Bestand en sporen', 'aria-label': 'Bestand en sporen', onclick: () => modal({ title: 'Bestand en sporen', wide: true, body: fileInfo(r) }) }, icon('info')));
 
   const people = x.cast?.length
     ? h('section', { class: 'dv-sec' }, h('h2', {}, 'Acteurs'),
@@ -891,8 +898,7 @@ async function pageTitle(id) {
           x.directors?.length ? h('div', { class: 'dv-fact' }, h('span', {}, isSeries ? 'Bedenker: ' : 'Regie: '), x.directors.join(', ')) : null,
           actions))),
     people),
-    ...[epData ? episodesSection(r, epData) : null, rel].filter(Boolean),
-    h('section', { class: 'dv-sec' }, h('details', { class: 'dv-file' }, h('summary', {}, 'Bestand en sporen'), fileInfo(r))));
+    ...[epData ? episodesSection(r, epData) : null, rel].filter(Boolean));
   const wrap = h('div', { class: 'dvpage' }, panel);
   requestAnimationFrame(() => { if (overview.scrollHeight > overview.clientHeight + 2) moreBtn.hidden = false; });
   return wrap;
@@ -908,8 +914,6 @@ ICONS.full = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
 ICONS.cc = 'M3 6h18v12H3zM8 10.5h2.2M8 13.5h2.2M13.5 10.5h2.2M13.5 13.5h2.2';
 ICONS.gear = 'M10.46 4.76L10.64 2.30 L13.36 2.30 L13.54 4.76 A7.4 7.4 0 0 1 16.03 5.79L17.90 4.17 L19.83 6.10 L18.21 7.97 A7.4 7.4 0 0 1 19.24 10.46L21.70 10.64 L21.70 13.36 L19.24 13.54 A7.4 7.4 0 0 1 18.21 16.03L19.83 17.90 L17.90 19.83 L16.03 18.21 A7.4 7.4 0 0 1 13.54 19.24L13.36 21.70 L10.64 21.70 L10.46 19.24 A7.4 7.4 0 0 1 7.97 18.21L6.10 19.83 L4.17 17.90 L5.79 16.03 A7.4 7.4 0 0 1 4.76 13.54L2.30 13.36 L2.30 10.64 L4.76 10.46 A7.4 7.4 0 0 1 5.79 7.97L4.17 6.10 L6.10 4.17 L7.97 5.79 A7.4 7.4 0 0 1 10.46 4.76zM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0z';
 ICONS.check = 'M5 12.5l4.5 4.5L19 7.5';
-ICONS.unseen = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z';
-ICONS.seen = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l3 3 5-6';
 ICONS.vol = 'M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11';
 
 function parseVtt(text) {

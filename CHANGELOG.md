@@ -2,6 +2,12 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.10.3
+
+- Titelpagina: Bestand en sporen opent in een venster. Gezien en niet gezien zijn een oog. Afbeeldingen wijzigen en Opnieuw identificeren zitten onder één potlood. De trailer is een knop met alleen een lijn.
+- Het potlood op posters gebruikt hetzelfde menu en klapt naar boven open als er onderaan geen ruimte is.
+- De fade over de wallpaper en de achtergrond van de titelpagina hebben dezelfde donkerblauwe kleur als de zijbalk.
+
 ## 0.10.2
 
 - Opfrisbeurt: README bijgewerkt (wat het nu doet, instellingen), verouderde opmerkingen en een ongebruikt veld en een ongebruikte import weggehaald, posters in het overzicht gebruiken dezelfde afbeeldingsfunctie als de rest.
