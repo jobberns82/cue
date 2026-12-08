@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.9.0
+
+- Startpagina uitgebreid: een uitgelichte titel bovenaan (wisselt per dag), en rijen Verder kijken, Volgende aflevering, Nieuwe films, Nieuwe series, Hoog beoordeeld, Nog niet gekeken en de drie grootste genres. Lege rijen verdwijnen vanzelf.
+
 ## 0.8.1
 
 - Potloodje op film- en serieposters (bij de muis erover, op touchschermen altijd zichtbaar) met een menu: Afbeeldingen wijzigen en Opnieuw identificeren.

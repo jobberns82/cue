@@ -253,8 +253,20 @@ async function pageHome() {
   } else {
     content.append(h('div', { class: 'card' }, emptyState('Nog geen bibliotheken. Voeg er een toe om te beginnen.')));
   }
-  const row = (title, items) => (items.length ? h('section', { class: 'homerow' }, h('h2', {}, title), h('div', { class: 'dv-strip' }, items.map(homeCard))) : null);
-  content.append(...[row('Verder kijken', d.resume), row('Volgende aflevering', d.nextUp), row('Recent toegevoegd', d.recent)].filter(Boolean));
+  const f = d.featured;
+  if (f) {
+    const logoSrc = f.customLogo ? imgUrl(f.id, 'Logo', 500) : f.logo ? tmdbUrl(f.logo, 'w500') : null;
+    content.prepend(h('div', { class: 'featured', style: `background-image:url(${imgUrl(f.id, 'Backdrop', 1600)})` },
+      h('div', { class: 'ft' },
+        h('span', { class: 'ft-tag' }, 'Uitgelicht'),
+        logoSrc ? h('img', { class: 'dv-logo', alt: f.name, src: logoSrc }) : h('h2', {}, f.name),
+        h('div', { class: 'ft-meta' }, [f.year, f.type === 'Series' ? 'Serie' : 'Film', f.rating ? `★ ${f.rating.toFixed(1)}` : '', f.genres.slice(0, 3).join(', ')].filter(Boolean).join(' · ')),
+        f.overview ? h('p', {}, f.overview) : null,
+        h('div', { class: 'dv-actions' },
+          f.type === 'Movie' ? h('button', { class: 'btn primary', onclick: () => openPlayer(f.id) }, icon('play'), 'Afspelen') : null,
+          h('button', { class: 'btn', onclick: () => showTitle(f.id) }, 'Meer info')))));
+  }
+  content.append(...d.rows.map((r) => h('section', { class: 'homerow' }, h('h2', {}, r.title), h('div', { class: 'dv-strip' }, r.items.map(homeCard)))));
   wrap.append(content);
   return wrap;
 }

@@ -237,6 +237,11 @@ try {
   assert.ok(detail.streams.length >= 2);
   ok('itemdetails met sporen');
 
+  const home = await json('/iplay/api/home');
+  assert.ok(Array.isArray(home.rows) && home.rows.every((r) => r.title && r.items.length));
+  assert.ok(home.rows.some((r) => r.title === 'Nieuwe films'));
+  ok('startpagina met rijen');
+
   // eigen poster, wallpaper en logo per titel
   const dataUrl = `data:image/jpeg;base64,${fs.readFileSync(jpg).toString('base64')}`;
   for (const kind of ['poster', 'backdrop', 'logo']) {

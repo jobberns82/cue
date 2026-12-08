@@ -339,6 +339,16 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .libcard .cap b { display: block; }
 .libcard .cap span { color: var(--muted); font-size: 0.85rem; }
 .homerow { margin-bottom: 8px; }
+.featured { position: relative; min-height: 340px; margin-bottom: 28px; border-radius: 16px; overflow: hidden; background: var(--surface-2) center 25% / cover; display: flex; align-items: flex-end; border: 1px solid var(--border); }
+.featured::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, rgba(6, 10, 24, 0.92) 0%, rgba(6, 10, 24, 0.6) 45%, rgba(6, 10, 24, 0.05) 80%), linear-gradient(to top, rgba(6, 10, 24, 0.7), transparent 55%); }
+.featured .ft { position: relative; max-width: 560px; padding: 28px 32px; color: #fff; }
+.featured .ft-tag { display: inline-block; margin-bottom: 10px; padding: 2px 10px; border-radius: 999px; background: var(--grad); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.featured h2 { margin: 0 0 6px; font-size: 2rem; line-height: 1.1; }
+.featured .dv-logo { max-height: 90px; margin-bottom: 10px; }
+.featured .ft-meta { color: rgba(255, 255, 255, 0.78); font-size: 0.9rem; }
+.featured p { margin: 10px 0 0; line-height: 1.5; color: rgba(255, 255, 255, 0.9); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.featured .btn:not(.primary) { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.3); color: #fff; }
+@media (max-width: 760px) { .featured { min-height: 300px; } .featured .ft { padding: 20px; } }
 .homerow h2 { font-size: 1.15rem; margin: 0 0 8px; }
 .homerow .poster { flex: none; width: 150px; cursor: pointer; }
 .poster .img.wide { aspect-ratio: 16 / 9; }

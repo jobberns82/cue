@@ -267,10 +267,6 @@ export function registerAdmin({ route, send }) {
       season: r.season, episode: r.episode, added: r.added,
       progress: r.runtime_ticks && r.position ? Math.min(1, r.position / r.runtime_ticks) : null,
     });
-    const recent = db
-      .prepare("SELECT *, NULL AS series_name FROM items WHERE type IN ('Movie','Series') ORDER BY added DESC, name LIMIT 24")
-      .all()
-      .map(card);
     const resume = db
       .prepare(
         `SELECT i.*, u.position, (SELECT name FROM items s WHERE s.id = i.series_id) AS series_name
@@ -302,7 +298,38 @@ export function registerAdmin({ route, send }) {
         .get(sr.series_id, last.season, last.season, last.episode, uid);
       if (next) nextUp.push(card(next));
     }
-    send(c.res, 200, { libraries: libs, recent, resume, nextUp });
+    // Titels (films en series) die je nog niet hebt gezien; de volgorde wisselt per dag
+    const day = Math.floor(Date.now() / 86_400_000);
+    const titles = db
+      .prepare(
+        `SELECT * FROM items i WHERE i.type IN ('Movie','Series') AND NOT EXISTS (
+           SELECT 1 FROM userdata u JOIN items e ON e.id = u.item_id WHERE u.user_id = ? AND u.played = 1 AND (e.id = i.id OR e.series_id = i.id))`,
+      )
+      .all(uid);
+    const daily = (list) => list.map((r) => [md5(r.id + day), r]).sort((x, y) => (x[0] < y[0] ? -1 : 1)).map(([, r]) => r);
+    const all = db.prepare("SELECT * FROM items WHERE type IN ('Movie','Series')").all();
+    const byRating = (list) => [...list].sort((x, y) => (y.rating || 0) - (x.rating || 0));
+    const strip = (list) => list.slice(0, 24).map(card);
+
+    const pick = daily(titles.filter((r) => backdropOf(r) && (r.rating || 0) >= 6.5))[0];
+    const fx = pick && (pick.extra ? JSON.parse(pick.extra) : {});
+    const featured = pick && { ...card(pick), overview: pick.overview || null, rating: pick.rating || null, logo: fx.logo || null, customLogo: !!pick.custom_logo, genres: pick.genres ? JSON.parse(pick.genres) : [] };
+
+    const rows = [
+      { title: 'Verder kijken', items: resume },
+      { title: 'Volgende aflevering', items: nextUp },
+      { title: 'Nieuwe films', items: strip(all.filter((r) => r.type === 'Movie').sort((x, y) => y.added - x.added)) },
+      { title: 'Nieuwe series', items: strip(all.filter((r) => r.type === 'Series').sort((x, y) => y.added - x.added)) },
+      { title: 'Hoog beoordeeld', items: strip(byRating(all.filter((r) => (r.rating || 0) >= 7.5))) },
+      { title: 'Nog niet gekeken', items: strip(daily(titles)) },
+    ];
+    // De drie grootste genres, elk met de best beoordeelde titels
+    const perGenre = new Map();
+    for (const r of all) for (const g of r.genres ? JSON.parse(r.genres) : []) (perGenre.get(g) || perGenre.set(g, []).get(g)).push(r);
+    for (const [g, list] of [...perGenre].filter(([, l]) => l.length >= 4).sort((x, y) => y[1].length - x[1].length).slice(0, 3)) {
+      rows.push({ title: g, items: strip(byRating(list)) });
+    }
+    send(c.res, 200, { libraries: libs, featured, rows: rows.filter((x) => x.items.length) });
   });
 
   // Verwante titels uit je eigen bibliotheek: TMDB-aanbevelingen, gedeelde regisseur, acteurs en genres
