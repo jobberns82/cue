@@ -873,7 +873,10 @@ async function openPlayer(id) {
   const tok = encodeURIComponent(state.token);
   const hevcOk = !!document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L120.B0"');
   const direct = /mp4|mov|m4v|webm/i.test(r.container || '') && (vs?.Codec === 'h264' || (vs?.Codec === 'hevc' && hevcOk)) && audio.every((a) => ['aac', 'mp3', 'opus', 'alac'].includes(a.Codec));
-  let mode = direct ? 'direct' : 'remux';
+  // Alleen opnieuw verpakken als de browser de video zelf kan decoderen, anders meteen omzetten
+  const probe = document.createElement('video');
+  const canDecode = { h264: true, hevc: hevcOk, vp9: !!probe.canPlayType('video/mp4; codecs="vp09.00.10.08"'), av1: !!probe.canPlayType('video/mp4; codecs="av01.0.05M.08"') }[vs?.Codec] === true;
+  let mode = direct ? 'direct' : canDecode ? 'remux' : 'transcode';
   let aIdx = Math.max(0, audio.findIndex((a) => a.IsDefault));
   let base = 0;
   let cues = [];
@@ -910,7 +913,8 @@ async function openPlayer(id) {
 
   const cur = () => base + (video.currentTime || 0);
   const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/iplay/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&api_key=${tok}`);
-  const useHls = !!video.canPlayType('application/vnd.apple.mpegurl');
+  // HLS alleen waar het nodig is (Safari en iOS). Chrome en Edge spelen de gewone stream.
+  const useHls = !!video.canPlayType('application/vnd.apple.mpegurl') && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   let sid = null;
   const stopHls = () => { if (sid) { api(`/iplay/play/hls/${sid}/stop`, { method: 'POST', body: {} }).catch(() => {}); sid = null; } };
   let loadTok = 0;
