@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.7.3
+
+- Seizoenknoppen bij series zijn rustiger: platte tabs met een streepje onder het gekozen seizoen.
+
 ## 0.7.2
 - Serie: afleveringen veel compacter (kleinere afbeelding, titel op één regel, omschrijving maximaal twee regels) en de seizoenen staan als compacte nummers naast elkaar.
 
