@@ -12,11 +12,10 @@ export async function pageLibrary(libId, seriesId) {
   const lib = state.status.libraries.find((l) => l.id === libId);
   if (!lib) return h('div', { class: 'content' }, emptyState('Bibliotheek niet gevonden'));
   const key = `${libId}/${seriesId || ''}`;
-  const st = (listState[key] ||= { type: lib.kind === 'tvshows' ? 'Series' : 'Movie', q: '', sort: 'name', order: 'asc', offset: 0, filter: '', genre: '', decade: '' });
+  const st = (listState[key] ||= { type: lib.kind === 'tvshows' ? 'Series' : 'Movie', q: '', sort: 'name', order: 'asc', filter: '', genre: '', decade: '' });
   if (seriesId) st.type = 'Episode';
-  const limit = 50;
 
-  const params = new URLSearchParams({ library: libId, type: st.type, q: st.q, sort: st.sort, order: st.order, limit, offset: st.offset });
+  const params = new URLSearchParams({ library: libId, type: st.type, q: st.q, sort: st.sort, order: st.order, limit: 100000 });
   const filterable = st.type !== 'Episode' && !seriesId;
   if (filterable) for (const k of ['filter', 'genre', 'decade']) if (st[k]) params.set(k, st[k]);
   let seriesFilter = null;
@@ -34,7 +33,6 @@ export async function pageLibrary(libId, seriesId) {
   const setSort = (k) => {
     if (st.sort === k) st.order = st.order === 'asc' ? 'desc' : 'asc';
     else { st.sort = k; st.order = 'asc'; }
-    st.offset = 0;
     reload();
   };
 
@@ -63,7 +61,7 @@ export async function pageLibrary(libId, seriesId) {
 
   const posterView = (localStorage.getItem('iplay_view') || 'posters') === 'posters' && st.type !== 'Episode';
   const search = h('input', { type: 'search', placeholder: 'Zoeken op titel', value: st.q, onkeydown: (e) => {
-    if (e.key === 'Enter') { st.q = e.target.value; st.offset = 0; reload(); }
+    if (e.key === 'Enter') { st.q = e.target.value; reload(); }
   } });
 
   const title = seriesId ? seriesFilter.name : lib.name;
@@ -74,7 +72,7 @@ export async function pageLibrary(libId, seriesId) {
   const bar = h('div', { class: 'toolbar' }, h('div', { class: 'grow' }, search));
   if (lib.kind === 'tvshows' && !seriesId) {
     bar.append(h('div', { class: 'seg' }, [['Series', 'Series'], ['Episode', 'Afleveringen']].map(([t, label]) =>
-      h('button', { class: st.type === t ? 'on' : '', onclick: () => { st.type = t; st.offset = 0; st.sort = 'name'; reload(); } }, label))));
+      h('button', { class: st.type === t ? 'on' : '', onclick: () => { st.type = t; st.sort = 'name'; reload(); } }, label))));
   }
   if (st.type !== 'Episode') {
     bar.append(h('div', { class: 'seg viewseg' }, [['posters', 'Posters'], ['table', 'Tabel']].map(([v, label]) =>
@@ -82,7 +80,7 @@ export async function pageLibrary(libId, seriesId) {
   }
   content.append(bar);
   if (facets && (facets.genres.length || facets.decades.length)) {
-    const chip = (key, value, label, n) => h('button', { type: 'button', class: `chip${st[key] === value ? ' on' : ''}`, onclick: () => { st[key] = st[key] === value ? '' : value; st.offset = 0; reload(); } }, label, n != null ? h('small', {}, n) : null);
+    const chip = (key, value, label, n) => h('button', { type: 'button', class: `chip${st[key] === value ? ' on' : ''}`, onclick: () => { st[key] = st[key] === value ? '' : value; reload(); } }, label, n != null ? h('small', {}, n) : null);
     const active = ['filter', 'genre', 'decade'].filter((k) => st[k]).length;
     const panel = h('div', { class: 'chips', hidden: !st.fopen },
       [['unplayed', 'Niet gekeken'], ['played', 'Gezien'], ['favorite', 'Favorieten']].map(([v, l]) => chip('filter', v, l)),
@@ -101,13 +99,6 @@ export async function pageLibrary(libId, seriesId) {
       onSort: setSort,
       onRow: (r) => (r.type === 'Episode' ? itemPanel(r.id) : showTitle(r.id)),
     }));
-    const pages = Math.ceil(data.total / limit);
-    const page = Math.floor(st.offset / limit) + 1;
-    card.append(h('div', { class: 'pager' },
-      `${st.offset + 1} tot ${Math.min(st.offset + limit, data.total)} van ${data.total}`,
-      h('button', { class: 'btn small', disabled: st.offset === 0, onclick: () => { st.offset = Math.max(0, st.offset - limit); reload(); } }, 'Vorige'),
-      h('span', {}, `${page} / ${pages}`),
-      h('button', { class: 'btn small', disabled: page >= pages, onclick: () => { st.offset += limit; reload(); } }, 'Volgende')));
   } else {
     card.append(emptyState(state.status.scan.running ? 'Er wordt nog gescand. Titels verschijnen zodra ze zijn ingelezen.' : st.q || st.filter || st.genre || st.decade ? 'Niets gevonden' : 'Nog geen titels in deze bibliotheek'));
   }

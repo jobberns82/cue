@@ -280,7 +280,7 @@ export function registerAdmin({ route, send }) {
     const col = SORT[c.q.sort] || SORT.name;
     const dir = /desc/i.test(c.q.order || '') ? 'DESC' : 'ASC';
     const orderSql = col.split(',').map((x) => `${x.trim()} ${dir}`).join(', ');
-    const limit = Math.min(Number(c.q.limit || 50), 500);
+    const limit = Math.min(Number(c.q.limit || 50), 100000);
     const offset = Number(c.q.offset || 0);
     const total = db.prepare(`SELECT COUNT(*) AS n FROM items i ${whereSql}`).get(...args).n;
     const rows = db
