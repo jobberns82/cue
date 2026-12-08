@@ -2,6 +2,12 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.5.6
+- Eigen posters en vastgezette TMDB-koppelingen worden apart bewaard en na elke scan teruggezet, ook als een titel tijdelijk uit de bibliotheek verdwijnt.
+- Een bestand dat tijdelijk niet leesbaar is wordt overgeslagen in plaats van de titel te verwijderen.
+- Taken: scanvoortgang toont "x van y bestanden" met een echte balk.
+- Titelvoorkeur (Nederlands, origineel, zoals in de map) is nu per bibliotheek in te stellen.
+
 ## 0.5.5
 - Gewijzigde poster blijft zichtbaar na verversen: afbeeldingen worden altijd gecontroleerd in plaats van 24 uur onthouden
 

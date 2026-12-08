@@ -7,7 +7,7 @@ import { detectIntros, introState, introCounts, introOf } from './intro.js';
 import { libraries, libMeta, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
 import { cachedImage, getKey, metaState, refreshMetadata, refreshEpisodes, tmdbSearch, identify, tmdbPosters } from './meta.js';
-import { getUserData } from './db.js';
+import { getUserData, keepSet } from './db.js';
 import { posterOf, backdropOf } from './dto.js';
 import { applyMeta, getTitleMode, refreshLocal } from './titles.js';
 
@@ -39,7 +39,7 @@ export function registerAdmin({ route, send }) {
     const libs = libraries.map((l) => {
       const q = (type) => db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ? AND type = ?').get(l.id, type).n;
       const size = db.prepare("SELECT COALESCE(SUM(size),0) AS s FROM items WHERE library_id = ? AND type IN ('Movie','Episode')").get(l.id).s;
-      return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
+      return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, titleMode: l.titleMode || getTitleMode(), paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
     });
     const devices = db
       .prepare(
@@ -140,7 +140,9 @@ export function registerAdmin({ route, send }) {
     }
     const meta = body.meta ?? existing?.meta ?? 'both';
     if (!['both', 'local', 'online'].includes(meta)) return { error: 'Kies lokaal, online of beide voor de informatie' };
-    return { name, kind, paths: clean, meta };
+    const titleMode = body.titleMode ?? existing?.titleMode ?? getTitleMode();
+    if (!['nl', 'original', 'file'].includes(titleMode)) return { error: 'Kies Nederlands, origineel of bestandsnaam voor de titels' };
+    return { name, kind, paths: clean, meta, titleMode };
   }
 
   A('POST', /^\/iplay\/api\/libraries$/, (c) => {
@@ -149,7 +151,7 @@ export function registerAdmin({ route, send }) {
     const v = validateLibrary(c.body);
     if (v.error) return fail(c, v.error);
     const id = md5('library:' + v.name);
-    db.prepare('INSERT INTO libraries (id,name,kind,paths,created,meta) VALUES (?,?,?,?,?,?)').run(id, v.name, v.kind, JSON.stringify(v.paths), Date.now(), v.meta);
+    db.prepare('INSERT INTO libraries (id,name,kind,paths,created,meta,title_mode) VALUES (?,?,?,?,?,?,?)').run(id, v.name, v.kind, JSON.stringify(v.paths), Date.now(), v.meta, v.titleMode);
     loadLibraries();
     console.log(`[iplay] Bibliotheek aangemaakt: ${v.name}`);
     requestScan();
@@ -160,15 +162,15 @@ export function registerAdmin({ route, send }) {
     const id = normId(c.m[1]);
     const row = db.prepare('SELECT * FROM libraries WHERE id = ?').get(id);
     if (!row) return fail(c, 'Bibliotheek niet gevonden', 404);
-    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths), meta: row.meta || 'both' };
+    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths), meta: row.meta || 'both', titleMode: row.title_mode || null };
     const v = validateLibrary(c.body, existing, id);
     if (v.error) return fail(c, v.error);
     const dup = db.prepare('SELECT id FROM libraries WHERE name = ? AND id <> ?').get(v.name, id);
     if (dup) return fail(c, 'Er is al een bibliotheek met deze naam', 409);
     if (v.kind !== row.kind) db.prepare('DELETE FROM items WHERE library_id = ?').run(id);
-    db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ?, meta = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), v.meta, id);
+    db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ?, meta = ?, title_mode = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), v.meta, v.titleMode, id);
     loadLibraries();
-    if (v.meta !== (row.meta || 'both')) {
+    if (v.meta !== (row.meta || 'both') || v.titleMode !== (row.title_mode || getTitleMode())) {
       // Direct zichtbaar maken wat de nieuwe keuze betekent, daarna eventueel online aanvullen
       refreshLocal();
       applyMeta();
@@ -385,6 +387,7 @@ export function registerAdmin({ route, send }) {
     if (c.body.auto) {
       // Terug naar automatisch zoeken
       db.prepare('UPDATE items SET tmdb_lock = NULL, tmdb_id = NULL, meta_at = NULL WHERE id = ?').run(r.id);
+      keepSet(r.id, { tmdb_lock: null, tmdb_id: null });
       refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
       return send(c.res, 200, { ok: true });
     }
@@ -393,6 +396,7 @@ export function registerAdmin({ route, send }) {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
     try {
       await identify(r, id);
+      keepSet(r.id, { tmdb_lock: 1, tmdb_id: id });
       applyMeta();
       send(c.res, 200, { ok: true });
     } catch (e) {
@@ -414,6 +418,7 @@ export function registerAdmin({ route, send }) {
     fs.writeFileSync(file, buf);
     if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
     db.prepare('UPDATE items SET custom_poster = ? WHERE id = ?').run(file, r.id);
+    keepSet(r.id, { custom_poster: file });
     send(c.res, 200, { ok: true });
   });
   A('GET', /^\/iplay\/api\/tmdb-posters$/, async (c) => {
@@ -437,6 +442,7 @@ export function registerAdmin({ route, send }) {
     fs.copyFileSync(file, dest);
     if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
     db.prepare('UPDATE items SET custom_poster = ? WHERE id = ?').run(dest, r.id);
+    keepSet(r.id, { custom_poster: dest });
     send(c.res, 200, { ok: true });
   });
   A('DELETE', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster$/, (c) => {
@@ -444,6 +450,7 @@ export function registerAdmin({ route, send }) {
     if (!r) return fail(c, 'Niet gevonden', 404);
     if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
     db.prepare('UPDATE items SET custom_poster = NULL WHERE id = ?').run(r.id);
+    keepSet(r.id, { custom_poster: null });
     send(c.res, 200, { ok: true });
   });
 
@@ -517,7 +524,7 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, {
       introAuto: getSetting('introAuto', '1') === '1',
       tasks: [
-        { id: 'scan', name: 'Bibliotheken scannen', text: 'Zoekt nieuwe, gewijzigde en verwijderde bestanden.', running: scanState.running, progress: null, last: scanState.finishedAt, info: scanState.stats ? `${scanState.stats.added} nieuw, ${scanState.stats.removed} verwijderd` : '' },
+        { id: 'scan', name: 'Bibliotheken scannen', text: 'Zoekt nieuwe, gewijzigde en verwijderde bestanden.', running: scanState.running, progress: scanState.total ? scanState.done / scanState.total : null, last: scanState.finishedAt, info: scanState.running ? `${scanState.done} van ${scanState.total} bestanden${scanState.library ? ' in ' + scanState.library : ''}` : scanState.stats ? `${scanState.stats.added} nieuw, ${scanState.stats.removed} verwijderd` : '' },
         { id: 'meta', name: 'Informatie en posters ophalen', text: 'Haalt omschrijvingen, acteurs en posters op bij TMDB.', running: !!m.running, progress: m.total ? m.done / m.total : null, last: m.finishedAt || null, info: getKey() ? `${m.found || 0} gevonden, ${m.missing || 0} niet gevonden` : 'TMDB-sleutel ontbreekt', disabled: !getKey() },
         { id: 'intro', name: 'Intro\'s zoeken', text: 'Vergelijkt afleveringen van een seizoen en markeert de intro, zodat je apps Intro overslaan tonen.', running: introState.running, progress: introState.total ? introState.done / introState.total : null, last: introState.finishedAt, info: `${ic.withIntro} van ${ic.episodes} afleveringen hebben een intro` },
       ],

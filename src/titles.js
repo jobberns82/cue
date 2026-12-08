@@ -99,15 +99,17 @@ export const getTitleMode = () => {
 
 // Bepaalt per titel wat we tonen, volgens de keuze per bibliotheek en de titelvoorkeur
 export function applyMeta() {
-  const titleMode = getTitleMode();
+  const titleModeGlobal = getTitleMode();
   db.exec('UPDATE items SET file_name = name WHERE file_name IS NULL');
   const rows = db.prepare("SELECT * FROM items WHERE type IN ('Movie','Series')").all();
   const upd = db.prepare('UPDATE items SET name=?, sort_name=?, disp_name=?, disp_sort=?, overview=?, genres=?, rating=?, extra=? WHERE id=?');
   const modes = new Map(libraries.map((l) => [l.id, l.meta || 'both']));
+  const tmodes = new Map(libraries.map((l) => [l.id, l.titleMode || titleModeGlobal]));
   db.exec('BEGIN');
   try {
     for (const r of rows) {
       const mode = modes.get(r.library_id) || 'both';
+      const titleMode = tmodes.get(r.library_id) || titleModeGlobal;
       const nfo = mode !== 'online';
       const tm = mode !== 'local';
       let title = r.file_name;

@@ -358,12 +358,13 @@ async function deleteLibrary(l) {
 }
 
 function libraryDialog(existing) {
-  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', meta: existing?.meta || 'both', paths: [...(existing?.paths || [])] };
+  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', meta: existing?.meta || 'both', titleMode: existing?.titleMode || 'nl', paths: [...(existing?.paths || [])] };
   const err = h('div', { class: 'error', hidden: true });
   const nameInput = h('input', { type: 'text', value: lib.name, placeholder: 'Bijvoorbeeld Films', maxlength: 60 });
   const folders = h('div');
   const kindSeg = h('div', { class: 'seg' });
   const metaSeg = h('div', { class: 'seg' });
+  const titleSegL = h('div', { class: 'seg' });
   const metaHint = h('div', { class: 'hint' });
   const META_HINT = {
     both: 'Eerst wat er in de map staat (NFO-bestanden en afbeeldingen). Ontbreekt er iets, dan vult TMDB het aan.',
@@ -378,6 +379,9 @@ function libraryDialog(existing) {
     metaSeg.replaceChildren(
       ...[['both', 'Lokaal en online'], ['local', 'Alleen lokaal'], ['online', 'Alleen online']].map(([k, label]) =>
         h('button', { type: 'button', class: lib.meta === k ? 'on' : '', onclick: () => { lib.meta = k; draw(); } }, label)));
+    titleSegL.replaceChildren(
+      ...[['nl', 'Nederlands'], ['original', 'Originele titel'], ['file', 'Zoals in de map']].map(([k, label]) =>
+        h('button', { type: 'button', class: lib.titleMode === k ? 'on' : '', onclick: () => { lib.titleMode = k; draw(); } }, label)));
     metaHint.textContent = META_HINT[lib.meta];
     folders.replaceChildren(
       h('div', { class: 'folders' },
@@ -399,6 +403,8 @@ function libraryDialog(existing) {
       h('div', { class: 'field' }, h('label', {}, 'Soort'), kindSeg,
         h('div', { class: 'hint' }, 'Films: elke video is een film. Series: de eerste map is de serie, daarbinnen seizoenen en afleveringen.')),
       h('div', { class: 'field' }, h('label', {}, 'Informatie en posters'), metaSeg, metaHint),
+      h('div', { class: 'field' }, h('label', {}, 'Voorkeur voor titels'), titleSegL,
+        h('div', { class: 'hint' }, 'Lukt het niet in die taal, dan nemen we de titel zoals die in de map staat. Afleveringen houden hun bestandsnaam.')),
       h('div', { class: 'field' }, h('label', {}, 'Mappen'), folders,
         h('div', { class: 'hint' }, 'Je kunt meerdere mappen van verschillende schijven combineren in één bibliotheek.'))),
     footer: [
@@ -406,7 +412,7 @@ function libraryDialog(existing) {
       h('button', { class: 'btn primary', onclick: async () => {
         err.hidden = true;
         try {
-          const body = { name: nameInput.value, kind: lib.kind, meta: lib.meta, paths: lib.paths };
+          const body = { name: nameInput.value, kind: lib.kind, meta: lib.meta, titleMode: lib.titleMode, paths: lib.paths };
           if (existing) { await api(`/iplay/api/libraries/${existing.id}`, { method: 'PUT', body }); imgBust = Date.now(); }
           else await api('/iplay/api/libraries', { method: 'POST', body });
           m.close();
@@ -1210,7 +1216,7 @@ async function pageSettings() {
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Algemeen')),
       h('div', { class: 'pad', style: 'max-width:520px' },
         h('div', { class: 'field' }, h('label', {}, 'Servernaam'), name, h('div', { class: 'hint' }, 'Deze naam zie je in Infuse, Swiftfin en andere apps.')),
-        h('div', { class: 'field' }, h('label', {}, 'Voorkeur voor titels'), titleSeg, h('div', { class: 'hint' }, 'Geldt voor films en series. Lukt het niet in die taal, dan nemen we de titel zoals die in de map staat. Afleveringen houden hun bestandsnaam.')),
+        h('div', { class: 'field' }, h('label', {}, 'Standaard titelvoorkeur voor nieuwe bibliotheken'), titleSeg, h('div', { class: 'hint' }, 'Dit is alleen het beginpunt voor een nieuwe bibliotheek. Per bibliotheek kies je de voorkeur zelf bij Bibliotheken.')),
         h('div', { class: 'field' }, h('label', {}, 'Automatisch scannen (minuten)'), mins, h('div', { class: 'hint' }, 'Hoe vaak iPlay op nieuwe bestanden controleert. 0 zet het uit.')),
         h('button', { class: 'btn primary', onclick: async () => {
           try {
