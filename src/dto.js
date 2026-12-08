@@ -5,7 +5,7 @@ import { cfg, md5, TICKS } from './config.js';
 import { db, getUserData } from './db.js';
 import { libraries, useTmdb } from './scanner.js';
 import { allStreams } from './subs.js';
-import { genreId, personId, studioId } from './people.js';
+import { personId, studioId } from './people.js';
 
 const iso = (ms) => new Date(ms || Date.now()).toISOString();
 

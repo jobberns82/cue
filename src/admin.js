@@ -41,7 +41,7 @@ export function registerAdmin({ route, send }) {
     const libs = libraries.map((l) => {
       const q = (type) => db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ? AND type = ?').get(l.id, type).n;
       const size = db.prepare("SELECT COALESCE(SUM(size),0) AS s FROM items WHERE library_id = ? AND type IN ('Movie','Episode')").get(l.id).s;
-      return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, titleMode: l.titleMode || getTitleMode(), featured: l.featured, paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
+      return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, titleMode: l.titleMode || getTitleMode(), paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
     });
     const devices = db
       .prepare(
@@ -148,8 +148,7 @@ export function registerAdmin({ route, send }) {
     if (!['tmdb', 'off'].includes(meta)) return { error: 'Kies of informatie bij TMDB wordt opgehaald' };
     const titleMode = body.titleMode ?? existing?.titleMode ?? getTitleMode();
     if (!['nl', 'original', 'file'].includes(titleMode)) return { error: 'Kies Nederlands, origineel of bestandsnaam voor de titels' };
-    const featured = body.featured ?? existing?.featured ?? true;
-    return { name, kind, paths: clean, meta, titleMode, featured: !!featured };
+    return { name, kind, paths: clean, meta, titleMode };
   }
 
   A('POST', /^\/iplay\/api\/libraries$/, (c) => {
@@ -158,7 +157,7 @@ export function registerAdmin({ route, send }) {
     const v = validateLibrary(c.body);
     if (v.error) return fail(c, v.error);
     const id = md5('library:' + v.name);
-    db.prepare('INSERT INTO libraries (id,name,kind,paths,created,meta,title_mode,featured) VALUES (?,?,?,?,?,?,?,?)').run(id, v.name, v.kind, JSON.stringify(v.paths), Date.now(), v.meta, v.titleMode, v.featured ? 1 : 0);
+    db.prepare('INSERT INTO libraries (id,name,kind,paths,created,meta,title_mode) VALUES (?,?,?,?,?,?,?)').run(id, v.name, v.kind, JSON.stringify(v.paths), Date.now(), v.meta, v.titleMode);
     loadLibraries();
     console.log(`[iplay] Bibliotheek aangemaakt: ${v.name}`);
     requestScan();
@@ -169,13 +168,13 @@ export function registerAdmin({ route, send }) {
     const id = normId(c.m[1]);
     const row = db.prepare('SELECT * FROM libraries WHERE id = ?').get(id);
     if (!row) return fail(c, 'Bibliotheek niet gevonden', 404);
-    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths), meta: row.meta || 'tmdb', titleMode: row.title_mode || null, featured: row.featured !== 0 };
+    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths), meta: row.meta || 'tmdb', titleMode: row.title_mode || null };
     const v = validateLibrary(c.body, existing, id);
     if (v.error) return fail(c, v.error);
     const dup = db.prepare('SELECT id FROM libraries WHERE name = ? AND id <> ?').get(v.name, id);
     if (dup) return fail(c, 'Er is al een bibliotheek met deze naam', 409);
     if (v.kind !== row.kind) db.prepare('DELETE FROM items WHERE library_id = ?').run(id);
-    db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ?, meta = ?, title_mode = ?, featured = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), v.meta, v.titleMode, v.featured ? 1 : 0, id);
+    db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ?, meta = ?, title_mode = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), v.meta, v.titleMode, id);
     loadLibraries();
     if (v.meta !== (row.meta || 'tmdb') || v.titleMode !== (row.title_mode || getTitleMode())) {
       // Direct zichtbaar maken wat de nieuwe keuze betekent, daarna eventueel bij TMDB aanvullen
@@ -354,15 +353,6 @@ export function registerAdmin({ route, send }) {
     const byRating = (list) => [...list].sort((x, y) => (y.rating || 0) - (x.rating || 0));
     const strip = (list) => list.slice(0, 24).map(card);
 
-    // Uitgelicht: een dozijn titels uit bibliotheken die meedoen, nog niet gezien eerst, per dag een andere volgorde
-    const inFeatured = new Set(libraries.filter((l) => l.featured).map((l) => l.id));
-    const unseen = new Set(titles.map((r) => r.id));
-    const pool = daily(all.filter((r) => inFeatured.has(r.library_id) && backdropOf(r) && (r.rating || 0) >= 6.5));
-    const featured = [...pool.filter((r) => unseen.has(r.id)), ...pool.filter((r) => !unseen.has(r.id))].slice(0, 12).map((pick) => {
-      const fx = pick.extra ? JSON.parse(pick.extra) : {};
-      return { ...card(pick), overview: pick.overview || null, rating: pick.rating || null, logo: fx.logo || null, customLogo: !!pick.custom_logo, genres: pick.genres ? JSON.parse(pick.genres) : [] };
-    });
-
     const rows = [
       { title: 'Verder kijken', items: resume, wide: true },
       { title: 'Volgende aflevering', items: nextUp, wide: true },
@@ -378,7 +368,7 @@ export function registerAdmin({ route, send }) {
     for (const [g, list] of [...perGenre].filter(([, l]) => l.length >= 4).sort((x, y) => y[1].length - x[1].length).slice(0, 3)) {
       rows.push({ title: g, items: strip(byRating(list)) });
     }
-    send(c.res, 200, { libraries: libs, featured, rows: rows.filter((x) => x.items.length) });
+    send(c.res, 200, { libraries: libs, rows: rows.filter((x) => x.items.length) });
   });
 
   // Genres en tientallen jaren in een bibliotheek, voor de filterknoppen
@@ -465,7 +455,7 @@ export function registerAdmin({ route, send }) {
     }
     const locks = db.prepare('SELECT path, tmdb_id FROM items WHERE tmdb_lock = 1 AND tmdb_id IS NOT NULL AND path IS NOT NULL').all();
     const settings = Object.fromEntries(['serverName', 'scanMinutes', 'introAuto', 'titleMode'].map((k) => [k, getSetting(k, null)]).filter(([, v]) => v !== null));
-    const libs = libraries.map((l) => ({ name: l.name, kind: l.kind, paths: l.paths, meta: l.meta, titleMode: l.titleMode || null, featured: l.featured }));
+    const libs = libraries.map((l) => ({ name: l.name, kind: l.kind, paths: l.paths, meta: l.meta, titleMode: l.titleMode || null }));
     const body = JSON.stringify({ app: 'iplay', format: 1, version: cfg.appVersion, created: new Date().toISOString(), settings, libraries: libs, userdata, locks, images });
     c.res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="iplay-backup-${new Date().toISOString().slice(0, 10)}.json"` });
     c.res.end(body);

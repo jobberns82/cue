@@ -41,14 +41,13 @@ export async function deleteLibrary(l) {
 }
 
 export function libraryDialog(existing) {
-  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', meta: existing?.meta || 'tmdb', titleMode: existing?.titleMode || 'nl', featured: existing?.featured ?? true, paths: [...(existing?.paths || [])] };
+  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', meta: existing?.meta || 'tmdb', titleMode: existing?.titleMode || 'nl', paths: [...(existing?.paths || [])] };
   const err = h('div', { class: 'error', hidden: true });
   const nameInput = h('input', { type: 'text', value: lib.name, placeholder: 'Bijvoorbeeld Films', maxlength: 60 });
   const folders = h('div');
   const kindSeg = h('div', { class: 'seg' });
   const metaSeg = h('div', { class: 'seg' });
   const titleSegL = h('div', { class: 'seg' });
-  const featuredBox = h('input', { type: 'checkbox', checked: lib.featured ? true : null, onchange: (e) => { lib.featured = e.target.checked; } });
   const metaHint = h('div', { class: 'hint' });
   const META_HINT = {
     tmdb: 'Omschrijving, acteurs, logo, achtergrond en poster komen van TMDB, in het Nederlands. Een poster of achtergrond in de map gaat voor, en wat je zelf kiest gaat altijd voor.',
@@ -88,7 +87,6 @@ export function libraryDialog(existing) {
       h('div', { class: 'field' }, h('label', {}, 'Informatie'), metaSeg, metaHint),
       h('div', { class: 'field' }, h('label', {}, 'Voorkeur voor titels'), titleSegL,
         h('div', { class: 'hint' }, 'Lukt het niet in die taal, dan nemen we de titel zoals die in de map staat. Afleveringen houden hun bestandsnaam.')),
-      h('div', { class: 'field' }, h('label', { class: 'check', style: 'padding:0' }, featuredBox, h('span', {}, h('b', {}, 'Tonen in Uitgelicht'), h('small', {}, 'Titels uit deze bibliotheek komen in de uitgelichte rij op de startpagina.')))),
       h('div', { class: 'field' }, h('label', {}, 'Mappen'), folders,
         h('div', { class: 'hint' }, 'Je kunt meerdere mappen van verschillende schijven combineren in één bibliotheek.'))),
     footer: [
@@ -96,7 +94,7 @@ export function libraryDialog(existing) {
       h('button', { class: 'btn primary', onclick: async () => {
         err.hidden = true;
         try {
-          const body = { name: nameInput.value, kind: lib.kind, meta: lib.meta, titleMode: lib.titleMode, featured: lib.featured, paths: lib.paths };
+          const body = { name: nameInput.value, kind: lib.kind, meta: lib.meta, titleMode: lib.titleMode, paths: lib.paths };
           if (existing) { await api(`/iplay/api/libraries/${existing.id}`, { method: 'PUT', body }); state.imgBust = Date.now(); }
           else await api('/iplay/api/libraries', { method: 'POST', body });
           m.close();

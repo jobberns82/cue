@@ -231,9 +231,6 @@ export async function refreshMetadata({ force = false } = {}) {
     metaState.total = rows.length;
     if (!rows.length) return { total: 0 };
     const genres = await genreMap();
-    const set = db.prepare(
-      `UPDATE items SET tmdb_id=?, tmdb_title=?, tmdb_orig=?, tmdb_overview=?, tmdb_genres=?, tmdb_rating=?, tmdb_poster=?, tmdb_backdrop=?, tmdb_json=?, meta_at=? WHERE id=?`,
-    );
     const miss = db.prepare('UPDATE items SET meta_at=? WHERE id=?');
     for (const row of rows) {
       const isMovie = row.type === 'Movie';

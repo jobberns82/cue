@@ -388,28 +388,6 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .libcard .cap .ic .ico svg { stroke: url(#iplay-grad); }
 .libcard .cap b { display: block; font-size: 1.1rem; }
 .homerow { margin-bottom: 8px; }
-.featured { position: relative; min-height: 340px; margin-bottom: 28px; border-radius: 16px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); }
-.ft-slide { position: absolute; inset: 0; display: flex; align-items: flex-end; background: center 25% / cover; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
-.ft-slide.on { opacity: 1; pointer-events: auto; }
-.ft-slide::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, rgba(8, 12, 28, 0.92) 0%, rgba(8, 12, 28, 0.6) 45%, rgba(8, 12, 28, 0.05) 80%), linear-gradient(to top, rgba(8, 12, 28, 0.7), transparent 55%); }
-.featured .ft { position: relative; max-width: 560px; padding: 28px 32px 44px; color: #fff; }
-.featured .ft-tag { display: inline-block; margin-bottom: 10px; padding: 2px 10px; border-radius: 999px; background: var(--grad); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.featured h2 { margin: 0 0 6px; font-size: 2rem; line-height: 1.1; }
-.featured .dv-logo { max-height: 90px; margin-bottom: 10px; }
-.featured .ft-meta { color: rgba(255, 255, 255, 0.78); font-size: 0.9rem; }
-.featured p { margin: 10px 0 0; line-height: 1.5; color: rgba(255, 255, 255, 0.9); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.featured .btn.line { color: #fff; }
-.featured .btn.line:hover { color: #fff; }
-.ft-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 12, 28, 0.6); color: #fff; cursor: pointer; backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.15s; }
-.featured:hover .ft-nav, .ft-nav:focus-visible { opacity: 1; }
-.ft-nav:hover { background: var(--accent); }
-.ft-nav.prev { left: 12px; }
-.ft-nav.prev .ico { transform: scaleX(-1); }
-.ft-nav.next { right: 12px; }
-.ft-dots { position: absolute; left: 0; right: 0; bottom: 14px; z-index: 3; display: flex; justify-content: center; gap: 6px; }
-.ft-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.4); cursor: pointer; transition: width 0.2s, background 0.2s; }
-.ft-dot.on { width: 22px; border-radius: 4px; background: #fff; }
-@media (max-width: 760px) { .featured { min-height: 360px; } .featured .ft { padding: 20px 20px 40px; } .ft-nav { opacity: 1; } }
 .homerow h2 { font-size: 1.15rem; margin: 0 0 8px; }
 .homerow .poster { flex: none; width: 150px; cursor: pointer; }
 .homerow .poster.wide { width: 250px; }

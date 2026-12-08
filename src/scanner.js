@@ -16,7 +16,7 @@ export const useTmdb = (libraryId) => (libraries.find((l) => l.id === libraryId)
 export function loadLibraries() {
   const rows = db.prepare('SELECT * FROM libraries ORDER BY created, name').all();
   libraries.length = 0;
-  for (const r of rows) libraries.push({ id: r.id, name: r.name, kind: r.kind, paths: JSON.parse(r.paths), meta: r.meta || 'tmdb', titleMode: r.title_mode || null, featured: r.featured !== 0 });
+  for (const r of rows) libraries.push({ id: r.id, name: r.name, kind: r.kind, paths: JSON.parse(r.paths), meta: r.meta || 'tmdb', titleMode: r.title_mode || null });
 }
 
 // Bij de eerste start nemen we LIBRARIES uit de omgeving over. Dezelfde naam meerdere keer geeft één bibliotheek.

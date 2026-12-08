@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.18.7
+
+- De Uitgelicht-balk op de startpagina is weggehaald, samen met de keuze "Tonen in Uitgelicht" per bibliotheek, de bijbehorende opmaak en de gegevens die de server daarvoor klaarzette. Een bestaande database houdt een ongebruikt veld `featured`; dat doet niets en wordt bij een nieuwe database niet meer aangemaakt.
+- Drie ongebruikte restjes opgeruimd (een voorbereide opdracht in `meta.js`, een import in `dto.js` en twee in `home.js`).
+
 ## 0.18.6
 
 - Verder kijken en Volgende aflevering op de startpagina hebben weer liggende kaarten (16:9) met een eigen beeld per aflevering, voor alle apparaten. De server levert daarvoor het Jellyfin-beeldtype `Thumb`: bij een aflevering het eigen beeld, de TMDB-still of het beeld van de serie, bij een film of serie de achtergrond (anders de poster). De browser hoeft zelf niets meer te kiezen of terug te vallen.
