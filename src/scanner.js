@@ -11,12 +11,13 @@ const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 export const libraries = [];
 
 // both = lokaal eerst en aanvullen via TMDB, local = alleen lokaal, online = alleen TMDB
-export const libMeta = (libraryId) => libraries.find((l) => l.id === libraryId)?.meta || 'both';
+// Haalt deze bibliotheek informatie op bij TMDB? (meta is 'tmdb' of 'off')
+export const useTmdb = (libraryId) => (libraries.find((l) => l.id === libraryId)?.meta || 'tmdb') !== 'off';
 
 export function loadLibraries() {
   const rows = db.prepare('SELECT * FROM libraries ORDER BY created, name').all();
   libraries.length = 0;
-  for (const r of rows) libraries.push({ id: r.id, name: r.name, kind: r.kind, paths: JSON.parse(r.paths), meta: r.meta || 'both', titleMode: r.title_mode || null });
+  for (const r of rows) libraries.push({ id: r.id, name: r.name, kind: r.kind, paths: JSON.parse(r.paths), meta: r.meta || 'tmdb', titleMode: r.title_mode || null });
 }
 
 // Bij de eerste start nemen we LIBRARIES uit de omgeving over. Dezelfde naam meerdere keer geeft één bibliotheek.

@@ -2,6 +2,12 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.6.0
+- NFO-bestanden worden niet meer gelezen. Titel, omschrijving, genres, beoordeling, acteurs en logo komen rechtstreeks van TMDB, in het Nederlands.
+- Per bibliotheek kies je: informatie ophalen bij TMDB, of uit. Bestaande bibliotheken zijn automatisch omgezet.
+- Wat je zelf kiest met Opnieuw identificeren blijft altijd staan.
+- Oude NFO-kolommen worden uit de database verwijderd.
+
 ## 0.5.10
 - Workarounds uit 0.5.6 en 0.5.7 teruggedraaid (aparte bewaartabel voor posters, herstel na scan, beveiliging tegen massaal verwijderen). De scan werkt weer zoals voorheen.
 

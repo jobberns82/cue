@@ -190,7 +190,7 @@ const emptyState = (text) => h('div', { class: 'empty-state' }, text);
 
 // ---------- Kolom links ----------
 
-const META_LABEL = { both: 'Lokaal en online', local: 'Alleen lokaal', online: 'Alleen online' };
+const META_LABEL = { tmdb: 'TMDB', off: 'Uit' };
 const kindIcon = (k) => (k === 'tvshows' ? 'tv' : 'film');
 
 function sidebar(route) {
@@ -330,7 +330,7 @@ async function pageLibraries() {
       ? dataTable([
           { label: 'Naam', render: (l) => h('a', { href: `#/lib/${l.id}` }, l.name) },
           { label: 'Soort', render: (l) => h('span', { class: 'pill' }, l.kind === 'tvshows' ? 'Series' : 'Films') },
-          { label: 'Informatie', render: (l) => META_LABEL[l.meta] || 'Lokaal en online' },
+          { label: 'Informatie', render: (l) => META_LABEL[l.meta] || 'TMDB' },
           { label: 'Mappen', cls: 'wrap', render: (l) => l.paths.map((p) => h('div', { title: p }, p.replace(/\/+$/, '').split('/').pop() || p)) },
           { label: 'Titels', num: true, render: (l) => (l.kind === 'tvshows' ? `${l.series} series, ${l.episodes} afl.` : l.movies) },
           { label: 'Grootte', num: true, render: (l) => fmtBytes(l.size) },
@@ -358,7 +358,7 @@ async function deleteLibrary(l) {
 }
 
 function libraryDialog(existing) {
-  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', meta: existing?.meta || 'both', titleMode: existing?.titleMode || 'nl', paths: [...(existing?.paths || [])] };
+  const lib = { name: existing?.name || '', kind: existing?.kind || 'movies', meta: existing?.meta || 'tmdb', titleMode: existing?.titleMode || 'nl', paths: [...(existing?.paths || [])] };
   const err = h('div', { class: 'error', hidden: true });
   const nameInput = h('input', { type: 'text', value: lib.name, placeholder: 'Bijvoorbeeld Films', maxlength: 60 });
   const folders = h('div');
@@ -367,9 +367,8 @@ function libraryDialog(existing) {
   const titleSegL = h('div', { class: 'seg' });
   const metaHint = h('div', { class: 'hint' });
   const META_HINT = {
-    both: 'Eerst wat er in de map staat (NFO-bestanden en afbeeldingen). Ontbreekt er iets, dan vult TMDB het aan.',
-    local: 'Alleen NFO-bestanden en afbeeldingen uit je mappen. Er wordt niets online opgezocht.',
-    online: 'Alleen TMDB. NFO-bestanden in je mappen worden genegeerd. Afbeeldingen in je mappen gaan wel voor.',
+    tmdb: 'Omschrijving, acteurs, logo, achtergrond en poster komen van TMDB, in het Nederlands. Afbeeldingen in je mappen gaan voor.',
+    off: 'Er wordt niets opgezocht. Alleen de bestandsnaam en afbeeldingen uit je mappen worden gebruikt.',
   };
 
   const draw = () => {
@@ -377,7 +376,7 @@ function libraryDialog(existing) {
       ...[['movies', 'Films'], ['tvshows', 'Series']].map(([k, label]) =>
         h('button', { type: 'button', class: lib.kind === k ? 'on' : '', onclick: () => { lib.kind = k; draw(); } }, label)));
     metaSeg.replaceChildren(
-      ...[['both', 'Lokaal en online'], ['local', 'Alleen lokaal'], ['online', 'Alleen online']].map(([k, label]) =>
+      ...[['tmdb', 'Ophalen bij TMDB'], ['off', 'Uit']].map(([k, label]) =>
         h('button', { type: 'button', class: lib.meta === k ? 'on' : '', onclick: () => { lib.meta = k; draw(); } }, label)));
     titleSegL.replaceChildren(
       ...[['nl', 'Nederlands'], ['original', 'Originele titel'], ['file', 'Zoals in de map']].map(([k, label]) =>
@@ -402,7 +401,7 @@ function libraryDialog(existing) {
       h('div', { class: 'field' }, h('label', {}, 'Naam'), nameInput),
       h('div', { class: 'field' }, h('label', {}, 'Soort'), kindSeg,
         h('div', { class: 'hint' }, 'Films: elke video is een film. Series: de eerste map is de serie, daarbinnen seizoenen en afleveringen.')),
-      h('div', { class: 'field' }, h('label', {}, 'Informatie en posters'), metaSeg, metaHint),
+      h('div', { class: 'field' }, h('label', {}, 'Informatie'), metaSeg, metaHint),
       h('div', { class: 'field' }, h('label', {}, 'Voorkeur voor titels'), titleSegL,
         h('div', { class: 'hint' }, 'Lukt het niet in die taal, dan nemen we de titel zoals die in de map staat. Afleveringen houden hun bestandsnaam.')),
       h('div', { class: 'field' }, h('label', {}, 'Mappen'), folders,

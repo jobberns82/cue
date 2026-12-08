@@ -92,17 +92,20 @@ CREATE TABLE IF NOT EXISTS userdata (
 {
   const have = new Set(db.prepare('PRAGMA table_info(items)').all().map((c) => c.name));
   for (const [col, type] of [['overview', 'TEXT'], ['genres', 'TEXT'], ['rating', 'REAL'], ['tmdb_id', 'INTEGER'], ['tmdb_poster', 'TEXT'], ['tmdb_backdrop', 'TEXT'], ['meta_at', 'INTEGER'],
-    ['file_name', 'TEXT'], ['disp_name', 'TEXT'], ['disp_sort', 'TEXT'], ['nfo_title', 'TEXT'], ['nfo_orig', 'TEXT'], ['nfo_overview', 'TEXT'],
-    ['nfo_genres', 'TEXT'], ['nfo_rating', 'REAL'], ['nfo_mtime', 'INTEGER'], ['tmdb_title', 'TEXT'], ['tmdb_orig', 'TEXT'],
+    ['file_name', 'TEXT'], ['disp_name', 'TEXT'], ['disp_sort', 'TEXT'], ['tmdb_title', 'TEXT'], ['tmdb_orig', 'TEXT'],
     ['tmdb_overview', 'TEXT'], ['tmdb_genres', 'TEXT'], ['tmdb_rating', 'REAL'],
-    ['tmdb_json', 'TEXT'], ['nfo_json', 'TEXT'], ['extra', 'TEXT'], ['custom_poster', 'TEXT'], ['tmdb_lock', 'INTEGER']]) {
+    ['tmdb_json', 'TEXT'], ['extra', 'TEXT'], ['custom_poster', 'TEXT'], ['tmdb_lock', 'INTEGER']]) {
     if (!have.has(col)) db.exec(`ALTER TABLE items ADD COLUMN ${col} ${type}`);
+  }
+  // NFO-bestanden worden niet meer gelezen: de oude kolommen opruimen
+  for (const col of ['nfo_title', 'nfo_orig', 'nfo_overview', 'nfo_genres', 'nfo_rating', 'nfo_mtime', 'nfo_json']) {
+    if (have.has(col)) db.exec(`ALTER TABLE items DROP COLUMN ${col}`);
   }
 }
 
 {
   const have = new Set(db.prepare('PRAGMA table_info(libraries)').all().map((c) => c.name));
-  if (!have.has('meta')) db.exec("ALTER TABLE libraries ADD COLUMN meta TEXT DEFAULT 'both'");
+  if (!have.has('meta')) db.exec("ALTER TABLE libraries ADD COLUMN meta TEXT DEFAULT 'tmdb'");
   if (!have.has('title_mode')) db.exec('ALTER TABLE libraries ADD COLUMN title_mode TEXT');
 }
 
@@ -202,3 +205,6 @@ export function setSetting(key, value) {
 
 // Bibliotheken zonder eigen titelvoorkeur nemen de huidige algemene keuze over
 db.exec("UPDATE libraries SET title_mode = COALESCE((SELECT value FROM settings WHERE key = 'titleMode'), 'nl') WHERE title_mode IS NULL");
+
+// Oude keuzes voor de informatie: lokaal en online werd TMDB, alleen lokaal werd uit
+db.exec("UPDATE libraries SET meta = CASE meta WHEN 'local' THEN 'off' ELSE 'tmdb' END WHERE meta IN ('both', 'local', 'online')");

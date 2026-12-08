@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { cfg, md5, TICKS } from './config.js';
 import { db, getUserData } from './db.js';
-import { libraries, libMeta } from './scanner.js';
+import { libraries, useTmdb } from './scanner.js';
 
 const iso = (ms) => new Date(ms || Date.now()).toISOString();
 
@@ -191,8 +191,8 @@ export function itemDto(item, userId, fields = '') {
 }
 
 // Een lokale afbeelding gaat voor; TMDB-afbeeldingen alleen als de bibliotheek online mag
-export const posterOf = (item) => item.custom_poster || item.image_path || (libMeta(item.library_id) !== 'local' ? item.tmdb_poster : null) || null;
-export const backdropOf = (item) => item.backdrop_path || (libMeta(item.library_id) !== 'local' ? item.tmdb_backdrop : null) || null;
+export const posterOf = (item) => item.custom_poster || item.image_path || (useTmdb(item.library_id) ? item.tmdb_poster : null) || null;
+export const backdropOf = (item) => item.backdrop_path || (useTmdb(item.library_id) ? item.tmdb_backdrop : null) || null;
 
 export function libraryDto(lib) {
   return {

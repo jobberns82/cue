@@ -4,12 +4,12 @@ import path from 'node:path';
 import { cfg, md5, normId, TICKS } from './config.js';
 import { db, createUser, setPassword, setSetting, getSetting } from './db.js';
 import { detectIntros, introState, introCounts, introOf } from './intro.js';
-import { libraries, libMeta, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
+import { libraries, useTmdb, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
 import { cachedImage, getKey, metaState, refreshMetadata, refreshEpisodes, tmdbSearch, identify, tmdbPosters } from './meta.js';
 import { getUserData } from './db.js';
 import { posterOf, backdropOf } from './dto.js';
-import { applyMeta, getTitleMode, refreshLocal } from './titles.js';
+import { applyMeta, getTitleMode } from './titles.js';
 
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
 const started = Date.now();
@@ -138,8 +138,8 @@ export function registerAdmin({ route, send }) {
       }
       if (!clean.includes(p)) clean.push(p);
     }
-    const meta = body.meta ?? existing?.meta ?? 'both';
-    if (!['both', 'local', 'online'].includes(meta)) return { error: 'Kies lokaal, online of beide voor de informatie' };
+    const meta = body.meta ?? existing?.meta ?? 'tmdb';
+    if (!['tmdb', 'off'].includes(meta)) return { error: 'Kies of informatie bij TMDB wordt opgehaald' };
     const titleMode = body.titleMode ?? existing?.titleMode ?? getTitleMode();
     if (!['nl', 'original', 'file'].includes(titleMode)) return { error: 'Kies Nederlands, origineel of bestandsnaam voor de titels' };
     return { name, kind, paths: clean, meta, titleMode };
@@ -162,7 +162,7 @@ export function registerAdmin({ route, send }) {
     const id = normId(c.m[1]);
     const row = db.prepare('SELECT * FROM libraries WHERE id = ?').get(id);
     if (!row) return fail(c, 'Bibliotheek niet gevonden', 404);
-    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths), meta: row.meta || 'both', titleMode: row.title_mode || null };
+    const existing = { name: row.name, kind: row.kind, paths: JSON.parse(row.paths), meta: row.meta || 'tmdb', titleMode: row.title_mode || null };
     const v = validateLibrary(c.body, existing, id);
     if (v.error) return fail(c, v.error);
     const dup = db.prepare('SELECT id FROM libraries WHERE name = ? AND id <> ?').get(v.name, id);
@@ -170,11 +170,10 @@ export function registerAdmin({ route, send }) {
     if (v.kind !== row.kind) db.prepare('DELETE FROM items WHERE library_id = ?').run(id);
     db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ?, meta = ?, title_mode = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), v.meta, v.titleMode, id);
     loadLibraries();
-    if (v.meta !== (row.meta || 'both') || v.titleMode !== (row.title_mode || getTitleMode())) {
-      // Direct zichtbaar maken wat de nieuwe keuze betekent, daarna eventueel online aanvullen
-      refreshLocal();
+    if (v.meta !== (row.meta || 'tmdb') || v.titleMode !== (row.title_mode || getTitleMode())) {
+      // Direct zichtbaar maken wat de nieuwe keuze betekent, daarna eventueel bij TMDB aanvullen
       applyMeta();
-      if (v.meta !== 'local') refreshMetadata().catch((e) => console.error('[meta]', e));
+      if (v.meta !== 'off') refreshMetadata().catch((e) => console.error('[meta]', e));
     }
     requestScan();
     send(c.res, 200, { id });
@@ -207,7 +206,7 @@ export function registerAdmin({ route, send }) {
       audio: audio.map((a) => [a.Language, a.Codec, a.ChannelLayout].filter(Boolean).join(' ')).join(', '),
       subtitles: streams.filter((s) => s.Type === 'Subtitle').length,
       size: r.size, added: r.added, path: r.path,
-      fileName: r.file_name || r.name, originalTitle: r.nfo_orig || r.tmdb_orig || null, overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null, hasPoster: !!posterOf(r),
+      fileName: r.file_name || r.name, originalTitle: r.tmdb_orig || null, overview: r.overview || null, genres: r.genres ? JSON.parse(r.genres) : [], rating: r.rating || null, hasPoster: !!posterOf(r),
     };
   }
 
@@ -232,8 +231,8 @@ export function registerAdmin({ route, send }) {
       args.push(c.q.type);
     }
     if (c.q.q) {
-      where.push('(i.name LIKE ? OR i.file_name LIKE ? OR i.nfo_orig LIKE ? OR i.tmdb_orig LIKE ?)');
-      args.push(`%${c.q.q}%`, `%${c.q.q}%`, `%${c.q.q}%`, `%${c.q.q}%`);
+      where.push('(i.name LIKE ? OR i.file_name LIKE ? OR i.tmdb_orig LIKE ?)');
+      args.push(`%${c.q.q}%`, `%${c.q.q}%`, `%${c.q.q}%`);
     }
     const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
     const col = SORT[c.q.sort] || SORT.name;
@@ -347,13 +346,13 @@ export function registerAdmin({ route, send }) {
   // Seizoenen en afleveringen van een serie, met kijkstatus van de ingelogde gebruiker
   A('GET', /^\/iplay\/api\/series\/([0-9a-f]+)\/episodes$/, (c) => {
     const sid = normId(c.m[1]);
-    const lib = libMeta(db.prepare('SELECT library_id FROM items WHERE id = ?').get(sid)?.library_id);
+    const tmdbOn = useTmdb(db.prepare('SELECT library_id FROM items WHERE id = ?').get(sid)?.library_id);
     const rows = db.prepare("SELECT * FROM items WHERE type = 'Episode' AND series_id = ? ORDER BY season, episode, name").all(sid);
     const meta = new Map(db.prepare('SELECT * FROM episode_meta WHERE series_id = ?').all(sid).map((m) => [`${m.season}x${m.episode}`, m]));
     const seasons = new Map();
     let next = null;
     for (const r of rows) {
-      const m = lib !== 'local' ? meta.get(`${r.season}x${r.episode}`) : null;
+      const m = tmdbOn ? meta.get(`${r.season}x${r.episode}`) : null;
       const u = getUserData(c.user.id, r.id);
       const ep = {
         id: r.id, season: r.season ?? 0, episode: r.episode, name: m?.name || r.name, fileName: r.file_name || r.name,

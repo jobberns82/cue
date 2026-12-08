@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './config.js';
 import { db, getSetting } from './db.js';
-import { libMeta, scanHooks } from './scanner.js';
-import { applyMeta, refreshLocal } from './titles.js';
+import { useTmdb, scanHooks } from './scanner.js';
+import { applyMeta } from './titles.js';
 
 const API = process.env.TMDB_BASE || 'https://api.themoviedb.org/3';
 const IMG = process.env.TMDB_IMAGE_BASE || 'https://image.tmdb.org/t/p';
@@ -206,23 +206,15 @@ export async function refreshMetadata({ force = false } = {}) {
   if (!getKey()) return { noKey: true };
   metaState.running = true;
   Object.assign(metaState, { done: 0, found: 0, missing: 0, error: null });
-  try { refreshLocal(); } catch (e) { console.error('[meta]', e); }
   try {
     const cutoff = Date.now() - RETRY_AFTER;
     const rows = db
       .prepare(
-        `SELECT id, type, COALESCE(file_name, name) AS name, year, library_id, nfo_title, nfo_overview, image_path, tmdb_id, tmdb_lock FROM items
+        `SELECT id, type, COALESCE(file_name, name) AS name, year, library_id, image_path, tmdb_id, tmdb_lock FROM items
          WHERE type IN ('Movie','Series') ${force ? '' : 'AND ((tmdb_id IS NULL AND (meta_at IS NULL OR meta_at < ?)) OR (tmdb_id IS NOT NULL AND tmdb_json IS NULL))'} ORDER BY name`,
       )
       .all(...(force ? [] : [cutoff]))
-      .filter((r) => {
-        const mode = libMeta(r.library_id);
-        if (mode === 'local') return false;
-        // Lokaal eerst: alleen zoeken als er lokaal iets ontbreekt
-        // Heeft de titel een NFO met titel, dan is die leidend en gaat er niets naar het internet
-        if (mode === 'both' && r.nfo_title && !r.tmdb_lock) return false;
-        return true;
-      });
+      .filter((r) => useTmdb(r.library_id));
     metaState.total = rows.length;
     if (!rows.length) return { total: 0 };
     const genres = await genreMap();
@@ -283,7 +275,7 @@ export async function refreshEpisodes({ force = false, only = null } = {}) {
   if (!getKey()) return;
   const series = db.prepare("SELECT id, tmdb_id, library_id FROM items WHERE type = 'Series' AND tmdb_id IS NOT NULL").all()
     .filter((r) => !only || r.id === only)
-    .filter((r) => libMeta(r.library_id) !== 'local');
+    .filter((r) => useTmdb(r.library_id));
   const have = db.prepare('SELECT COUNT(*) AS n FROM episode_meta WHERE series_id = ? AND season = ?');
   const put = db.prepare('INSERT OR REPLACE INTO episode_meta (series_id, season, episode, name, overview, still, runtime) VALUES (?,?,?,?,?,?,?)');
   for (const sr of series) {
