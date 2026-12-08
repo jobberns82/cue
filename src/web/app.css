@@ -258,6 +258,15 @@ td.actions .btn + .btn { margin-left: 6px; }
 .poster:hover .img { transform: translateY(-3px); border-color: var(--purple); box-shadow: 0 8px 24px -8px var(--purple); }
 .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .poster .badge { position: absolute; top: 8px; right: 8px; }
+.poster-edit { position: absolute; top: 8px; left: 8px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: #fff; background: rgba(8, 12, 28, 0.72); backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.15s, background 0.15s; }
+.poster-edit .ico { width: 16px; height: 16px; }
+.poster:hover .poster-edit, .poster-edit:focus-visible { opacity: 1; }
+.poster-edit:hover { background: var(--accent); }
+@media (hover: none) { .poster-edit { opacity: 1; } }
+.pop { position: fixed; z-index: 150; min-width: 210px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; }
+.pop button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.pop button:hover { background: var(--accent-soft); color: var(--accent); }
+.pop .ico { width: 18px; height: 18px; }
 .poster .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .poster .s { color: var(--muted); font-size: 0.8rem; margin-top: -6px; }
 

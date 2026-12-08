@@ -13,6 +13,7 @@ const ICONS = {
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   x: 'M6 6l12 12M18 6L6 18',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
@@ -230,7 +231,8 @@ function homeCard(r) {
   return h('div', { class: 'poster', title: r.name, onclick: () => (r.type === 'Episode' ? itemPanel(r.id) : showTitle(r.id)) },
     h('div', { class: `img${r.type === 'Episode' ? ' wide' : ''}` },
       h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 400) }),
-      r.progress != null ? h('div', { class: 'bar' }, h('div', { style: `width:${Math.round(r.progress * 100)}%` })) : null),
+      r.progress != null ? h('div', { class: 'bar' }, h('div', { style: `width:${Math.round(r.progress * 100)}%` })) : null,
+      editButton(r)),
     h('div', { class: 't' }, r.name),
     h('div', { class: 's' }, label));
 }
@@ -559,12 +561,34 @@ async function pageLibrary(libId, seriesId) {
   return wrap;
 }
 
+// Potlood op een poster: snel bewerken zonder eerst de titel te openen
+function editButton(r) {
+  if (r.type !== 'Movie' && r.type !== 'Series') return null;
+  const choose = async (fn) => fn(await api(`/iplay/api/item/${r.id}`));
+  return h('button', { class: 'poster-edit', type: 'button', title: 'Bewerken', onclick: (ev) => {
+    ev.stopPropagation();
+    document.querySelector('.pop')?.remove();
+    const box = ev.currentTarget.getBoundingClientRect();
+    const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
+    const away = (e) => { if (!pop.contains(e.target)) close(); };
+    const item = (label, name, fn) => h('button', { type: 'button', onclick: (e) => { e.stopPropagation(); close(); choose(fn).catch((x) => toast(x.message)); } }, icon(name), label);
+    const pop = h('div', { class: 'pop', onclick: (e) => e.stopPropagation() },
+      item('Afbeeldingen wijzigen', 'image', (x) => imagesDialog(x)),
+      item('Opnieuw identificeren', 'refresh', (x) => identifyDialog(x)));
+    pop.style.left = `${Math.min(box.left, window.innerWidth - 230)}px`;
+    pop.style.top = `${box.bottom + 6}px`;
+    document.body.append(pop);
+    setTimeout(() => document.addEventListener('mousedown', away, true));
+  } }, icon('edit'));
+}
+
 function posterGrid(items, libId) {
   return h('div', { class: 'posters' }, items.map((r) =>
     h('div', { class: 'poster', onclick: () => showTitle(r.id) },
       h('div', { class: 'img' },
         h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: `/Items/${r.id}/Images/Primary?maxWidth=400&api_key=${encodeURIComponent(state.token)}` }),
-        r.range && r.range !== 'SDR' ? h('span', { class: 'pill accent badge' }, r.range) : null),
+        r.range && r.range !== 'SDR' ? h('span', { class: 'pill accent badge' }, r.range) : null,
+        editButton(r)),
       h('div', { class: 't', title: r.name }, r.name),
       h('div', { class: 's' }, [r.year, r.type === 'Series' ? `${r.children} seizoenen` : fmtRes(r.height)].filter(Boolean).join(' · ')))));
 }

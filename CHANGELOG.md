@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.8.1
+
+- Potloodje op film- en serieposters (bij de muis erover, op touchschermen altijd zichtbaar) met een menu: Afbeeldingen wijzigen en Opnieuw identificeren.
+
 ## 0.8.0
 
 - Nieuw venster "Afbeeldingen wijzigen" met tabs Poster, Wallpaper en Logo. Per soort kies je van TMDB (ook van een andere titel), een eigen bestand of terug naar de standaard.
