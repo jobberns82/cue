@@ -2,6 +2,19 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.14.0
+
+Compatibiliteit met apps zoals Plezy, Infuse en Swiftfin, volgens de Jellyfin-standaard.
+
+- Acteurs, regisseur, leeftijdskeuring, tagline, studio en trailer worden nu doorgegeven. Eenmalig worden de TMDB-gegevens opnieuw opgehaald voor de studio's.
+- Genres, acteurs en studio's zijn te bladeren in apps, met filters op genre, studio, persoon, keuring en waardering. Ook de filterschermen (Items/Filters) werken.
+- Zoeken via Search/Hints.
+- Hoofdstukken uit het bestand (hoofdstukkeuze in apps). Bestaande bestanden worden bij de volgende scan eenmalig opnieuw uitgelezen.
+- Ondertitels naast de film (Film.nl.srt, Film.en.forced.srt, ook in een map Subs) worden getoond in apps en in de browserspeler.
+- Omzetten voor apps die een bestand niet aankunnen: meldt de app via zijn profiel dat het formaat niet past, dan krijgt hij een HLS-stroom met spoelen. Anders blijft het direct afspelen.
+- Bekende onderdelen die iPlay niet heeft (Live TV, sessies, enzovoort) geven een nette lege melding in plaats van een fout.
+- Bibliotheekkaarten op Start: één rij, zonder icoon en met grotere tekst.
+
 ## 0.13.0
 
 - Zoeken over alles: knop in de zijbalk of Ctrl+K (of /) zoekt in titels, afleveringen en acteurs.

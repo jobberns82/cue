@@ -12,7 +12,10 @@ import { registerAdmin } from './admin.js';
 import { introOf } from './intro.js';
 import { trickplayPlaylist, trickplaySheet } from './trickplay.js';
 import { registerPlay } from './play.js';
-import { userDto, itemDto, libraryDto, mediaSource, findLibrary, posterOf, backdropOf } from './dto.js';
+import { registerTranscode, playbackSource } from './transcode.js';
+import { userDto, itemDto, libraryDto, nameItemDto, findLibrary, posterOf, backdropOf } from './dto.js';
+import { index as peopleIndex, namesOfIds } from './people.js';
+import { allStreams, subtitleBuffer } from './subs.js';
 
 ensureAdmin();
 seedLibraries();
@@ -282,6 +285,28 @@ function listItems(user, q, extra = {}) {
   if (filters.includes('IsUnplayed')) where.push('(u.played IS NULL OR u.played = 0)');
   if (filters.includes('IsFavorite') || q.isfavorite === 'true') where.push('u.favorite = 1');
   if (filters.includes('IsResumable')) where.push('u.position > 0 AND (u.played IS NULL OR u.played = 0)');
+  if (q.isplayed === 'true') where.push('u.played = 1');
+  if (q.isplayed === 'false') where.push('(u.played IS NULL OR u.played = 0)');
+  if (q.mincommunityrating) {
+    where.push('i.rating >= ?');
+    args.push(Number(q.mincommunityrating));
+  }
+  const anyOf = (list, sql) => {
+    if (!list.length) return;
+    where.push(sql(list.map(() => '?').join(',')));
+    args.push(...list);
+  };
+  const split = (v) => String(v || '').split('|').map((x) => x.trim()).filter(Boolean);
+  anyOf([...split(q.genres), ...namesOfIds(q.genreids)], (ph) => `EXISTS (SELECT 1 FROM json_each(COALESCE(i.genres, '[]')) WHERE value IN (${ph}))`);
+  anyOf([...split(q.studios), ...namesOfIds(q.studioids)], (ph) => `EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(i.extra, '$.studios'), '[]')) WHERE value IN (${ph}))`);
+  anyOf(split(q.officialratings), (ph) => `json_extract(i.extra, '$.cert') IN (${ph})`);
+  const people = [...split(q.persons), ...namesOfIds(q.personids)];
+  if (people.length) {
+    const ph = people.map(() => '?').join(',');
+    where.push(`(EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(i.extra, '$.cast'), '[]')) c WHERE json_extract(c.value, '$.name') IN (${ph}))
+      OR EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(i.extra, '$.directors'), '[]')) WHERE value IN (${ph})))`);
+    args.push(...people, ...people);
+  }
   if (extra.where) {
     where.push(extra.where);
   }
@@ -306,7 +331,7 @@ function listItems(user, q, extra = {}) {
   const rows = db
     .prepare(`SELECT i.* ${from} ${whereSql} ORDER BY ${orderBy}, i.id LIMIT ? OFFSET ?`)
     .all(...args, limit, start);
-  return { Items: rows.map((r) => itemDto(r, user.id)), TotalRecordCount: total, StartIndex: start };
+  return { Items: rows.map((r) => itemDto(r, user.id, q.fields)), TotalRecordCount: total, StartIndex: start };
 }
 
 route('GET', /^\/items$/, (c) => {
@@ -329,8 +354,11 @@ function getItem(c, id) {
   const lib = findLibrary(id);
   if (lib) return send(c.res, 200, libraryDto(lib));
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
-  if (!row) return send(c.res, 404, { Message: 'Item niet gevonden' });
-  send(c.res, 200, itemDto(row, c.user.id));
+  if (!row) {
+    const e = nameEntry(id);
+    return e ? send(c.res, 200, nameItemDto(e.entry, e.type, c.user.id)) : send(c.res, 404, { Message: 'Item niet gevonden' });
+  }
+  send(c.res, 200, itemDto(row, c.user.id, true));
 }
 route('GET', /^\/(?:users\/[0-9a-f-]+\/)?items\/root$/, (c) => send(c.res, 200, rootDto()));
 // Intro overslaan: Jellyfin 10.10 MediaSegments en het formaat van de Intro Skipper-plug-in
@@ -352,9 +380,131 @@ route('GET', /^\/users\/[0-9a-f-]+\/items\/([0-9a-f-]+)$/, (c) => getItem(c, c.m
 const emptyList = (c) => send(c.res, 200, { Items: [], TotalRecordCount: 0, StartIndex: 0 });
 route('GET', /^\/items\/[0-9a-f-]+\/(similar|specialfeatures|thememedia|themesongs|themevideos|localtrailers|intros)$/, emptyList);
 route('GET', /^\/users\/[0-9a-f-]+\/items\/[0-9a-f-]+\/(specialfeatures|localtrailers|intros)$/, (c) => send(c.res, 200, []));
-route('GET', /^\/(genres|studios|persons|artists|musicgenres|collections|playlists)$/, emptyList);
-route('GET', /^\/items\/filters2?$/, (c) => send(c.res, 200, { Genres: [], Tags: [], OfficialRatings: [], Years: [] }));
+route('GET', /^\/(artists|musicgenres|collections|playlists)$/, emptyList);
+
+// Genres, studio's en personen, afgeleid uit de items (zie people.js)
+const NAME_KINDS = { genres: ['genres', 'Genre'], studios: ['studios', 'Studio'], persons: ['persons', 'Person'] };
+function nameEntry(id) {
+  const idx = peopleIndex();
+  const entry = idx.byId.get(id);
+  if (!entry) return null;
+  for (const [key, type] of [['persons', 'Person'], ['studios', 'Studio'], ['genres', 'Genre']]) if (idx[key].get(entry.name) === entry) return { entry, type };
+  return null;
+}
+function nameList(c, kind) {
+  const [key, type] = NAME_KINDS[kind];
+  let list = [...peopleIndex()[key].values()];
+  const parent = normId(c.q.parentid);
+  if (parent) list = list.filter((e) => e.libs.has(parent));
+  const types = (c.q.includeitemtypes || '').split(',').filter(Boolean);
+  if (types.length) list = list.filter((e) => (types.includes('Movie') && e.movies) || (types.includes('Series') && e.series) || !types.some((t) => t === 'Movie' || t === 'Series'));
+  const ptypes = (c.q.persontypes || '').split(',').filter(Boolean);
+  if (ptypes.length && key === 'persons') list = list.filter((e) => ptypes.some((t) => e.roles.has(t)));
+  const term = (c.q.searchterm || c.q.namestartswith || '').toLowerCase();
+  if (term) list = list.filter((e) => (c.q.namestartswith ? e.name.toLowerCase().startsWith(term) : e.name.toLowerCase().includes(term)));
+  list.sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+  const start = Number(c.q.startindex || 0);
+  const page = list.slice(start, c.q.limit ? start + Number(c.q.limit) : undefined);
+  send(c.res, 200, { Items: page.map((e) => nameItemDto(e, type, c.user.id)), TotalRecordCount: list.length, StartIndex: start });
+}
+for (const kind of Object.keys(NAME_KINDS)) {
+  route('GET', new RegExp(`^\\/${kind}$`), (c) => nameList(c, kind));
+  route('GET', new RegExp(`^\\/${kind}\\/([^/]+)$`), (c) => {
+    const [key, type] = NAME_KINDS[kind];
+    const e = [...peopleIndex()[key].values()].find((x) => x.name.toLowerCase() === c.m[1]);
+    return e ? send(c.res, 200, nameItemDto(e, type, c.user.id)) : send(c.res, 404, { Message: 'Niet gevonden' });
+  });
+}
+// Beschikbare filterwaarden (genres, leeftijdskeuringen, jaren) voor de filterschermen van apps
+function filterValues(c) {
+  const parent = normId(c.q.parentid);
+  const types = (c.q.includeitemtypes || '').split(',').filter(Boolean);
+  const where = ["type IN ('Movie','Series')"];
+  const args = [];
+  if (parent) { where.push('library_id = ?'); args.push(parent); }
+  if (types.length) { where.push(`type IN (${types.map(() => '?').join(',')})`); args.push(...types); }
+  const rows = db.prepare(`SELECT year, genres, json_extract(extra, '$.cert') AS cert FROM items WHERE ${where.join(' AND ')}`).all(...args);
+  const genres = new Set();
+  const certs = new Set();
+  const years = new Set();
+  for (const r of rows) {
+    for (const g of r.genres ? JSON.parse(r.genres) : []) genres.add(g);
+    if (r.cert) certs.add(r.cert);
+    if (r.year) years.add(r.year);
+  }
+  return { genres: [...genres].sort((a, b) => a.localeCompare(b, 'nl')), certs: [...certs].sort(), years: [...years].sort((a, b) => b - a) };
+}
+route('GET', /^\/items\/filters$/, (c) => {
+  const f = filterValues(c);
+  send(c.res, 200, { Genres: f.genres, Tags: [], OfficialRatings: f.certs, Years: f.years });
+});
+route('GET', /^\/items\/filters2$/, (c) => {
+  const f = filterValues(c);
+  send(c.res, 200, { Genres: f.genres.map((n) => ({ Name: n, Id: peopleIndex().genres.get(n)?.id })), Tags: [] });
+});
 route('GET', /^\/items\/[0-9a-f-]+\/ancestors$/, (c) => send(c.res, 200, []));
+
+// Zoeken: de zoekbalk van veel apps gebruikt dit in plaats van /Items?searchTerm
+route('GET', /^\/search\/hints$/, (c) => {
+  const term = (c.q.searchterm || '').trim();
+  if (!term) return send(c.res, 200, { SearchHints: [], TotalRecordCount: 0 });
+  const limit = Math.min(100, Number(c.q.limit || 20));
+  const types = (c.q.includeitemtypes || '').split(',').filter(Boolean);
+  const wantsItems = !types.length || types.some((t) => ['Movie', 'Series', 'Episode'].includes(t));
+  const wantsPeople = (!types.length || types.includes('Person')) && !/video/i.test(c.q.mediatypes || '');
+  const like = `%${term}%`;
+  const hints = [];
+  if (wantsItems) {
+    const kinds = types.length ? types.filter((t) => ['Movie', 'Series', 'Episode'].includes(t)) : ['Movie', 'Series', 'Episode'];
+    const args = [like, ...kinds];
+    let extra = '';
+    const parent = normId(c.q.parentid);
+    if (parent) { extra = 'AND library_id = ?'; args.push(parent); }
+    const rows = db.prepare(`SELECT * FROM items WHERE name LIKE ? AND type IN (${kinds.map(() => '?').join(',')}) ${extra} ORDER BY (name LIKE ?) DESC, sort_name LIMIT ?`).all(...args, `${term}%`, limit);
+    for (const r of rows) {
+      const series = r.type === 'Episode' ? db.prepare('SELECT name FROM items WHERE id = ?').get(r.series_id)?.name : undefined;
+      hints.push({
+        ItemId: r.id, Id: r.id, Name: r.name, MatchedTerm: term, IndexNumber: r.episode || undefined, ParentIndexNumber: r.season || undefined,
+        ProductionYear: r.year || undefined, PrimaryImageTag: posterOf(r) ? md5('img' + r.id + posterOf(r)) : undefined, Type: r.type,
+        IsFolder: r.type === 'Series', RunTimeTicks: r.runtime_ticks || undefined, MediaType: r.type === 'Series' ? '' : 'Video',
+        Series: series, SeriesId: r.type === 'Episode' ? r.series_id : undefined,
+      });
+    }
+  }
+  if (wantsPeople) {
+    const t = term.toLowerCase();
+    for (const e of peopleIndex().persons.values()) {
+      if (e.name.toLowerCase().includes(t)) hints.push({ ItemId: e.id, Id: e.id, Name: e.name, MatchedTerm: term, Type: 'Person', IsFolder: false, MediaType: '', PrimaryImageTag: e.photo ? md5('pimg' + e.photo) : undefined });
+    }
+  }
+  const out = hints.slice(0, limit);
+  send(c.res, 200, { SearchHints: out, TotalRecordCount: hints.length });
+});
+
+// Ondertitels per stream, in het formaat dat de app vraagt (vtt, srt of ass)
+route('GET', /^\/videos\/([0-9a-f-]+)\/[0-9a-f-]+\/subtitles\/(\d+)(?:\/\d+)?\/stream(?:\.(\w+))?$/, async (c) => {
+  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
+  if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
+  const sub = allStreams(row).find((x) => x.Type === 'Subtitle' && x.Index === Number(c.m[2]));
+  const ext = c.m[3] || 'vtt';
+  const buf = await subtitleBuffer(row, sub, ext);
+  if (!buf) return send(c.res, 404, { Message: 'Ondertitel niet beschikbaar' });
+  c.res.writeHead(200, { 'Content-Type': ext === 'vtt' ? 'text/vtt; charset=utf-8' : 'text/plain; charset=utf-8', 'Cache-Control': 'private, max-age=3600', 'Access-Control-Allow-Origin': '*' });
+  c.res.end(buf);
+});
+
+// Onderdelen die iPlay niet heeft: een nette, lege of uitgeschakelde melding in plaats van een foutpagina
+route('GET', /^\/livetv\/(info|programs|channels|recordings|timers|seriestimers|guideinfo)$/, (c) =>
+  c.m[1] === 'info'
+    ? send(c.res, 200, { Services: [], IsEnabled: false, EnabledUsers: [] })
+    : send(c.res, 200, { Items: [], TotalRecordCount: 0, StartIndex: 0 }),
+);
+route('GET', /^\/(syncplay\/list|devices|sessions\/.*|auth\/keys|packages|notifications\/summary|system\/activitylog\/entries|startup\/configuration|environment\/.*)$/, (c) => send(c.res, 200, c.m[1] === 'devices' || c.m[1].startsWith('syncplay') ? { Items: [], TotalRecordCount: 0, StartIndex: 0 } : []));
+route('GET', /^\/(socket|embywebsocket)$/, (c) => send(c.res, 501, { Message: 'WebSocket wordt niet ondersteund; de app valt terug op periodiek verversen' }));
+route('POST', /^\/(sessions\/logout|users\/[0-9a-f-]+\/(configuration|policy)|users\/configuration|sessions\/viewing)$/, (c) => send(c.res, 204, ''));
+route('GET', /^\/(shows\/upcoming|movies\/recommendations|items\/suggestions|suggestions)$/, (c) =>
+  c.m[1] === 'movies/recommendations' ? send(c.res, 200, []) : send(c.res, 200, { Items: [], TotalRecordCount: 0, StartIndex: 0 }),
+);
 
 // ---------- Home-schermen ----------
 
@@ -454,7 +604,8 @@ route('GET', /^\/shows\/([0-9a-f-]+)\/episodes$/, (c) => {
 function playbackInfo(c) {
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
   if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
-  send(c.res, 200, { MediaSources: [mediaSource(row)], PlaySessionId: md5(c.user.id + row.id + Date.now()) });
+  const { src, playSession } = playbackSource(row, c);
+  send(c.res, 200, { MediaSources: [src], PlaySessionId: playSession });
 }
 route('GET,POST', /^\/items\/([0-9a-f-]+)\/playbackinfo$/, playbackInfo);
 
@@ -541,9 +692,29 @@ function generateFrame(row) {
   return job;
 }
 
+// Foto van een acteur: eenmalig bij TMDB opgehaald en bewaard
+async function personImage(c, photo) {
+  const file = path.join(cfg.dataDir, 'cache', `p-${md5(photo)}.jpg`);
+  if (!fs.existsSync(file)) {
+    try {
+      const r = await fetch(`https://image.tmdb.org/t/p/w342${photo}`, { signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) throw new Error(String(r.status));
+      fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+    } catch {
+      return send(c.res, 404, { Message: 'Geen afbeelding' });
+    }
+  }
+  c.res.setHeader('Cache-Control', 'max-age=86400');
+  serveFile(c, file, 'image/jpeg');
+}
+
 route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
   const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
-  if (!row) return send(c.res, 404, { Message: 'Niet gevonden' });
+  if (!row) {
+    const e = nameEntry(normId(c.m[1]));
+    if (e?.entry.photo && c.m[2] === 'primary') return personImage(c, e.entry.photo);
+    return send(c.res, 404, { Message: 'Niet gevonden' });
+  }
   const type = c.m[2];
   let file = null;
   if (type === 'primary' || type === 'thumb') {
@@ -646,6 +817,7 @@ route('GET', /^\/$/, (c) => serveWeb(c, 'index.html'), { auth: false });
 route('GET', /^\/ui\/([\w.-]+)$/, (c) => serveWeb(c, c.m[1]), { auth: false });
 registerAdmin({ route, send });
 registerPlay({ route, send });
+registerTranscode({ route, send });
 
 // ---------- Start ----------
 

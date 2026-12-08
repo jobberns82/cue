@@ -59,7 +59,7 @@ export async function cachedImage(size, p) {
 
 const REGION = 'NL';
 // Verhoog dit als er meer uit TMDB wordt bewaard; bestaande titels worden dan één keer opnieuw opgehaald
-const JSON_VERSION = 2;
+const JSON_VERSION = 3;
 
 // Haalt uit het TMDB-antwoord alleen op wat we tonen: regie, acteurs, logo, trailer, leeftijd en taal
 function compact(isMovie, d) {
@@ -85,6 +85,7 @@ function compact(isMovie, d) {
   const vids = (d.videos?.results || []).filter((v) => v.site === 'YouTube' && v.type === 'Trailer' && v.key);
   const rank = (v) => (v.iso_639_1 === 'nl' ? 0 : v.iso_639_1 === 'en' ? 1 : 2) * 2 + (v.official ? 0 : 1);
   const trailer = vids.sort((a, b) => rank(a) - rank(b))[0]?.key || null;
+  const studios = [...new Set([...(isMovie ? [] : d.networks || []), ...(d.production_companies || [])].map((c) => c.name).filter(Boolean))].slice(0, 6);
   const langs = [...new Set([d.original_language, ...(d.spoken_languages || []).map((x) => x.iso_639_1)].filter((x) => x && x !== 'xx'))];
   return {
     overview: d.overview || null,
@@ -93,6 +94,7 @@ function compact(isMovie, d) {
       v: JSON_VERSION,
       collection: isMovie && d.belongs_to_collection ? { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name } : null,
       tagline: d.tagline || null,
+      studios,
       runtime: isMovie ? d.runtime || null : (d.episode_run_time || [])[0] || null,
       langs,
       cert,

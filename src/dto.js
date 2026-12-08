@@ -3,6 +3,8 @@ import { trickplayOf } from './trickplay.js';
 import { cfg, md5, TICKS } from './config.js';
 import { db, getUserData } from './db.js';
 import { libraries, useTmdb } from './scanner.js';
+import { allStreams } from './subs.js';
+import { genreId, personId, studioId } from './people.js';
 
 const iso = (ms) => new Date(ms || Date.now()).toISOString();
 
@@ -80,7 +82,7 @@ function childCounts(userId, item) {
 }
 
 export function mediaSource(item) {
-  const streams = item.streams ? JSON.parse(item.streams) : [];
+  const streams = allStreams(item);
   return {
     Protocol: 'File',
     Id: item.id,
@@ -96,7 +98,7 @@ export function mediaSource(item) {
     IgnoreDts: false,
     IgnoreIndex: false,
     GenPtsInput: false,
-    SupportsTranscoding: false,
+    SupportsTranscoding: true,
     SupportsDirectStream: true,
     SupportsDirectPlay: true,
     IsInfiniteStream: false,
@@ -112,6 +114,31 @@ export function mediaSource(item) {
     RequiredHttpHeaders: {},
     DefaultAudioStreamIndex: streams.find((s) => s.Type === 'Audio' && s.IsDefault)?.Index ?? streams.find((s) => s.Type === 'Audio')?.Index,
   };
+}
+
+// Zware velden (acteurs, hoofdstukken, enzovoort) alleen als de app erom vraagt, of bij één los item (fields = true)
+function addDetails(base, item, fields) {
+  const all = fields === true;
+  const asked = new Set(String(all ? '' : fields || '').toLowerCase().split(',').filter(Boolean));
+  const want = (f) => all || asked.has(f);
+  const x = item.extra ? JSON.parse(item.extra) : null;
+  if (x) {
+    if (x.cert) base.OfficialRating = x.cert;
+    if (x.tagline && want('taglines')) base.Taglines = [x.tagline];
+    if (x.studios?.length && want('studios')) base.Studios = x.studios.map((n) => ({ Name: n, Id: studioId(n) }));
+    if (x.trailer && want('remotetrailers')) base.RemoteTrailers = [{ Url: `https://www.youtube.com/watch?v=${x.trailer}`, Name: 'Trailer' }];
+    if (want('people') && (x.cast?.length || x.directors?.length)) {
+      base.People = [
+        ...(x.directors || []).map((n) => ({ Name: n, Id: personId(n), Type: 'Director', Role: '' })),
+        ...(x.cast || []).filter((a) => a.name).map((a) => ({ Name: a.name, Id: personId(a.name), Type: 'Actor', Role: a.role || '', PrimaryImageTag: a.photo ? md5('pimg' + a.photo) : undefined })),
+      ];
+    }
+  }
+  if (want('chapters') && item.chapters && (item.type === 'Movie' || item.type === 'Episode')) {
+    const ch = JSON.parse(item.chapters);
+    if (ch.length) base.Chapters = ch.map((c) => ({ StartPositionTicks: Math.round(c.start * TICKS), Name: c.name, ImageDateModified: '0001-01-01T00:00:00.0000000Z' }));
+  }
+  if (want('tags')) base.Tags = [];
 }
 
 export function itemDto(item, userId, fields = '') {
@@ -188,7 +215,7 @@ export function itemDto(item, userId, fields = '') {
       Object.assign(base, { SeriesName: series?.name, SeriesId: item.series_id, IndexNumber: item.season });
     }
   }
-  void fields;
+  addDetails(base, item, fields);
   return base;
 }
 
@@ -215,6 +242,20 @@ export function libraryDto(lib) {
     BackdropImageTags: [],
     UserData: { PlaybackPositionTicks: 0, PlayCount: 0, IsFavorite: false, Played: false, Key: lib.id },
   };
+}
+
+// Genre, acteur, regisseur of studio als item (voor de lijsten en de detailpagina van een persoon)
+export function nameItemDto(e, type, userId) {
+  const base = {
+    Name: e.name, ServerId: cfg.serverId, Id: e.id, Etag: md5(e.id), DateCreated: iso(0), CanDelete: false, CanDownload: false,
+    SortName: e.name.toLowerCase(), Type: type, IsFolder: type !== 'Person', LocationType: 'Virtual', BackdropImageTags: [],
+    ImageTags: e.photo ? { Primary: md5('pimg' + e.photo) } : {}, ImageBlurHashes: {},
+    ChildCount: e.movies + e.series,
+    UserData: { PlaybackPositionTicks: 0, PlayCount: 0, IsFavorite: false, Played: false, Key: e.id, ItemId: e.id },
+  };
+  if (type === 'Person') base.Overview = [...(e.roles || [])].map((r) => (r === 'Director' ? 'Regisseur' : 'Acteur')).join(', ');
+  void userId;
+  return base;
 }
 
 export const findLibrary = (id) => libraries.find((l) => l.id === id);

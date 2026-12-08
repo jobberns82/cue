@@ -19,6 +19,11 @@ function clip(file, seconds = 4) {
 
 clip(path.join(media, 'films', 'Test Film (2020)', 'Test Film (2020).mp4'));
 clip(path.join(media, 'films', 'Another.Movie.2018.1080p.BluRay.x264.mkv'));
+fs.writeFileSync(path.join(media, 'films', 'Test Film (2020)', 'Test Film (2020).nl.srt'), '1\n00:00:01,000 --> 00:00:02,000\nHallo\n');
+fs.writeFileSync(path.join(root, 'ch.txt'), ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=Begin\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=4000\ntitle=Slot\n');
+execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', path.join(media, 'films', 'Another.Movie.2018.1080p.BluRay.x264.mkv'), '-i', path.join(root, 'ch.txt'), '-map_metadata', '1', '-map', '0', '-c', 'copy', path.join(media, 'films', 'Another.Movie.2018.chap.mkv')]);
+fs.rmSync(path.join(media, 'films', 'Another.Movie.2018.1080p.BluRay.x264.mkv'));
+fs.renameSync(path.join(media, 'films', 'Another.Movie.2018.chap.mkv'), path.join(media, 'films', 'Another.Movie.2018.1080p.BluRay.x264.mkv'));
 clip(path.join(media, 'films2', 'Third Movie (2021)', 'Third Movie (2021).mp4'));
 clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S01E01 - Pilot.mp4'));
 clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S01E02 - Tweede.mp4'));
@@ -459,6 +464,51 @@ try {
   all = await byId();
   assert.equal(all['Test Film (2020)'].Name, 'Testfilm');
   ok('informatie uit en weer aan');
+
+  {
+  // Compatibiliteit met apps: genres, zoeken, hoofdstukken, ondertitelbestanden en omzetten
+  const filmList = (await json('/Items?IncludeItemTypes=Movie&Recursive=true')).Items;
+  const tfm = filmList.find((m) => m.Path.includes('Test Film'));
+  const amv = filmList.find((m) => m.Path.includes('Another'));
+  const genres = await json('/Genres?IncludeItemTypes=Movie');
+  assert.ok(genres.Items.some((g) => g.Name === 'Actie' && g.Type === 'Genre'));
+  const actie = genres.Items.find((g) => g.Name === 'Actie');
+  assert.equal((await json(`/Items?Recursive=true&GenreIds=${actie.Id}&IncludeItemTypes=Movie`)).TotalRecordCount, 1);
+  assert.equal((await json('/Items?Recursive=true&Genres=Actie&IncludeItemTypes=Movie')).Items[0].Name, 'Testfilm');
+  assert.deepEqual((await json('/Items/Filters?IncludeItemTypes=Movie')).Genres, ['Actie']);
+  assert.equal((await json('/Persons')).TotalRecordCount, 0);
+  ok('genres en filters');
+  const hints = await json('/Search/Hints?searchTerm=testfilm');
+  assert.equal(hints.SearchHints[0].Name, 'Testfilm');
+  assert.equal((await json('/LiveTv/Info')).IsEnabled, false);
+  ok('zoekhints en lege onderdelen');
+  const full = await json(`/Items/${amv.Id}`);
+  assert.deepEqual(full.Chapters.map((c) => c.Name), ['Begin', 'Slot']);
+  assert.equal(full.Chapters[1].StartPositionTicks, 20_000_000);
+  ok('hoofdstukken');
+  const tfFull = await json(`/Items/${tfm.Id}`);
+  const ext = tfFull.MediaStreams.find((x) => x.IsExternal);
+  assert.equal(ext.Language, 'dut');
+  const vtt = await (await api(ext.DeliveryUrl.replace('.srt', '.vtt'))).text();
+  assert.ok(vtt.startsWith('WEBVTT') && vtt.includes('Hallo'), 'ondertitel: ' + vtt + ext.DeliveryUrl);
+  ok('ondertitelbestand naast de film');
+  const pb = (profile) => json(`/Items/${tfm.Id}/PlaybackInfo`, { method: 'POST', body: profile });
+  assert.equal((await pb({})).MediaSources[0].SupportsDirectPlay, true);
+  assert.equal((await pb({ DeviceProfile: { DirectPlayProfiles: [{ Type: 'Video', Container: 'mp4', VideoCodec: 'h264', AudioCodec: 'aac' }] } })).MediaSources[0].SupportsDirectPlay, true);
+  const tr = (await pb({ DeviceProfile: { DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv', VideoCodec: 'hevc' }] } })).MediaSources[0];
+  assert.equal(tr.SupportsDirectPlay, false);
+  const master = await (await api(tr.TranscodingUrl)).text();
+  assert.ok(master.includes('main.m3u8'));
+  const main = await (await api(`/Videos/${tfm.Id}/${master.split('\n').find((l) => l.startsWith('main.m3u8'))}`)).text();
+  assert.ok(main.includes('#EXT-X-ENDLIST') && main.includes('hls1/main/0.mp4'));
+  const seg = (u) => api(`/Videos/${tfm.Id}/${u}`);
+  const initRes = await seg(main.match(/URI="([^"]+)"/)[1]);
+  assert.equal(initRes.status, 200);
+  const first = await seg(main.split('\n').find((l) => l.startsWith('hls1/main/0.mp4')));
+  assert.equal(first.status, 200);
+  assert.ok((await first.arrayBuffer()).byteLength > 1000);
+  ok('omzetten voor apps die het bestand niet aankunnen');
+  }
 
   console.log(`\n${passed} controles geslaagd`);
 } catch (e) {

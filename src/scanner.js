@@ -139,7 +139,7 @@ function probe(file) {
   return new Promise((resolve) => {
     execFile(
       'ffprobe',
-      ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', file],
+      ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', '-show_chapters', file],
       { maxBuffer: 16 * 1024 * 1024, timeout: 60_000 },
       (err, stdout) => {
         if (err) return resolve(null);
@@ -208,6 +208,13 @@ function mapStreams(info) {
   return streams;
 }
 
+// Hoofdstukken uit het bestand: [{ start (seconden), name }]
+function mapChapters(info) {
+  return (info?.chapters || [])
+    .map((c, i) => ({ start: Math.max(0, Number(c.start_time) || 0), name: c.tags?.title || `Hoofdstuk ${i + 1}` }))
+    .filter((c) => Number.isFinite(c.start));
+}
+
 function eval01(frac) {
   const [a, b] = frac.split('/').map(Number);
   return b ? Math.round((a / b) * 1000) / 1000 : undefined;
@@ -270,6 +277,7 @@ export async function scanAll() {
   return stats;
 }
 
+const setChapters = db.prepare('UPDATE items SET chapters = ? WHERE id = ?');
 const upsert = db.prepare(`
 INSERT INTO items (id,type,parent_id,library_id,series_id,season_id,name,sort_name,year,season,episode,path,container,size,bitrate,runtime_ticks,streams,image_path,backdrop_path,added,mtime,seen)
 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -282,22 +290,23 @@ ON CONFLICT(id) DO UPDATE SET
   image_path=excluded.image_path, backdrop_path=excluded.backdrop_path, mtime=excluded.mtime, seen=excluded.seen
 `);
 
-const existing = db.prepare('SELECT mtime, size, added, streams, runtime_ticks, bitrate, container FROM items WHERE id = ?');
+const existing = db.prepare('SELECT mtime, size, added, streams, runtime_ticks, bitrate, container, chapters FROM items WHERE id = ?');
 
 async function fileFacts(file) {
   const st = fs.statSync(file);
   const id = md5('file:' + file);
   const old = existing.get(id);
   const mtime = Math.floor(st.mtimeMs);
-  if (old && old.mtime === mtime && old.size === st.size && old.streams) {
-    return { id, st, mtime, added: old.added, streams: old.streams, runtime: old.runtime_ticks, bitrate: old.bitrate, container: old.container, isNew: false };
+  if (old && old.mtime === mtime && old.size === st.size && old.streams && old.chapters != null) {
+    return { id, st, mtime, added: old.added, streams: old.streams, chapters: old.chapters, runtime: old.runtime_ticks, bitrate: old.bitrate, container: old.container, isNew: false };
   }
   const info = await probe(file);
   const streams = JSON.stringify(mapStreams(info));
+  const chapters = JSON.stringify(mapChapters(info));
   const dur = info?.format?.duration ? Math.round(Number(info.format.duration) * TICKS) : null;
   const bitrate = info?.format?.bit_rate ? Number(info.format.bit_rate) : null;
   const container = path.extname(file).slice(1).toLowerCase();
-  return { id, st, mtime, added: old?.added || Date.now(), streams, runtime: dur, bitrate, container, isNew: !old };
+  return { id, st, mtime, added: old?.added || Date.now(), streams, chapters, runtime: dur, bitrate, container, isNew: !old };
 }
 
 // Cover die in het videobestand zelf zit (vaak bij MP4): één keer uitpakken naar de cache
@@ -336,6 +345,7 @@ async function scanMovies(lib, root, runId, stats) {
     const image = findImage(dir, [base + '-poster', base, 'poster', 'folder', 'cover', 'movie']) || (await embeddedCover(f.id, file));
     const backdrop = findImage(dir, [base + '-fanart', 'fanart', 'backdrop', 'background']);
     upsert.run(f.id, 'Movie', lib.id, lib.id, null, null, title, sortName(title), year, null, null, file, f.container, f.st.size, f.bitrate, f.runtime, f.streams, image, backdrop, f.added, f.mtime, runId);
+    setChapters.run(f.chapters, f.id);
     f.isNew ? stats.added++ : null;
   }
 }
@@ -383,6 +393,7 @@ async function scanTv(lib, root, runId, stats) {
     const base = path.basename(file, path.extname(file));
     const thumb = findImage(dir, [base + '-thumb', base]);
     upsert.run(f.id, 'Episode', seasonId, lib.id, seriesId, seasonId, ep.title, sortName(ep.title), null, seasonNum, ep.episode, file, f.container, f.st.size, f.bitrate, f.runtime, f.streams, thumb, null, f.added, f.mtime, runId);
+    setChapters.run(f.chapters, f.id);
     f.isNew ? stats.added++ : null;
   }
 }

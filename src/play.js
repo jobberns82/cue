@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db } from './db.js';
 import { normId } from './config.js';
+import { allStreams, subtitleBuffer } from './subs.js';
 
 const hasZscale = (() => {
   try {
@@ -15,8 +16,6 @@ const hasZscale = (() => {
     return false;
   }
 })();
-
-const TEXT_SUBS = new Set(['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text']);
 
 function itemStreams(row) {
   return row.streams ? JSON.parse(row.streams) : [];
@@ -34,14 +33,15 @@ const hasGpu = (() => {
   }
 })();
 // Mislukt het omzetten met de GPU, dan valt de server terug op de processor en probeert de GPU niet opnieuw
-const gpu = { ok: hasGpu };
+export const gpu = { ok: hasGpu };
 console.log(`[play] GPU-versnelling: ${hasGpu ? 'aan (VAAPI)' : 'niet beschikbaar, de processor wordt gebruikt'}`);
 
 const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv';
 const GPU_DECODE = new Set(['h264', 'hevc']);
 
 // De video wordt gekopieerd als de browser hem kan afspelen (H.264, of HEVC als de browser dat meldt), anders omgezet naar H.264.
-export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false, hevc = false, useGpu = gpu.ok } = {}) {
+// vod = { time, number }: HLS in vaste stukken van `time` seconden vanaf stuk `number`, voor de lijst van /Videos/{id}/main.m3u8
+export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false, hevc = false, useGpu = gpu.ok, vod = null, maxrate = 0 } = {}) {
   const streams = itemStreams(row);
   const v = streams.find((s) => s.Type === 'Video');
   const auds = streams.filter((s) => s.Type === 'Audio');
@@ -77,7 +77,12 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
     if (a.Codec === 'aac' && (a.Channels || 2) <= 2) args.push('-c:a', 'copy');
     else args.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2');
   }
-  if (hls) {
+  if (maxrate && !copy) args.push('-maxrate', String(maxrate), '-bufsize', String(maxrate * 2));
+  if (hls && vod) {
+    args.push('-force_key_frames', `expr:gte(t,n_forced*${vod.time})`, '-output_ts_offset', String(start),
+      '-f', 'hls', '-hls_time', String(vod.time), '-hls_list_size', '0', '-start_number', String(vod.number), '-hls_segment_type', 'fmp4',
+      '-hls_fmp4_init_filename', 'init.mp4', '-hls_flags', 'independent_segments+temp_file', '-hls_segment_options', 'use_editlist=0', '-hls_segment_filename', 'seg%05d.m4s', 'ff.m3u8');
+  } else if (hls) {
     args.push('-f', 'hls', '-hls_time', '4', '-hls_playlist_type', 'event', '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
       '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.m4s', 'index.m3u8');
   } else {
@@ -196,22 +201,14 @@ export function registerPlay({ route, send }) {
     c.req.on('aborted', stop);
   });
 
-  // Ondertitel als WebVTT (alleen tekstondertitels)
-  route('GET', /^\/iplay\/play\/([0-9a-f]+)\/sub\/(\d+)$/, (c) => {
+  // Ondertitel als WebVTT (tekstondertitels uit het bestand of ernaast)
+  route('GET', /^\/iplay\/play\/([0-9a-f]+)\/sub\/(\d+)$/, async (c) => {
     const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
-    const subs = itemStreams(row).filter((s) => s.Type === 'Subtitle');
-    const n = Number(c.m[2]);
-    const sub = subs[n];
-    if (!sub || !TEXT_SUBS.has(sub.Codec)) return send(c.res, 404, { Message: 'Deze ondertitel kan niet in de browser worden getoond' });
-    const ff = spawn('ffmpeg', ['-v', 'error', '-nostdin', '-i', row.path, '-map', `0:s:${n}`, '-f', 'webvtt', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
-    const chunks = [];
-    ff.stdout.on('data', (d) => chunks.push(d));
-    const timer = setTimeout(() => ff.kill('SIGKILL'), 60_000);
-    ff.on('close', () => {
-      clearTimeout(timer);
-      c.res.writeHead(200, { 'Content-Type': 'text/vtt; charset=utf-8', 'Cache-Control': 'private, max-age=3600' });
-      c.res.end(Buffer.concat(chunks));
-    });
+    const sub = allStreams(row).filter((s) => s.Type === 'Subtitle')[Number(c.m[2])];
+    const buf = await subtitleBuffer(row, sub, 'vtt');
+    if (!buf) return send(c.res, 404, { Message: 'Deze ondertitel kan niet in de browser worden getoond' });
+    c.res.writeHead(200, { 'Content-Type': 'text/vtt; charset=utf-8', 'Cache-Control': 'private, max-age=3600' });
+    c.res.end(buf);
   });
 }

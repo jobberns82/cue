@@ -28,9 +28,10 @@ export function applyMeta() {
       const rating = (tm && r.tmdb_rating) || null;
       // Regie, acteurs, logo, trailer, leeftijd en talen komen van TMDB
       const tj = tm && r.tmdb_json ? JSON.parse(r.tmdb_json) : {};
-      const extra = tj.cast?.length || tj.directors?.length || tj.logo || tj.trailer || tj.cert || tj.tagline
+      const extra = tj.cast?.length || tj.directors?.length || tj.logo || tj.trailer || tj.cert || tj.tagline || tj.studios?.length
         ? JSON.stringify({
             tagline: tj.tagline || null,
+            studios: tj.studios || [],
             directors: tj.directors || [],
             cast: tj.cast || [],
             cert: tj.cert || null,
