@@ -733,13 +733,17 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
       if (e?.entry.photo && type === 'primary') return personImage(c, e.entry.photo);
     }
     if (!file) return send(c.res, 404, { Message: 'Niet gevonden' });
-  } else if (type === 'primary' || type === 'thumb') {
+  } else if (type === 'primary') {
     file = posterOf(row);
     if (!file && row.type === 'Season') {
       const sr = itemById(row.series_id);
       file = sr && posterOf(sr);
     }
     if (!file && row.type === 'Episode') file = await episodeImage(row);
+    if (!file && (row.type === 'Movie' || row.type === 'Episode')) file = await generateFrame(row);
+  } else if (type === 'thumb') {
+    // Liggend beeld voor tegels: een aflevering toont haar eigen beeld, een film of serie zijn achtergrond (anders de poster)
+    file = row.type === 'Episode' ? posterOf(row) || (await episodeImage(row)) : backdropOf(row) || posterOf(row);
     if (!file && (row.type === 'Movie' || row.type === 'Episode')) file = await generateFrame(row);
   } else if (type === 'backdrop' || type === 'art') {
     file = backdropOf(row);

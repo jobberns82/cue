@@ -364,8 +364,8 @@ export function registerAdmin({ route, send }) {
     });
 
     const rows = [
-      { title: 'Verder kijken', items: resume },
-      { title: 'Volgende aflevering', items: nextUp },
+      { title: 'Verder kijken', items: resume, wide: true },
+      { title: 'Volgende aflevering', items: nextUp, wide: true },
       { title: 'Favorieten', items: strip(all.filter((r) => getUserData(uid, r.id).favorite)) },
       { title: 'Nieuwe films', items: strip(all.filter((r) => r.type === 'Movie').sort((x, y) => y.added - x.added)) },
       { title: 'Nieuwe series', items: strip(all.filter((r) => r.type === 'Series').sort((x, y) => y.added - x.added)) },

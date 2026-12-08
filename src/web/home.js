@@ -7,11 +7,13 @@ import { showTitle } from './title.js';
 
 // ---------- Pagina: Start ----------
 
-export function homeCard(r) {
+// wide: liggend beeld (16:9) voor de rijen met afleveringen die je verder kijkt; de server kiest per titel het beste liggende beeld
+export function homeCard(r, wide = false) {
   const label = r.type === 'Episode' ? `${r.seriesName || ''} ${r.season}x${String(r.episode ?? '').padStart(2, '0')}`.trim() : [r.year, r.type === 'Series' ? 'Serie' : ''].filter(Boolean).join(' · ');
-  return h('div', { class: 'poster', title: r.name, onclick: () => showTitle(r.type === 'Episode' && r.seriesId ? r.seriesId : r.id) },
-    h('div', { class: 'img' },
-      h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.type === 'Episode' && r.seriesId ? r.seriesId : r.id, 'Primary', 400) }),
+  const image = wide ? imgUrl(r.id, 'Thumb', 500) : imgUrl(r.type === 'Episode' && r.seriesId ? r.seriesId : r.id, 'Primary', 400);
+  return h('div', { class: `poster${wide ? ' wide' : ''}`, title: r.name, onclick: () => showTitle(r.type === 'Episode' && r.seriesId ? r.seriesId : r.id) },
+    h('div', { class: wide ? 'img wide' : 'img' },
+      h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: image }),
       r.progress != null ? h('div', { class: 'bar' }, h('div', { style: `width:${Math.round(r.progress * 100)}%` })) : null,
       editButton(r)),
     h('div', { class: 't' }, r.name),
@@ -72,7 +74,7 @@ export async function pageHome() {
     content.append(h('div', { class: 'card' }, emptyState('Nog geen bibliotheken. Voeg er een toe om te beginnen.')));
   }
   if (d.featured.length) content.prepend(featuredCarousel(d.featured));
-  content.append(...d.rows.map((r) => h('section', { class: 'homerow' }, h('h2', {}, r.title), h('div', { class: 'dv-strip' }, r.items.map(homeCard)))));
+  content.append(...d.rows.map((r) => h('section', { class: 'homerow' }, h('h2', {}, r.title), h('div', { class: 'dv-strip' }, r.items.map((i) => homeCard(i, !!r.wide))))));
   wrap.append(content);
   return wrap;
 }
