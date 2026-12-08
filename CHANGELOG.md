@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.18.3
+
+- Op de startpagina tonen Verder kijken en Volgende aflevering weer een eigen liggend beeld (16:9) per aflevering: het beeld van de aflevering zelf, anders de achtergrond van de serie. Een film toont zijn achtergrond. Alle kaarten in die rijen hebben dezelfde vorm. De andere rijen blijven posters.
+
 ## 0.18.2
 
 - Afleveringen geven nu ook de standaardvelden van Jellyfin mee voor de afbeeldingen van hun serie (`SeriesPrimaryImageTag`, `ParentBackdropItemId`, `ParentBackdropImageTags`), zodat apps zelf op de serie kunnen terugvallen. De server levert voor een aflevering zonder eigen beeld nog steeds zelf de afbeelding van de serie.
