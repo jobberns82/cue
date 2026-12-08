@@ -13,6 +13,7 @@ import { introOf } from './intro.js';
 import { trickplayPlaylist, trickplaySheet } from './trickplay.js';
 import { registerPlay } from './play.js';
 import { registerTranscode, playbackSource } from './transcode.js';
+import { libraryImage } from './libimage.js';
 import { userDto, itemDto, libraryDto, nameItemDto, findLibrary, posterOf, backdropOf } from './dto.js';
 import { index as peopleIndex, namesOfIds } from './people.js';
 import { allStreams, subtitleBuffer } from './subs.js';
@@ -709,15 +710,19 @@ async function personImage(c, photo) {
 }
 
 route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
-  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
-  if (!row) {
-    const e = nameEntry(normId(c.m[1]));
-    if (e?.entry.photo && c.m[2] === 'primary') return personImage(c, e.entry.photo);
-    return send(c.res, 404, { Message: 'Niet gevonden' });
-  }
+  const id = normId(c.m[1]);
   const type = c.m[2];
+  const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
   let file = null;
-  if (type === 'primary' || type === 'thumb') {
+  if (!row) {
+    const lib = findLibrary(id);
+    if (lib && (type === 'primary' || type === 'thumb')) file = await libraryImage(lib);
+    else {
+      const e = nameEntry(id);
+      if (e?.entry.photo && type === 'primary') return personImage(c, e.entry.photo);
+    }
+    if (!file) return send(c.res, 404, { Message: 'Niet gevonden' });
+  } else if (type === 'primary' || type === 'thumb') {
     file = posterOf(row);
     if (!file && row.type === 'Season') {
       const sr = db.prepare('SELECT * FROM items WHERE id = ?').get(row.series_id);

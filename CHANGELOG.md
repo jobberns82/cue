@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.17.0
+
+- Bibliotheken krijgen een eigen afbeelding in de apps en in Jellyfin-clients, zoals bij Jellyfin: een collage van de nieuwste posters met de naam van de bibliotheek erdoorheen. Zonder posters is het een effen vlak met de naam. De afbeelding wordt één keer gemaakt en bewaard, en vanzelf vernieuwd als de naam of de posters veranderen.
+- De image heeft het lettertype `font-dejavu` nodig voor de titel (toegevoegd aan de Dockerfile).
+
 ## 0.16.0
 
 - Omzetten voor apps is eenvoudiger en stabieler gemaakt. Stukken na spoelen krijgen nu direct de echte tijd van de film (`-copyts` met de standaardschakelaar `frag_discont`), dus het achteraf aanpassen van tijdstempels en het bewaarde init-bestand zijn niet meer nodig. Het init-bestand is bij elke start hetzelfde en wordt één keer in het geheugen bewaard.

@@ -120,6 +120,17 @@ try {
   assert.deepEqual(views.Items.map((v) => v.CollectionType).sort(), ['movies', 'tvshows']);
   ok('bibliotheken (UserViews)');
 
+  // Bibliotheekafbeelding: een JPEG met de naam erin, ook zonder posters
+  {
+    const v = views.Items[0];
+    assert.ok(v.ImageTags.Primary);
+    const r = await fetch(`${base}/Items/${v.Id}/Images/Primary`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('content-type'), 'image/jpeg');
+    assert.ok((await r.arrayBuffer()).byteLength > 1000);
+    ok('afbeelding van een bibliotheek');
+  }
+
   const tvLib = views.Items.find((v) => v.CollectionType === 'tvshows');
   let series;
   for (let i = 0; i < 100; i++) {

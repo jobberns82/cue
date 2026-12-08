@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { trickplayOf } from './trickplay.js';
 import { cfg, md5, TICKS } from './config.js';
@@ -223,6 +224,21 @@ export function itemDto(item, userId, fields = '') {
 export const posterOf = (item) => item.custom_poster || item.image_path || (useTmdb(item.library_id) ? item.tmdb_poster : null) || null;
 export const backdropOf = (item) => item.custom_backdrop || item.backdrop_path || (useTmdb(item.library_id) ? item.tmdb_backdrop : null) || null;
 
+// De nieuwste titels van een bibliotheek met een afbeelding, voor de collage (maximaal 4)
+export function libraryPicks(lib) {
+  const picks = [];
+  const rows = db.prepare("SELECT * FROM items WHERE library_id = ? AND type IN ('Movie', 'Series') ORDER BY added DESC, id LIMIT 40").all(lib.id);
+  for (const r of rows) {
+    const f = posterOf(r) || backdropOf(r);
+    if (f && fs.existsSync(f)) picks.push(f);
+    if (picks.length === 4) break;
+  }
+  return picks;
+}
+
+// Verandert zodra de naam of de gekozen posters veranderen, zodat clients de afbeelding opnieuw ophalen
+export const libraryTag = (lib) => md5(`lib|${lib.name}|${libraryPicks(lib).join('|')}`);
+
 export function libraryDto(lib) {
   return {
     Name: lib.name,
@@ -238,7 +254,7 @@ export function libraryDto(lib) {
     IsFolder: true,
     ParentId: '',
     LocationType: 'FileSystem',
-    ImageTags: {},
+    ImageTags: { Primary: libraryTag(lib) },
     BackdropImageTags: [],
     UserData: { PlaybackPositionTicks: 0, PlayCount: 0, IsFavorite: false, Played: false, Key: lib.id },
   };
