@@ -366,10 +366,13 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .dv-person b { font-size: 0.82rem; line-height: 1.25; }
 .dv-person em { font-style: normal; color: var(--muted); font-size: 0.76rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 760px) {
-  .dv-top { min-height: 400px; }
-  .dv-info { flex-direction: column; padding: 80px 20px 24px; }
+  .dv-screen { min-height: 0; }
+  .dv-top { min-height: 0; }
+  .dv-info { flex-direction: column; padding: 64px 16px 16px; gap: 14px; }
+  .dv-poster { width: 140px; }
+  .dv-close { left: 16px; }
   .dv-hero::after { background: linear-gradient(to bottom, transparent 10%, var(--surf) 90%); }
-  .dv-sec { padding: 8px 20px 24px; }
+  .dv-sec { padding: 8px 16px 24px; }
 }
 
 /* ---------- Startpagina ---------- */

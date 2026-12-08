@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.15.3
+
+- Telefoon: de titelpagina vult het scherm niet meer op met lege ruimte en een grote poster; Afspelen staat nu hoog op de pagina, niet meer onder de onderbalk.
+
 ## 0.15.2
 
 - Iconen: favicon alleen met het play-driehoekje (transparant), Apple-touch-icon (180 px), app-iconen van 192, 512 en 1024 px en een manifest, zodat de site op het beginscherm van een iPhone een nette app wordt.
