@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.15.1
+
+- Bibliotheek: de filters (niet gekeken, genres, jaartallen) zitten achter één knop Filters naast het zoekveld; de knop toont hoeveel er actief zijn.
+- Telefoon: rustiger. Geen knop Posters/Tabel, geen extra knop onder de titel op Start en in een bibliotheek.
+
 ## 0.15.0
 
 - Telefoon als een app: onderbalk met Start, Zoeken, Beheer en Menu (het menu schuift in vanaf links), en geen hamburgerknop meer bovenin.

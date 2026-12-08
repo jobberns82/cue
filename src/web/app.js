@@ -29,6 +29,7 @@ const ICONS = {
   chev: 'M9 6l6 6-6 6',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  chevron: 'M6 9l6 6 6-6',
 };
 
 function h(tag, attrs, ...kids) {
@@ -173,8 +174,8 @@ function confirmBox(title, text, okLabel) {
 
 // ---------- Onderdelen ----------
 
-function pageHead(title, sub, actions) {
-  return h('div', { class: 'topbar' },
+function pageHead(title, sub, actions, quiet) {
+  return h('div', { class: `topbar${quiet ? ' quiet' : ''}` },
     h('button', { class: 'btn icon menu-btn', onclick: () => document.querySelector('.app').classList.toggle('open'), 'aria-label': 'Menu' }, icon('menu')),
     h('div', { class: 'titles' }, h('h1', {}, title), sub ? h('div', { class: 'sub' }, sub) : null),
     h('div', { class: 'actions' }, actions));
@@ -293,7 +294,7 @@ function featuredCarousel(list) {
 
 async function pageHome() {
   const d = await api('/iplay/api/home');
-  const wrap = h('div', {}, pageHead('Start', 'Al je bibliotheken en wat je laatst deed', h('button', { class: 'btn', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
+  const wrap = h('div', {}, pageHead('Start', '', h('button', { class: 'btn', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen'), true));
   const content = h('div', { class: 'content' });
   if (d.libraries.length) {
     content.append(h('div', { class: 'libcards' }, d.libraries.map((l) =>
@@ -586,7 +587,7 @@ async function pageLibrary(libId, seriesId) {
 
   const title = seriesId ? seriesFilter.name : lib.name;
   const wrap = h('div', {}, pageHead(title, `${data.total} ${st.type === 'Movie' ? 'films' : st.type === 'Series' ? 'series' : 'afleveringen'}`,
-    [h('button', { class: 'btn', onclick: () => libraryDialog(lib) }, icon('edit'), 'Bibliotheek wijzigen')]));
+    [h('button', { class: 'btn', onclick: () => libraryDialog(lib) }, icon('edit'), 'Bibliotheek wijzigen')], true));
   const content = h('div', { class: 'content' });
   if (seriesId) content.append(h('div', { class: 'crumbs' }, h('a', { href: `#/lib/${libId}` }, lib.name), icon('chev'), seriesFilter.name));
   const bar = h('div', { class: 'toolbar' }, h('div', { class: 'grow' }, search));
@@ -595,18 +596,22 @@ async function pageLibrary(libId, seriesId) {
       h('button', { class: st.type === t ? 'on' : '', onclick: () => { st.type = t; st.offset = 0; st.sort = 'name'; reload(); } }, label))));
   }
   if (st.type !== 'Episode') {
-    bar.append(h('div', { class: 'seg' }, [['posters', 'Posters'], ['table', 'Tabel']].map(([v, label]) =>
+    bar.append(h('div', { class: 'seg viewseg' }, [['posters', 'Posters'], ['table', 'Tabel']].map(([v, label]) =>
       h('button', { class: (posterView ? 'posters' : 'table') === v ? 'on' : '', onclick: () => { localStorage.setItem('iplay_view', v); reload(); } }, label))));
   }
   content.append(bar);
   if (facets && (facets.genres.length || facets.decades.length)) {
     const chip = (key, value, label, n) => h('button', { type: 'button', class: `chip${st[key] === value ? ' on' : ''}`, onclick: () => { st[key] = st[key] === value ? '' : value; st.offset = 0; reload(); } }, label, n != null ? h('small', {}, n) : null);
-    content.append(h('div', { class: 'chips' },
+    const active = ['filter', 'genre', 'decade'].filter((k) => st[k]).length;
+    const panel = h('div', { class: 'chips', hidden: !st.fopen },
       [['unplayed', 'Niet gekeken'], ['played', 'Gezien'], ['favorite', 'Favorieten']].map(([v, l]) => chip('filter', v, l)),
       h('span', { class: 'chip-sep' }),
       facets.genres.slice(0, 12).map((g) => chip('genre', g.name, g.name, g.n)),
       h('span', { class: 'chip-sep' }),
-      facets.decades.map((d) => chip('decade', String(d.decade), `${d.decade}s`, d.n))));
+      facets.decades.map((d) => chip('decade', String(d.decade), `${d.decade}s`, d.n)));
+    bar.append(h('button', { type: 'button', class: `chip filtertoggle${active ? ' on' : ''}${st.fopen ? ' open' : ''}`, onclick: (e) => { st.fopen = !st.fopen; panel.hidden = !st.fopen; e.currentTarget.classList.toggle('open', st.fopen); }, 'aria-expanded': String(!!st.fopen) },
+      'Filters', active ? h('small', {}, active) : null, icon('chevron')));
+    content.append(panel);
   }
   const card = h('div', { class: 'card' });
   if (data.items.length) {
