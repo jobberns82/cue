@@ -127,8 +127,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
   border: 1px solid var(--border); border-radius: var(--radius);
   cursor: pointer; white-space: nowrap;
 }
-.btn { border-color: var(--border-strong); }
-.btn:hover { border-color: var(--accent); }
+.btn { border: 1.5px solid #1a6dff; border-radius: 10px; }
+.btn:hover { border-color: #5a98ff; }
 /* Icoonknoppen hebben geen kader */
 .btn.icon { background: transparent; border-color: transparent; }
 .btn.icon:hover { background: var(--fill-ghost-hover); border-color: transparent; }
@@ -378,8 +378,8 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .featured .dv-logo { max-height: 90px; margin-bottom: 10px; }
 .featured .ft-meta { color: rgba(255, 255, 255, 0.78); font-size: 0.9rem; }
 .featured p { margin: 10px 0 0; line-height: 1.5; color: rgba(255, 255, 255, 0.9); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.featured .btn.line { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
-.featured .btn.line:hover { border-color: #fff; color: #fff; }
+.featured .btn.line { color: #fff; }
+.featured .btn.line:hover { color: #fff; }
 .ft-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 12, 28, 0.6); color: #fff; cursor: pointer; backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.15s; }
 .featured:hover .ft-nav, .ft-nav:focus-visible { opacity: 1; }
 .ft-nav:hover { background: var(--accent); }
