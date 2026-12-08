@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.14.3
+
+- Start: de aflevering bij Verder kijken kreeg per ongeluk de stijl van een aflevering-rij (kader en gecentreerde tekst); nu net als de posters.
+
 ## 0.14.2
 
 - Bibliotheken en gebruikers: Wijzig en Verwijder zijn nu alleen een potlood en een rood prullenbakje.

@@ -401,7 +401,7 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .poster .img.wide { aspect-ratio: 16 / 9; }
 /* Op Start hebben alle kaarten dezelfde hoogte; een aflevering is dan breder dan een poster */
 .homerow .poster .img { height: 225px; aspect-ratio: auto; }
-.homerow .poster.ep { width: 400px; }
+.homerow .poster.epcard { width: 400px; }
 .poster .img { position: relative; }
 .poster .img .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.2); }
 .poster .img .bar div { height: 100%; background: var(--grad); }
