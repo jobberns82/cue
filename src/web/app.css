@@ -227,7 +227,7 @@ td.actions .btn + .btn { margin-left: 6px; }
 .panel > header h3 { flex: 1; }
 .panel .body { padding: 20px; }
 
-.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 80; padding: 10px 16px; background: var(--text); color: var(--bg); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 200; padding: 10px 16px; background: var(--text); color: var(--bg); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); }
 
 /* ---------- Inloggen ---------- */
 
