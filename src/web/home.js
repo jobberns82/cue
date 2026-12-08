@@ -7,19 +7,11 @@ import { showTitle } from './title.js';
 
 // ---------- Pagina: Start ----------
 
-// wide: liggend beeld (16:9), voor de rijen met afleveringen die je verder kijkt. Een aflevering toont haar eigen beeld,
-// een film zijn achtergrond, en kan dat niet dan het gewone beeld.
-export function homeCard(r, wide = false) {
+export function homeCard(r) {
   const label = r.type === 'Episode' ? `${r.seriesName || ''} ${r.season}x${String(r.episode ?? '').padStart(2, '0')}`.trim() : [r.year, r.type === 'Series' ? 'Serie' : ''].filter(Boolean).join(' · ');
-  const own = wide && r.type !== 'Episode' ? 'Backdrop' : 'Primary';
-  const imageId = !wide && r.type === 'Episode' && r.seriesId ? r.seriesId : r.id;
-  const onerror = (e) => {
-    const im = e.target;
-    if (own === 'Backdrop' && !im.dataset.retry) { im.dataset.retry = '1'; im.src = imgUrl(r.id, 'Primary', 500); } else im.remove();
-  };
-  return h('div', { class: `poster${wide ? ' wide' : ''}`, title: r.name, onclick: () => showTitle(r.type === 'Episode' && r.seriesId ? r.seriesId : r.id) },
-    h('div', { class: wide ? 'img wide' : 'img' },
-      h('img', { loading: 'lazy', alt: '', onerror, src: imgUrl(imageId, own, wide ? 500 : 400) }),
+  return h('div', { class: 'poster', title: r.name, onclick: () => showTitle(r.type === 'Episode' && r.seriesId ? r.seriesId : r.id) },
+    h('div', { class: 'img' },
+      h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.type === 'Episode' && r.seriesId ? r.seriesId : r.id, 'Primary', 400) }),
       r.progress != null ? h('div', { class: 'bar' }, h('div', { style: `width:${Math.round(r.progress * 100)}%` })) : null,
       editButton(r)),
     h('div', { class: 't' }, r.name),
@@ -80,7 +72,7 @@ export async function pageHome() {
     content.append(h('div', { class: 'card' }, emptyState('Nog geen bibliotheken. Voeg er een toe om te beginnen.')));
   }
   if (d.featured.length) content.prepend(featuredCarousel(d.featured));
-  content.append(...d.rows.map((r) => h('section', { class: 'homerow' }, h('h2', {}, r.title), h('div', { class: 'dv-strip' }, r.items.map((i) => homeCard(i, !!r.wide))))));
+  content.append(...d.rows.map((r) => h('section', { class: 'homerow' }, h('h2', {}, r.title), h('div', { class: 'dv-strip' }, r.items.map(homeCard)))));
   wrap.append(content);
   return wrap;
 }

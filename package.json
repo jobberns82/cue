@@ -1,6 +1,6 @@
 {
   "name": "iplay",
-  "version": "0.18.4",
+  "version": "0.18.5",
   "description": "iPlay: eigen mediaserver die de Jellyfin-API spreekt, zonder externe pakketten",
   "type": "module",
   "main": "src/server.js",

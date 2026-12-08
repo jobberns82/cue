@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.18.5
+
+- Verder kijken en Volgende aflevering op de startpagina zijn weer staande posters van de serie, zoals in 0.18.2. De liggende kaarten van 0.18.3 zijn teruggedraaid.
+
 ## 0.18.4
 
 - De lijst met afleveringen in de webbeheer gebruikt nu hetzelfde beeld als Verder kijken en de apps (eigen beeld, TMDB-still, achtergrond of poster van de serie, anders een momentopname). De keuze gebeurt op één plek in de server, dus het beeld van een aflevering is overal gelijk.

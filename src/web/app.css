@@ -412,7 +412,6 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 @media (max-width: 760px) { .featured { min-height: 360px; } .featured .ft { padding: 20px 20px 40px; } .ft-nav { opacity: 1; } }
 .homerow h2 { font-size: 1.15rem; margin: 0 0 8px; }
 .homerow .poster { flex: none; width: 150px; cursor: pointer; }
-.homerow .poster.wide { width: 250px; }
 .poster .img.wide { aspect-ratio: 16 / 9; }
 .poster .img { position: relative; }
 .poster .img .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.2); }
@@ -562,7 +561,6 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
   .poster .mark.seen { right: 5px; } .poster .mark.fav { left: 5px; }
   .poster-edit { display: none; }
   .homerow .poster { width: 108px; }
-  .homerow .poster.wide { width: 176px; }
   .dv-strip .poster { width: 100px; }
   .topbar h1 { font-size: 1.1rem; }
   .libcards { grid-auto-columns: minmax(150px, 1fr); gap: 10px; }
