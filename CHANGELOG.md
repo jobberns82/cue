@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.15.4
+
+- Telefoon: de pagina zoomt niet meer vanzelf in. Invoervelden zijn 16 px (iOS zoomt anders in bij het zoeken), dubbeltikken zoomt niet en de breedte blijft vast.
+
 ## 0.15.3
 
 - Telefoon: de titelpagina vult het scherm niet meer op met lege ruimte en een grote poster; Afspelen staat nu hoog op de pagina, niet meer onder de onderbalk.

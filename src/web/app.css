@@ -576,3 +576,10 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
   .toolbar { flex-wrap: nowrap; gap: 8px; }
   .toolbar .grow { min-width: 0; max-width: none; }
 }
+
+/* Telefoon en tablet: geen inzoomen bij tikken of een invoerveld (iOS zoomt in bij tekst kleiner dan 16 px) */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+@media (max-width: 900px) {
+  input, select, textarea { font-size: 16px; }
+  body { overflow-x: hidden; }
+}
