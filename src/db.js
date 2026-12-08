@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS userdata (
   for (const [col, type] of [['overview', 'TEXT'], ['genres', 'TEXT'], ['rating', 'REAL'], ['tmdb_id', 'INTEGER'], ['tmdb_poster', 'TEXT'], ['tmdb_backdrop', 'TEXT'], ['meta_at', 'INTEGER'],
     ['file_name', 'TEXT'], ['disp_name', 'TEXT'], ['disp_sort', 'TEXT'], ['tmdb_title', 'TEXT'], ['tmdb_orig', 'TEXT'],
     ['tmdb_overview', 'TEXT'], ['tmdb_genres', 'TEXT'], ['tmdb_rating', 'REAL'],
-    ['tmdb_json', 'TEXT'], ['extra', 'TEXT'], ['custom_poster', 'TEXT'], ['tmdb_lock', 'INTEGER']]) {
+    ['tmdb_json', 'TEXT'], ['extra', 'TEXT'], ['custom_poster', 'TEXT'], ['custom_backdrop', 'TEXT'], ['custom_logo', 'TEXT'], ['tmdb_lock', 'INTEGER']]) {
     if (!have.has(col)) db.exec(`ALTER TABLE items ADD COLUMN ${col} ${type}`);
   }
   // NFO-bestanden worden niet meer gelezen: de oude kolommen opruimen

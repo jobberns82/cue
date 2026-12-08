@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.8.0
+
+- Nieuw venster "Afbeeldingen wijzigen" met tabs Poster, Wallpaper en Logo. Per soort kies je van TMDB (ook van een andere titel), een eigen bestand of terug naar de standaard.
+- Een eigen logo wordt ook op de titelpagina getoond en is via de API beschikbaar als Logo.
+
 ## 0.7.5
 
 - Seizoenen worden ruimer herkend: mapnamen zoals "Baantjer - Seizoen 3 (1997)", "Seizoen.2", "Saison 1" of alleen "4", en bestandsnamen zoals "Seizoen 3 Aflevering 7" of "Aflevering 12" in een seizoenmap.

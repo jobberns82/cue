@@ -541,6 +541,8 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
     if (!file && (row.type === 'Movie' || row.type === 'Episode')) file = await generateFrame(row);
   } else if (type === 'backdrop' || type === 'art') {
     file = backdropOf(row);
+  } else if (type === 'logo') {
+    file = row.custom_logo;
   }
   if (!file || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Geen afbeelding' });
   // Altijd controleren met een ETag, zodat een gewijzigde poster direct zichtbaar is

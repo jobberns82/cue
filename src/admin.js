@@ -6,7 +6,7 @@ import { db, createUser, setPassword, setSetting, getSetting } from './db.js';
 import { detectIntros, introState, introCounts, introOf } from './intro.js';
 import { libraries, useTmdb, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
-import { cachedImage, getKey, metaState, refreshMetadata, refreshEpisodes, tmdbSearch, identify, tmdbPosters } from './meta.js';
+import { cachedImage, getKey, metaState, refreshMetadata, refreshEpisodes, tmdbSearch, identify, tmdbImages } from './meta.js';
 import { getUserData } from './db.js';
 import { posterOf, backdropOf } from './dto.js';
 import { applyMeta, getTitleMode } from './titles.js';
@@ -335,7 +335,7 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, {
       ...rowOut(r),
       container: r.container, bitrate: r.bitrate, streams: r.streams ? JSON.parse(r.streams) : [],
-      customPoster: !!r.custom_poster, tmdbLocked: !!r.tmdb_lock, tmdbId: r.tmdb_id || null, intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
+      custom: { poster: !!r.custom_poster, backdrop: !!r.custom_backdrop, logo: !!r.custom_logo }, tmdbLocked: !!r.tmdb_lock, tmdbId: r.tmdb_id || null, intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
       seasons: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(r.id).n : null,
       episodes: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Episode' AND series_id = ?").get(r.id).n : null,
       related: related(r, extra),
@@ -401,53 +401,55 @@ export function registerAdmin({ route, send }) {
     }
   });
 
-  // Eigen poster per titel: upload (al verkleind door de browser) of terug naar de standaard
-  A('PUT', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster$/, (c) => {
-    const r = db.prepare('SELECT id, custom_poster FROM items WHERE id = ?').get(c.m[1]);
+  // Afbeeldingen per titel: poster, wallpaper en logo. Eigen bestand of een keuze van TMDB, of terug naar de standaard
+  const IMAGE_KINDS = { poster: ['custom_poster', 'w780'], backdrop: ['custom_backdrop', 'w1280'], logo: ['custom_logo', 'w500'] };
+  const saveImage = (c, kind, make) => {
+    const col = IMAGE_KINDS[kind]?.[0];
+    const r = col && db.prepare(`SELECT id, ${col} AS cur FROM items WHERE id = ?`).get(c.m[1]);
     if (!r) return fail(c, 'Niet gevonden', 404);
+    const dir = path.join(cfg.dataDir, 'posters');
+    fs.mkdirSync(dir, { recursive: true });
+    return make(r, dir, col);
+  };
+  const setImage = (r, col, file) => {
+    if (r.cur) fs.rmSync(r.cur, { force: true });
+    db.prepare(`UPDATE items SET ${col} = ? WHERE id = ?`).run(file, r.id);
+  };
+  A('PUT', /^\/iplay\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)$/, (c) => saveImage(c, c.m[2], (r, dir, col) => {
     const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(c.body.data || ''));
     if (!m) return fail(c, 'Kies een JPEG-, PNG- of WebP-afbeelding');
     const buf = Buffer.from(m[2], 'base64');
-    if (buf.length < 200 || buf.length > 1_800_000) return fail(c, 'De afbeelding is te groot of leeg');
-    const dir = path.join(cfg.dataDir, 'posters');
-    fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, `${r.id}-${Date.now()}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`);
+    if (buf.length < 200 || buf.length > 1_500_000) return fail(c, 'De afbeelding is te groot of leeg');
+    const file = path.join(dir, `${r.id}-${c.m[2]}-${Date.now()}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`);
     fs.writeFileSync(file, buf);
-    if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
-    db.prepare('UPDATE items SET custom_poster = ? WHERE id = ?').run(file, r.id);
+    setImage(r, col, file);
     send(c.res, 200, { ok: true });
-  });
-  A('GET', /^\/iplay\/api\/tmdb-posters$/, async (c) => {
+  }));
+  A('GET', /^\/iplay\/api\/tmdb-images$/, async (c) => {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
     const id = Number(c.q.id);
     if (!Number.isInteger(id) || id < 1) return fail(c, 'Onbekende titel');
     try {
-      send(c.res, 200, { posters: await tmdbPosters(c.q.type, id) });
+      send(c.res, 200, await tmdbImages(c.q.type, id));
     } catch (e) {
       fail(c, e.message, 502);
     }
   });
-  A('POST', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster-tmdb$/, async (c) => {
-    const r = db.prepare('SELECT id, custom_poster FROM items WHERE id = ?').get(c.m[1]);
-    if (!r) return fail(c, 'Niet gevonden', 404);
-    const file = await cachedImage('w780', c.body.path);
-    if (!file) return fail(c, 'Deze poster kon niet worden opgehaald', 502);
-    const dir = path.join(cfg.dataDir, 'posters');
-    fs.mkdirSync(dir, { recursive: true });
-    const dest = path.join(dir, `${r.id}-${Date.now()}${path.extname(file) || '.jpg'}`);
-    fs.copyFileSync(file, dest);
-    if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
-    db.prepare('UPDATE items SET custom_poster = ? WHERE id = ?').run(dest, r.id);
-    send(c.res, 200, { ok: true });
+  A('POST', /^\/iplay\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)\/tmdb$/, async (c) => {
+    const kind = c.m[2];
+    const file = await cachedImage(IMAGE_KINDS[kind][1], c.body.path);
+    if (!file) return fail(c, 'Deze afbeelding kon niet worden opgehaald', 502);
+    saveImage(c, kind, (r, dir, col) => {
+      const dest = path.join(dir, `${r.id}-${kind}-${Date.now()}${path.extname(file) || '.jpg'}`);
+      fs.copyFileSync(file, dest);
+      setImage(r, col, dest);
+      send(c.res, 200, { ok: true });
+    });
   });
-  A('DELETE', /^\/iplay\/api\/item\/([0-9a-f]+)\/poster$/, (c) => {
-    const r = db.prepare('SELECT id, custom_poster FROM items WHERE id = ?').get(c.m[1]);
-    if (!r) return fail(c, 'Niet gevonden', 404);
-    if (r.custom_poster) fs.rmSync(r.custom_poster, { force: true });
-    db.prepare('UPDATE items SET custom_poster = NULL WHERE id = ?').run(r.id);
+  A('DELETE', /^\/iplay\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)$/, (c) => saveImage(c, c.m[2], (r, dir, col) => {
+    setImage(r, col, null);
     send(c.res, 200, { ok: true });
-  });
-
+  }));
   A('GET', /^\/iplay\/api\/tmdb-img$/, async (c) => {
     const file = await cachedImage(c.q.s || 'w185', c.q.p);
     if (!file) return fail(c, 'Geen afbeelding', 404);

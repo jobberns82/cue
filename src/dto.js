@@ -192,7 +192,7 @@ export function itemDto(item, userId, fields = '') {
 
 // Een lokale afbeelding gaat voor; TMDB-afbeeldingen alleen als de bibliotheek online mag
 export const posterOf = (item) => item.custom_poster || item.image_path || (useTmdb(item.library_id) ? item.tmdb_poster : null) || null;
-export const backdropOf = (item) => item.backdrop_path || (useTmdb(item.library_id) ? item.tmdb_backdrop : null) || null;
+export const backdropOf = (item) => item.custom_backdrop || item.backdrop_path || (useTmdb(item.library_id) ? item.tmdb_backdrop : null) || null;
 
 export function libraryDto(lib) {
   return {

@@ -572,8 +572,8 @@ function posterGrid(items, libId) {
 let imgBust = 0;
 const imgUrl = (id, kind, w) => `/Items/${id}/Images/${kind}?maxWidth=${w || 500}&api_key=${encodeURIComponent(state.token)}${imgBust ? '&v=' + imgBust : ''}`;
 
-// Afbeelding kiezen, verkleinen tot maximaal 800 px breed en als JPEG bewaren
-function pickImage() {
+// Afbeelding kiezen en verkleinen (logo's blijven PNG, zodat de transparantie behouden blijft)
+function pickImage({ width, png }) {
   return new Promise((resolve) => {
     const inp = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
     inp.addEventListener('change', () => {
@@ -582,13 +582,13 @@ function pickImage() {
       const url = URL.createObjectURL(f);
       const im = new Image();
       im.onload = () => {
-        const k = Math.min(1, 800 / im.width);
+        const k = Math.min(1, width / im.width);
         const cv = document.createElement('canvas');
         cv.width = Math.round(im.width * k);
         cv.height = Math.round(im.height * k);
         cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
         URL.revokeObjectURL(url);
-        resolve(cv.toDataURL('image/jpeg', 0.9));
+        resolve(cv.toDataURL(png ? 'image/png' : 'image/jpeg', 0.85));
       };
       im.onerror = () => resolve(null);
       im.src = url;
@@ -641,32 +641,62 @@ function fileInfo(r) {
   ];
 }
 
-// Poster kiezen: eerst de posters van TMDB voor deze titel, of zoek een andere titel, of kies een eigen bestand
-function posterDialog(r) {
+// Afbeeldingen van een titel: poster, wallpaper en logo. Kies van TMDB (ook van een andere titel), een eigen bestand of de standaard
+const IMAGE_KINDS = {
+  poster: { tab: 'Poster', width: 800, png: false, none: 'TMDB heeft geen posters voor deze titel.' },
+  backdrop: { tab: 'Wallpaper', width: 1920, png: false, none: 'TMDB heeft geen wallpapers voor deze titel.' },
+  logo: { tab: 'Logo', width: 600, png: true, none: 'TMDB heeft geen logo\'s voor deze titel.' },
+};
+
+function imagesDialog(r, first = 'poster') {
   const type = r.type === 'Series' ? 'tv' : 'movie';
+  let kind = first;
+  let source = r.tmdbId ? { id: r.tmdbId, label: r.name } : null;
+  let cache = null;
+  const tabs = h('div', { class: 'seg', style: 'margin-bottom:14px' });
   const grid = h('div', { class: 'pgrid' });
   const info = h('div', { class: 'hint', style: 'margin:0 0 10px' });
   const q = h('input', { type: 'text', value: r.fileName || r.name, placeholder: 'Zoek een andere titel' });
   const res = h('div', { class: 'idl', style: 'margin-bottom:14px' });
+  const foot = h('div', { style: 'display:contents' });
   let m;
-  const done = () => { imgBust = Date.now(); m.close(); toast('Poster gewijzigd'); render(); };
-  async function loadPosters(id, label) {
-    info.textContent = `Posters van ${label}`;
-    grid.replaceChildren(h('div', { class: 'hint' }, 'Laden…'));
+  const done = () => { imgBust = Date.now(); m.close(); toast(`${IMAGE_KINDS[kind].tab} gewijzigd`); render(); };
+
+  function draw() {
+    tabs.replaceChildren(...Object.entries(IMAGE_KINDS).map(([k, v]) =>
+      h('button', { type: 'button', class: k === kind ? 'on' : '', onclick: () => { kind = k; draw(); } }, v.tab)));
+    grid.className = `pgrid ${kind}`;
+    const list = cache?.[kind];
+    info.textContent = source ? `${IMAGE_KINDS[kind].tab} van ${source.label}` : 'Deze titel is nog niet bij TMDB gevonden. Zoek hierboven de juiste titel.';
+    if (!cache) grid.replaceChildren(...(source ? [h('div', { class: 'hint' }, 'Laden…')] : []));
+    else grid.replaceChildren(...(list.length ? list.map((x) => h('div', { class: 'pp', title: x.lang ? x.lang.toUpperCase() : 'zonder tekst', onclick: async () => {
+      try { await api(`/iplay/api/item/${r.id}/image/${kind}/tmdb`, { method: 'POST', body: { path: x.path } }); done(); } catch (e) { toast(e.message); }
+    } }, h('img', { loading: 'lazy', alt: '', src: tmdbUrl(x.path, kind === 'backdrop' ? 'w500' : 'w342') }), x.lang ? h('span', {}, x.lang.toUpperCase()) : null)) : [h('div', { class: 'hint' }, IMAGE_KINDS[kind].none)]));
+    foot.replaceChildren(...[
+      h('button', { class: 'btn', type: 'button', onclick: async () => {
+        const data = await pickImage(IMAGE_KINDS[kind]);
+        if (!data) return toast('Geen afbeelding gekozen');
+        try { await api(`/iplay/api/item/${r.id}/image/${kind}`, { method: 'PUT', body: { data } }); done(); } catch (e) { toast(e.message); }
+      } }, 'Eigen bestand kiezen…'),
+      r.custom?.[kind] ? h('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/iplay/api/item/${r.id}/image/${kind}`, { method: 'DELETE' }); done(); } }, `Standaard ${IMAGE_KINDS[kind].tab.toLowerCase()}`) : null].filter(Boolean));
+  }
+  async function load() {
+    cache = null;
+    draw();
+    if (!source) return;
     try {
-      const d = await api(`/iplay/api/tmdb-posters?type=${type}&id=${id}`);
-      grid.replaceChildren(...(d.posters.length ? d.posters.map((x) => h('div', { class: 'pp', title: x.lang ? x.lang.toUpperCase() : 'zonder tekst', onclick: async () => {
-        try { await api(`/iplay/api/item/${r.id}/poster-tmdb`, { method: 'POST', body: { path: x.path } }); done(); } catch (e) { toast(e.message); }
-      } }, h('img', { loading: 'lazy', alt: '', src: tmdbUrl(x.path, 'w342') }), x.lang ? h('span', {}, x.lang.toUpperCase()) : null)) : [h('div', { class: 'hint' }, 'TMDB heeft geen posters voor deze titel.')]));
+      cache = await api(`/iplay/api/tmdb-images?type=${type}&id=${source.id}`);
     } catch (e) {
-      grid.replaceChildren(h('div', { class: 'hint' }, e.message));
+      cache = { poster: [], backdrop: [], logo: [] };
+      toast(e.message);
     }
+    draw();
   }
   async function search() {
     res.replaceChildren(h('div', { class: 'hint' }, 'Zoeken…'));
     try {
       const d = await api(`/iplay/api/tmdb-search?type=${type}&q=${encodeURIComponent(q.value)}`);
-      res.replaceChildren(...d.results.slice(0, 6).map((x) => h('div', { class: 'idr', onclick: () => { res.replaceChildren(); loadPosters(x.id, `${x.title}${x.year ? ` (${x.year})` : ''}`); } },
+      res.replaceChildren(...d.results.slice(0, 6).map((x) => h('div', { class: 'idr', onclick: () => { res.replaceChildren(); source = { id: x.id, label: `${x.title}${x.year ? ` (${x.year})` : ''}` }; load(); } },
         h('div', { class: 'idp' }, x.poster ? h('img', { alt: '', src: tmdbUrl(x.poster, 'w92') }) : null),
         h('div', {}, h('b', {}, x.title, x.year ? ` (${x.year})` : ''), x.original && x.original !== x.title ? h('em', {}, x.original) : null))));
     } catch (e) {
@@ -674,22 +704,16 @@ function posterDialog(r) {
     }
   }
   m = modal({
-    title: 'Poster wijzigen',
+    title: 'Afbeeldingen wijzigen',
     wide: true,
     body: h('div', {},
+      tabs,
       h('form', { class: 'idrow', onsubmit: (e) => { e.preventDefault(); search(); } }, q, h('button', { class: 'btn primary', type: 'submit' }, 'Zoek titel')),
       res, info, grid),
-    footer: [
-      h('button', { class: 'btn', type: 'button', onclick: async () => {
-        const data = await pickImage();
-        if (!data) return toast('Geen afbeelding gekozen');
-        try { await api(`/iplay/api/item/${r.id}/poster`, { method: 'PUT', body: { data } }); done(); } catch (e) { toast(e.message); }
-      } }, 'Eigen bestand kiezen…'),
-      r.customPoster ? h('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/iplay/api/item/${r.id}/poster`, { method: 'DELETE' }); done(); } }, 'Standaard poster') : null,
-    ],
+    footer: foot,
   });
-  if (r.tmdbId) loadPosters(r.tmdbId, r.name);
-  else { info.textContent = 'Deze titel is nog niet bij TMDB gevonden. Zoek hierboven de juiste titel.'; search(); }
+  if (source) load();
+  else { draw(); search(); }
 }
 
 // Titel opnieuw identificeren: zoeken bij TMDB en een resultaat kiezen
@@ -761,7 +785,8 @@ async function pageTitle(id) {
   if (r.genres?.length) meta.push(h('span', {}, r.genres.join(', ')));
 
   const title = h('h1', {}, r.name);
-  const logo = x.logo ? h('img', { class: 'dv-logo', alt: r.name, src: tmdbUrl(x.logo, 'w500') }) : null;
+  const logoSrc = r.custom.logo ? imgUrl(r.id, 'Logo', 500) : x.logo ? tmdbUrl(x.logo, 'w500') : null;
+  const logo = logoSrc ? h('img', { class: 'dv-logo', alt: r.name, src: logoSrc }) : null;
   if (logo) logo.addEventListener('error', () => logo.replaceWith(h('h1', {}, r.name)));
 
   const overview = h('p', { class: 'dv-overview' }, r.overview || 'Er is nog geen uitleg beschikbaar.');
@@ -783,7 +808,7 @@ async function pageTitle(id) {
     })(),
     x.trailer ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, '▶ Trailer') : null,
     r.type === 'Movie' || r.type === 'Series' ? h('button', { class: 'btn', type: 'button', onclick: () => identifyDialog(r) }, 'Opnieuw identificeren') : null,
-    h('button', { class: 'btn', type: 'button', onclick: () => posterDialog(r) }, 'Poster wijzigen'),
+    h('button', { class: 'btn', type: 'button', onclick: () => imagesDialog(r) }, 'Afbeeldingen wijzigen'),
     h('button', { class: 'btn', type: 'button', onclick: () => { const d = panel.querySelector('.dv-file'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Bestand en sporen'));
 
   const people = x.cast?.length

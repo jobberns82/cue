@@ -182,16 +182,18 @@ export async function tmdbSearch(type, query, year) {
   }));
 }
 
-// Alle posters die TMDB van een titel heeft, Nederlandse eerst
-export async function tmdbPosters(type, id) {
+// Alle afbeeldingen die TMDB van een titel heeft: posters en logo's met Nederlandse eerst, achtergronden op waardering
+export async function tmdbImages(type, id) {
   const kind = type === 'Series' || type === 'tv' ? 'tv' : 'movie';
   const d = await tmdb(`/${kind}/${id}/images`, { include_image_language: 'nl,en,null' });
   const rank = (l) => (l === 'nl' ? 0 : l === 'en' ? 1 : l == null ? 2 : 3);
-  return (d.posters || [])
-    .filter((x) => /^\/[A-Za-z0-9_-]{5,60}\.(jpg|png)$/.test(x.file_path))
-    .sort((a, b) => rank(a.iso_639_1) - rank(b.iso_639_1) || (b.vote_average || 0) - (a.vote_average || 0))
-    .slice(0, 40)
-    .map((x) => ({ path: x.file_path, lang: x.iso_639_1 || null, w: x.width, h: x.height }));
+  const pick = (list, byLang, max) =>
+    (list || [])
+      .filter((x) => /^\/[A-Za-z0-9_-]{5,60}\.(jpg|png)$/.test(x.file_path))
+      .sort((a, b) => (byLang ? rank(a.iso_639_1) - rank(b.iso_639_1) : 0) || (b.vote_average || 0) - (a.vote_average || 0))
+      .slice(0, max)
+      .map((x) => ({ path: x.file_path, lang: x.iso_639_1 || null, w: x.width, h: x.height }));
+  return { poster: pick(d.posters, true, 40), backdrop: pick(d.backdrops, false, 30), logo: pick(d.logos, true, 30) };
 }
 
 export async function identify(row, tmdbId) {

@@ -237,6 +237,21 @@ try {
   assert.ok(detail.streams.length >= 2);
   ok('itemdetails met sporen');
 
+  // eigen poster, wallpaper en logo per titel
+  const dataUrl = `data:image/jpeg;base64,${fs.readFileSync(jpg).toString('base64')}`;
+  for (const kind of ['poster', 'backdrop', 'logo']) {
+    const put = await api(`/iplay/api/item/${detail.id}/image/${kind}`, { method: 'PUT', body: { data: dataUrl } });
+    assert.equal(put.status, 200, kind);
+  }
+  const custom = await json(`/iplay/api/item/${detail.id}`);
+  assert.deepEqual(custom.custom, { poster: true, backdrop: true, logo: true });
+  assert.equal(custom.hasBackdrop, true);
+  for (const kind of ['Primary', 'Backdrop', 'Logo']) assert.equal((await api(`/Items/${detail.id}/Images/${kind}`)).status, 200, kind);
+  for (const kind of ['poster', 'backdrop', 'logo']) await api(`/iplay/api/item/${detail.id}/image/${kind}`, { method: 'DELETE' });
+  assert.deepEqual((await json(`/iplay/api/item/${detail.id}`)).custom, { poster: false, backdrop: false, logo: false });
+  assert.equal((await api(`/Items/${detail.id}/Images/Logo`)).status, 404);
+  ok('eigen poster, wallpaper en logo');
+
   // bibliotheek aanmaken, dubbele naam, wijzigen, verwijderen
   clip(path.join(media, 'films3', 'Extra Movie (2022)', 'Extra Movie (2022).mp4'));
   const extraPath = path.join(media, 'films3');
