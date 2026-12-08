@@ -192,7 +192,7 @@ export function dataTable(cols, rows, opts = {}) {
     }, c.label, active ? (sort.order === 'desc' ? ' ↓' : ' ↑') : '');
   }));
   const body = rows.map((r) =>
-    h('tr', { class: opts.onRow ? 'click' : '', onclick: opts.onRow ? () => opts.onRow(r) : null },
+    h('tr', { class: opts.onRow ? 'click' : '', 'data-id': opts.rowId ? opts.rowId(r) : null, onclick: opts.onRow ? (ev) => opts.onRow(r, ev) : null },
       cols.map((c) => h('td', { class: [c.num ? 'num' : '', c.cls || ''].join(' ').trim() }, c.render ? c.render(r) : r[c.key] ?? ''))));
   return h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, head), h('tbody', {}, body)));
 }

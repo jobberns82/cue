@@ -3,6 +3,7 @@ import { CERT, api, dataTable, emptyState, fmtBytes, fmtClock, fmtDate, fmtDur, 
 import { editMenu, posterGrid } from './library.js';
 import { openPlayer } from './player.js';
 import { render } from './router.js';
+import { selector } from './select.js';
 
 // Bestandsgegevens en sporen, gebruikt in het detailvenster en in het paneel van afleveringen
 export function fileInfo(r) {
@@ -298,6 +299,10 @@ export function episodesSection(r, data) {
   let active = (seasons.find((s) => s.episodes.some((e) => e.id === data.next)) || seasons.find((s) => s.season > 0) || seasons[0]).season;
   const tabs = h('div', { class: 'ep-tabs' });
   const list = h('div', { class: 'ep-list' });
+  const sel = selector(() => list, (ids, played) => {
+    for (const s of seasons) for (const e of s.episodes) if (ids.includes(e.id)) { e.played = played; if (!played) e.position = 0; }
+    draw();
+  });
   const draw = () => {
     tabs.replaceChildren(seasons.length > 1 ? h('span', { class: 'lbl' }, 'Seizoen') : null, ...seasons.map((s) => h('button', { type: 'button', class: s.season === active ? 'on' : '', onclick: () => { active = s.season; draw(); } }, s.season === 0 ? 'Specials' : String(s.season))),
       (() => {
@@ -308,14 +313,14 @@ export function episodesSection(r, data) {
           for (const e of cur.episodes) { e.played = !all; if (all) e.position = 0; }
           draw();
         } }, icon(all ? 'seen' : 'unseen'));
-      })());
+      })(), sel.toggle);
     const eps = seasons.find((s) => s.season === active).episodes;
     list.replaceChildren(...eps.map((e) => {
       const pct = e.seconds && e.position ? Math.min(100, Math.round((e.position / e.seconds) * 100)) : 0;
       const img = h('img', { loading: 'lazy', alt: '', onerror: (ev) => ev.target.remove(), src: imgUrl(e.id, 'Primary', 400) });
       const q = e.range ? [e.range.h >= 2000 ? '4K' : e.range.h >= 1000 ? '1080p' : e.range.h >= 700 ? '720p' : '', /DOVI/.test(e.range.r || '') ? 'Dolby Vision' : /HDR|HLG/.test(e.range.r || '') ? 'HDR' : ''].filter(Boolean).join(' ') : '';
       const isNext = e.id === data.next;
-      return h('div', { class: `ep${e.played ? ' seen' : ''}${isNext ? ' next' : ''}`, onclick: () => openPlayer(e.id) },
+      return h('div', { class: `ep${e.played ? ' seen' : ''}${isNext ? ' next' : ''}`, 'data-id': e.id, onclick: (ev) => sel.click(ev, () => openPlayer(e.id)) },
         h('div', { class: 'ep-img' }, img, h('div', { class: 'ep-play' }, icon('play')), pct ? h('div', { class: 'bar' }, h('div', { style: `width:${pct}%` })) : null),
         h('div', { class: 'ep-body' },
           h('div', { class: 'ep-head' },
@@ -331,7 +336,7 @@ export function episodesSection(r, data) {
     }));
   };
   draw();
-  return h('section', { class: 'dv-sec' }, h('h2', {}, 'Afleveringen'), tabs, list);
+  return h('section', { class: 'dv-sec' }, h('h2', {}, 'Afleveringen'), tabs, list, sel.bar);
 }
 
 export async function itemPanel(id) {

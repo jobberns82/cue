@@ -1,5 +1,6 @@
 // Pagina: titels van een bibliotheek, zoeken en het account-menu
 import { api, applyTheme, dataTable, emptyState, fmtBytes, fmtDay, fmtDur, fmtRes, h, icon, imgUrl, logout, pageHead, state, tmdbUrl, toast } from './core.js';
+import { selector } from './select.js';
 import { libraryDialog } from './libraries.js';
 import { render } from './router.js';
 import { identifyDialog, imagesDialog, itemPanel, showTitle } from './title.js';
@@ -93,16 +94,19 @@ export async function pageLibrary(libId, seriesId) {
     content.append(panel);
   }
   const card = h('div', { class: 'card' });
+  const sel = selector(() => card, reload);
+  bar.append(sel.toggle);
   if (data.items.length) {
-    card.append(posterView ? posterGrid(data.items) : dataTable(cols, data.items, {
+    card.append(posterView ? posterGrid(data.items, null, sel) : dataTable(cols, data.items, {
+      rowId: (r) => r.id,
       sort: { key: st.sort, order: st.order },
       onSort: setSort,
-      onRow: (r) => (r.type === 'Episode' ? itemPanel(r.id) : showTitle(r.id)),
+      onRow: (r, ev) => sel.click({ currentTarget: ev.currentTarget }, () => (r.type === 'Episode' ? itemPanel(r.id) : showTitle(r.id))),
     }));
   } else {
     card.append(emptyState(state.status.scan.running ? 'Er wordt nog gescand. Titels verschijnen zodra ze zijn ingelezen.' : st.q || st.filter || st.genre || st.decade ? 'Niets gevonden' : 'Nog geen titels in deze bibliotheek'));
   }
-  content.append(card);
+  content.append(card, sel.bar);
   wrap.append(content);
   return wrap;
 }
@@ -220,10 +224,10 @@ export function editButton(r) {
   return h('button', { class: 'poster-edit', type: 'button', title: 'Bewerken', onclick: (ev) => { ev.stopPropagation(); editMenu(ev.currentTarget, r, { withSeen: true }); } }, icon('edit'));
 }
 
-export function posterGrid(items, sub) {
+export function posterGrid(items, sub, sel) {
   const subOf = sub || ((r) => [r.year, r.type === 'Series' ? `${r.children} seizoenen` : fmtRes(r.height)].filter(Boolean).join(' · '));
   return h('div', { class: 'posters' }, items.map((r) =>
-    h('div', { class: 'poster', onclick: () => showTitle(r.id) },
+    h('div', { class: 'poster', 'data-id': r.id, onclick: (ev) => (sel ? sel.click(ev, () => showTitle(r.id)) : showTitle(r.id)) },
       h('div', { class: 'img' },
         h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 400) }),
         r.range && r.range !== 'SDR' ? h('span', { class: 'pill accent badge' }, r.range) : null,

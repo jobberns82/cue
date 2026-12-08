@@ -560,3 +560,15 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
   input, select, textarea { font-size: 16px; }
   body { overflow-x: hidden; }
 }
+
+/* Selecteren: aangeklikte items en de actiebalk onderin */
+.selecting .poster, .selecting tr, .selecting .ep { cursor: pointer; }
+.selecting .poster-edit { display: none; }
+.poster.picked .img { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+tr.picked td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.ep.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); }
+.btn.on { border-color: var(--accent); }
+.selbar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; width: fit-content; margin: 16px auto 0; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.5); }
+.selbar[hidden] { display: none; }
+.selbar b { margin-right: 4px; font-weight: 600; }
+.ep-tabs .btn { border-bottom: 2px solid transparent; }
