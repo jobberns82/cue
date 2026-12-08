@@ -303,7 +303,7 @@ async function pageHome() {
           ? h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(l.posters[i], 'Primary', 200) })
           : h('span', {}))),
         h('div', { class: 'cap' },
-          h('div', {}, h('b', {}, l.name), h('span', {}, l.kind === 'tvshows' ? `${l.series} series, ${l.episodes} afleveringen` : `${l.movies} films`)))))));
+          h('b', {}, l.name))))));
   } else {
     content.append(h('div', { class: 'card' }, emptyState('Nog geen bibliotheken. Voeg er een toe om te beginnen.')));
   }

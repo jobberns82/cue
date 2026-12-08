@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.17.1
+
+- Bibliotheekkaarten op de startpagina tonen alleen nog de naam, zonder aantal. De posters blijven binnen hun vak en lopen niet meer over de titel.
+
 ## 0.17.0
 
 - Bibliotheken krijgen een eigen afbeelding in de apps en in Jellyfin-clients, zoals bij Jellyfin: een collage van de nieuwste posters met de naam van de bibliotheek erdoorheen. Zonder posters is het een effen vlak met de naam. De afbeelding wordt één keer gemaakt en bewaard, en vanzelf vernieuwd als de naam of de posters veranderen.
