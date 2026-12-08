@@ -381,8 +381,8 @@ async function pageLibraries() {
           { label: 'Titels', num: true, render: (l) => (l.kind === 'tvshows' ? `${l.series} series, ${l.episodes} afl.` : l.movies) },
           { label: 'Grootte', num: true, render: (l) => fmtBytes(l.size) },
           { label: '', cls: 'actions', render: (l) => [
-            h('button', { class: 'btn small', onclick: () => libraryDialog(l) }, icon('edit'), 'Wijzig'),
-            h('button', { class: 'btn small danger', onclick: () => deleteLibrary(l) }, icon('trash'), 'Verwijder'),
+            h('button', { class: 'btn small icon', title: 'Wijzig', onclick: () => libraryDialog(l) }, icon('edit')),
+            h('button', { class: 'btn small icon danger', title: 'Verwijder', onclick: () => deleteLibrary(l) }, icon('trash')),
           ] },
         ], libs)
       : emptyState('Nog geen bibliotheken. Klik op Bibliotheek toevoegen om te beginnen.'))));
@@ -1395,8 +1395,8 @@ async function pageUsers() {
       { label: 'Laatst actief', render: (u) => fmtDate(u.lastSeen) },
       { label: '', cls: 'actions', render: (u) => [
         h('button', { class: 'btn small', title: 'Kijkgeschiedenis wissen', onclick: () => clearHistory(u) }, icon('unseen'), 'Wis gezien'),
-        h('button', { class: 'btn small', onclick: () => userDialog(u) }, icon('edit'), 'Wijzig'),
-        u.you ? null : h('button', { class: 'btn small danger', onclick: () => deleteUser(u) }, icon('trash'), 'Verwijder'),
+        h('button', { class: 'btn small icon', title: 'Wijzig', onclick: () => userDialog(u) }, icon('edit')),
+        u.you ? null : h('button', { class: 'btn small icon danger', title: 'Verwijder', onclick: () => deleteUser(u) }, icon('trash')),
       ] },
     ], users))));
   return wrap;

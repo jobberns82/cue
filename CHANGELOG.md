@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.14.2
+
+- Bibliotheken en gebruikers: Wijzig en Verwijder zijn nu alleen een potlood en een rood prullenbakje.
+
 ## 0.14.1
 
 - Start: alle kaarten in de rijen hebben dezelfde hoogte; een aflevering is breder dan een poster.
