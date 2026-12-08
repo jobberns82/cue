@@ -2,6 +2,12 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.7.4
+
+- Titelpagina: de informatie staat onderaan het eerste scherm, zodat er ruimte blijft voor de achtergrond. De acteursrij sluit daar direct op aan; gerelateerd en overige blokken komen pas na scrollen.
+- De regel "Met: ..." is weggehaald, omdat de acteursrij dezelfde namen toont.
+- Gezien-knop bij afleveringen is een rustig icoon (cirkel, met vinkje als gezien).
+
 ## 0.7.3
 
 - Seizoenknoppen bij series zijn rustiger: platte tabs met een streepje onder het gekozen seizoen.

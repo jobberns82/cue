@@ -807,6 +807,7 @@ async function pageTitle(id) {
 
   panel.replaceChildren(
     h('button', { class: 'btn dv-close', onclick: () => history.back() }, '← Terug'),
+    h('div', { class: 'dv-screen' },
     h('div', { class: 'dv-top' },
       r.hasBackdrop ? h('div', { class: 'dv-hero', style: `background-image:url(${imgUrl(r.id, 'Backdrop', 1920)})` }) : null,
       h('div', { class: 'dv-info' },
@@ -818,9 +819,9 @@ async function pageTitle(id) {
           h('div', { class: 'dv-meta' }, meta),
           overview, moreBtn,
           x.directors?.length ? h('div', { class: 'dv-fact' }, h('span', {}, isSeries ? 'Bedenker: ' : 'Regie: '), x.directors.join(', ')) : null,
-          x.cast?.length ? h('div', { class: 'dv-fact' }, h('span', {}, 'Met: '), x.cast.slice(0, 8).map((a) => a.name).join(', '), x.cast.length > 8 ? ',…' : '') : null,
           actions))),
-    ...[epData ? episodesSection(r, epData) : null, people, rel].filter(Boolean),
+    people),
+    ...[epData ? episodesSection(r, epData) : null, rel].filter(Boolean),
     h('section', { class: 'dv-sec' }, h('details', { class: 'dv-file' }, h('summary', {}, 'Bestand en sporen'), fileInfo(r))));
   const wrap = h('div', { class: 'dvpage' }, panel);
   requestAnimationFrame(() => { if (overview.scrollHeight > overview.clientHeight + 2) moreBtn.hidden = false; });
@@ -837,6 +838,8 @@ ICONS.full = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
 ICONS.cc = 'M3 6h18v12H3zM8 10.5h2.2M8 13.5h2.2M13.5 10.5h2.2M13.5 13.5h2.2';
 ICONS.gear = 'M10.46 4.76L10.64 2.30 L13.36 2.30 L13.54 4.76 A7.4 7.4 0 0 1 16.03 5.79L17.90 4.17 L19.83 6.10 L18.21 7.97 A7.4 7.4 0 0 1 19.24 10.46L21.70 10.64 L21.70 13.36 L19.24 13.54 A7.4 7.4 0 0 1 18.21 16.03L19.83 17.90 L17.90 19.83 L16.03 18.21 A7.4 7.4 0 0 1 13.54 19.24L13.36 21.70 L10.64 21.70 L10.46 19.24 A7.4 7.4 0 0 1 7.97 18.21L6.10 19.83 L4.17 17.90 L5.79 16.03 A7.4 7.4 0 0 1 4.76 13.54L2.30 13.36 L2.30 10.64 L4.76 10.46 A7.4 7.4 0 0 1 5.79 7.97L4.17 6.10 L6.10 4.17 L7.97 5.79 A7.4 7.4 0 0 1 10.46 4.76zM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0z';
 ICONS.check = 'M5 12.5l4.5 4.5L19 7.5';
+ICONS.unseen = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z';
+ICONS.seen = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l3 3 5-6';
 ICONS.vol = 'M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11';
 
 function parseVtt(text) {
@@ -1078,12 +1081,12 @@ function episodesSection(r, data) {
             h('b', {}, e.episode != null ? `${e.episode}. ` : '', e.name),
             h('span', { class: 'ep-meta' }, [e.seconds ? `${Math.round(e.seconds / 60)} min` : '', q, e.intro ? 'intro' : ''].filter(Boolean).join(' · '))),
           e.overview ? h('p', {}, e.overview) : null),
-        h('button', { class: 'btn icon small ep-seen', title: e.played ? 'Markeer als niet gezien' : 'Markeer als gezien', onclick: async (ev) => {
+        h('button', { class: `ep-seen${e.played ? ' on' : ''}`, title: e.played ? 'Markeer als niet gezien' : 'Markeer als gezien', onclick: async (ev) => {
           ev.stopPropagation();
           await api(`/UserPlayedItems/${e.id}`, { method: e.played ? 'DELETE' : 'POST' });
           e.played = !e.played; if (!e.played) e.position = 0;
           draw();
-        } }, e.played ? icon('check') : h('span', { class: 'dot' })));
+        } }, icon(e.played ? 'seen' : 'unseen')));
     }));
   };
   draw();
