@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.11.1
+
+- Gelijnde knoppen hebben een dunne rand in het kleurverloop van de gevulde knoppen. De bibliotheekicoontjes zijn alleen nog gelijnd, in dezelfde kleuren.
+
 ## 0.11.0
 
 - Uitgelicht toont nu twaalf titels met pijlen en bolletjes en wisselt vanzelf. Per bibliotheek stel je in of die meedoet.
