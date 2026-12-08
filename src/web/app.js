@@ -116,10 +116,12 @@ async function api(path, opts = {}) {
   return data;
 }
 
-function toast(msg) {
-  const t = h('div', { class: 'toast' }, msg);
+// Melding onderin beeld; klik om te sluiten. Met ms bepaal je hoe lang hij blijft staan.
+function toast(msg, ms = 3000) {
+  document.querySelectorAll('.toast').forEach((x) => x.remove());
+  const t = h('div', { class: 'toast', title: 'Klik om te sluiten', onclick: () => t.remove() }, msg);
   document.body.append(t);
-  setTimeout(() => t.remove(), 3000);
+  setTimeout(() => t.remove(), ms);
 }
 
 function logout() {
@@ -1015,14 +1017,20 @@ async function openPlayer(id) {
       const res = await fetch(video.currentSrc || src(cur()), { headers: { Range: 'bytes=0-0' } });
       if (!res.ok) {
         const msg = await res.json().then((j) => j.Message).catch(() => '');
-        return toast(`Afspelen mislukt: ${msg || 'de server geeft fout ' + res.status}`);
+        return toast(`Afspelen mislukt: ${msg || 'de server geeft fout ' + res.status}`, 20000);
       }
     } catch { /* geen antwoord van de server: doorgaan met omzetten */ }
     const why = video.error ? ` (${video.error.message || 'fout ' + video.error.code})` : '';
-    if (mode === 'transcode') return toast(`Afspelen lukt niet${why}`);
+    if (mode === 'transcode') return toast(`Afspelen lukt niet${why}`, 20000);
     const t = cur();
-    toast(`De browser kan dit niet direct afspelen${why}. Omzetten naar H.264…`);
-    mode = 'transcode';
+    // Eerst alleen opnieuw verpakken (licht), pas daarna de video omzetten naar H.264
+    if (mode === 'direct') {
+      toast(`Het bestand wordt opnieuw verpakt${why}`, 20000);
+      mode = 'remux';
+    } else {
+      toast(`De browser kan de video niet tonen${why}. Omzetten naar H.264…`, 20000);
+      mode = 'transcode';
+    }
     load(t);
   });
   seekBar.addEventListener('input', () => { seeking = true; timeEl.textContent = `${fmtClock(Number(seekBar.value))} / ${fmtClock(total)}`; });
