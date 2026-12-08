@@ -956,7 +956,6 @@ async function openPlayer(id) {
     report('stop');
     loadTok++;
     stopHls();
-    clearInterval(timer);
     document.removeEventListener('keydown', keys);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     video.pause(); video.removeAttribute('src'); video.load();
