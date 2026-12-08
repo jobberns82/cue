@@ -222,7 +222,12 @@ try {
 
   const html = await (await fetch(base + '/')).text();
   assert.match(html, /<title>iPlay<\/title>/);
-  assert.equal((await fetch(base + '/ui/app.js')).status, 200);
+  // Elk onderdeel van de webbeheer (ES-modules) moet te laden zijn
+  for (const f of fs.readdirSync(new URL('../src/web/', import.meta.url)).filter((n) => n.endsWith('.js'))) {
+    const r = await fetch(`${base}/ui/${f}`);
+    assert.equal(r.status, 200, f);
+    assert.match(r.headers.get('content-type'), /javascript/);
+  }
   assert.equal((await fetch(base + '/ui/..%2fserver.js')).status, 404);
   ok('web-UI wordt geserveerd, geen toegang buiten de map');
 

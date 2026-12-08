@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.18.0
+
+- De webbeheer (`src/web/app.js`, 1740 regels) is opgesplitst in veertien ES-modules per onderdeel: `core` (hulpjes, API, dialogen), `nav`, `router`, en een bestand per pagina (`home`, `library`, `title`, `player`, `settings` enzovoort). Gedrag en uiterlijk zijn gelijk gebleven. Gedeelde waarden zoals de afbeelding-vernieuwing zitten nu in `state` in plaats van in losse variabelen. De test controleert dat elk onderdeel geladen kan worden.
+
 ## 0.17.2
 
 Opruimronde voor stabiliteit en netheid, zonder nieuwe functies.
