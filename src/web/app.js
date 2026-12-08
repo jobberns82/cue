@@ -942,7 +942,7 @@ async function openPlayer(id) {
     spinner.classList.remove('hidden');
   }
   function togglePlay() {
-    if (video.paused) video.play(); else video.pause();
+    if (video.paused) video.play().catch(() => {}); else video.pause();
   }
   function fs() {
     if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen?.();
@@ -1009,7 +1009,15 @@ async function openPlayer(id) {
     if (Date.now() - lastSent > 10000) { lastSent = Date.now(); report('progress'); }
   });
   video.addEventListener('ended', () => { if (nextId) { close(true); openPlayer(nextId); } else close(); });
-  video.addEventListener('error', () => {
+  video.addEventListener('error', async () => {
+    // Eerst kijken of de server het bestand wel kan leveren, zodat de echte oorzaak zichtbaar wordt
+    try {
+      const res = await fetch(video.currentSrc || src(cur()), { headers: { Range: 'bytes=0-0' } });
+      if (!res.ok) {
+        const msg = await res.json().then((j) => j.Message).catch(() => '');
+        return toast(`Afspelen mislukt: ${msg || 'de server geeft fout ' + res.status}`);
+      }
+    } catch { /* geen antwoord van de server: doorgaan met omzetten */ }
     if (mode === 'transcode') return toast('Afspelen lukt niet. Dit bestand kan de browser niet tonen.');
     const t = cur();
     toast('De browser kan dit niet direct afspelen. Omzetten naar H.264…');

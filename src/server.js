@@ -462,6 +462,7 @@ function serveFile(c, file, mime) {
   try {
     st = fs.statSync(file);
   } catch {
+    console.warn(`[stream] bestand ontbreekt of is niet leesbaar: ${file}`);
     return send(c.res, 404, { Message: 'Bestand ontbreekt' });
   }
   const range = c.req.headers.range;
