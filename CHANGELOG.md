@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.11.8
+
+- De roze rand van knoppen is weer 1,5 pixel dik.
+
 ## 0.11.7
 
 - De rand van knoppen is roze (uit het logo) en 2 pixel dik.
