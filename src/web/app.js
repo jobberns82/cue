@@ -873,10 +873,7 @@ async function openPlayer(id) {
   const tok = encodeURIComponent(state.token);
   const hevcOk = !!document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L120.B0"');
   const direct = /mp4|mov|m4v|webm/i.test(r.container || '') && (vs?.Codec === 'h264' || (vs?.Codec === 'hevc' && hevcOk)) && audio.every((a) => ['aac', 'mp3', 'opus', 'alac'].includes(a.Codec));
-  // Alleen opnieuw verpakken als de browser de video zelf kan decoderen, anders meteen omzetten
-  const probe = document.createElement('video');
-  const canDecode = { h264: true, hevc: hevcOk, vp9: !!probe.canPlayType('video/mp4; codecs="vp09.00.10.08"'), av1: !!probe.canPlayType('video/mp4; codecs="av01.0.05M.08"') }[vs?.Codec] === true;
-  let mode = direct ? 'direct' : canDecode ? 'remux' : 'transcode';
+  let mode = direct ? 'direct' : 'remux';
   let aIdx = Math.max(0, audio.findIndex((a) => a.IsDefault));
   let base = 0;
   let cues = [];
@@ -912,7 +909,7 @@ async function openPlayer(id) {
     menu);
 
   const cur = () => base + (video.currentTime || 0);
-  const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/iplay/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&api_key=${tok}`);
+  const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/iplay/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&hevc=${hevcOk ? 1 : 0}&api_key=${tok}`);
   // HLS alleen waar het nodig is (Safari en iOS). Chrome en Edge spelen de gewone stream.
   const useHls = !!video.canPlayType('application/vnd.apple.mpegurl') && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   let sid = null;
@@ -925,13 +922,12 @@ async function openPlayer(id) {
       spinner.classList.remove('hidden');
       stopHls();
       try {
-        const d = await api(`/iplay/play/${r.id}/hls`, { method: 'POST', body: { mode, start: Math.floor(start), audio: aIdx } });
+        const d = await api(`/iplay/play/${r.id}/hls`, { method: 'POST', body: { mode, start: Math.floor(start), audio: aIdx, hevc: hevcOk } });
         if (tok2 !== loadTok) return api(`/iplay/play/hls/${d.sid}/stop`, { method: 'POST', body: {} }).catch(() => {});
         sid = d.sid;
         video.src = d.url;
       } catch (e) {
         spinner.classList.add('hidden');
-        if (mode === 'remux') { mode = 'transcode'; toast('Omzetten naar H.264…'); return load(start); }
         return toast(e.message);
       }
       video.play().catch(() => {});
@@ -1015,27 +1011,14 @@ async function openPlayer(id) {
     if (Date.now() - lastSent > 10000) { lastSent = Date.now(); report('progress'); }
   });
   video.addEventListener('ended', () => { if (nextId) { close(true); openPlayer(nextId); } else close(); });
-  video.addEventListener('error', async () => {
-    // Eerst kijken of de server het bestand wel kan leveren, zodat de echte oorzaak zichtbaar wordt
-    try {
-      const res = await fetch(video.currentSrc || src(cur()), { headers: { Range: 'bytes=0-0' } });
-      if (!res.ok) {
-        const msg = await res.json().then((j) => j.Message).catch(() => '');
-        return toast(`Afspelen mislukt: ${msg || 'de server geeft fout ' + res.status}`, 20000);
-      }
-    } catch { /* geen antwoord van de server: doorgaan met omzetten */ }
+  video.addEventListener('error', () => {
     const why = video.error ? ` (${video.error.message || 'fout ' + video.error.code})` : '';
-    if (mode === 'transcode') return toast(`Afspelen lukt niet${why}`, 20000);
-    const t = cur();
-    // Eerst alleen opnieuw verpakken (licht), pas daarna de video omzetten naar H.264
+    // Lukt het bestand niet rechtstreeks, dan laat de server het omzetten voor de browser
     if (mode === 'direct') {
-      toast(`Het bestand wordt opnieuw verpakt${why}`, 20000);
       mode = 'remux';
-    } else {
-      toast(`De browser kan de video niet tonen${why}. Omzetten naar H.264…`, 20000);
-      mode = 'transcode';
+      return load(cur());
     }
-    load(t);
+    toast(`Afspelen lukt niet${why}`, 20000);
   });
   seekBar.addEventListener('input', () => { seeking = true; timeEl.textContent = `${fmtClock(Number(seekBar.value))} / ${fmtClock(total)}`; });
   seekBar.addEventListener('change', () => { seeking = false; seek(Number(seekBar.value)); });

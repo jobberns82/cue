@@ -22,7 +22,8 @@ function itemStreams(row) {
   return row.streams ? JSON.parse(row.streams) : [];
 }
 
-export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false } = {}) {
+// De video wordt gekopieerd als de browser hem kan afspelen (H.264, of HEVC als de browser dat meldt), anders omgezet naar H.264.
+export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false, hevc = false } = {}) {
   const streams = itemStreams(row);
   const v = streams.find((s) => s.Type === 'Video');
   const auds = streams.filter((s) => s.Type === 'Audio');
@@ -34,7 +35,8 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   if (a) args.push('-map', `0:a:${Math.max(0, auds.indexOf(a))}`);
   args.push('-sn', '-dn');
   const hdr = v && v.VideoRangeType && v.VideoRangeType !== 'SDR';
-  if (mode === 'transcode' || (mode === 'remux' && v && !['h264', 'hevc'].includes(v.Codec))) {
+  const copy = mode !== 'transcode' && v && (v.Codec === 'h264' || (v.Codec === 'hevc' && hevc));
+  if (!copy) {
     const filters = [];
     if (hdr && hasZscale) filters.push('zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv');
     filters.push("scale='min(1920,iw)':-2", 'format=yuv420p');
@@ -81,7 +83,7 @@ export function registerPlay({ route, send }) {
     const sid = crypto.randomBytes(16).toString('hex');
     const dir = path.join(HLS_ROOT, sid);
     fs.mkdirSync(dir, { recursive: true });
-    const args = buildArgs(row, { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true });
+    const args = buildArgs(row, { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true, hevc: !!c.body.hevc });
     const ff = spawn('ffmpeg', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
     let err = '';
     ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
@@ -118,7 +120,7 @@ export function registerPlay({ route, send }) {
     const row = db.prepare('SELECT * FROM items WHERE id = ?').get(normId(c.m[1]));
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.q.mode === 'transcode' ? 'transcode' : 'remux';
-    const args = buildArgs(row, { mode, start: Math.max(0, Number(c.q.start) || 0), audio: Number(c.q.audio) || 0 });
+    const args = buildArgs(row, { mode, start: Math.max(0, Number(c.q.start) || 0), audio: Number(c.q.audio) || 0, hevc: c.q.hevc === '1' });
     const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let started = false;
     let err = '';

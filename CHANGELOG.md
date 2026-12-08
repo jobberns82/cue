@@ -2,6 +2,9 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.6.7
+- Speler vereenvoudigd: de browser meldt of hij HEVC aankan en de server kiest zelf of de video wordt gekopieerd of omgezet. Geen proefrondes en omwegen meer in de speler. Lukt direct afspelen niet, dan zet de server het om.
+
 ## 0.6.6
 - Speler: bestanden met een video die de browser niet kan decoderen (zoals oudere MPEG-4) worden meteen omgezet, in plaats van eerst een mislukte poging.
 - Speler: Chrome en Edge gebruiken de gewone stream. HLS blijft alleen voor Safari en iOS.
