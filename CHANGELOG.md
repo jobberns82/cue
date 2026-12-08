@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.15.2
+
+- Iconen: favicon alleen met het play-driehoekje (transparant), Apple-touch-icon (180 px), app-iconen van 192, 512 en 1024 px en een manifest, zodat de site op het beginscherm van een iPhone een nette app wordt.
+
 ## 0.15.1
 
 - Bibliotheek: de filters (niet gekeken, genres, jaartallen) zitten achter één knop Filters naast het zoekveld; de knop toont hoeveel er actief zijn.
