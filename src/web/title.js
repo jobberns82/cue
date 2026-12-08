@@ -68,22 +68,22 @@ export function imagesDialog(r, first = 'poster') {
     info.textContent = source ? `${IMAGE_KINDS[kind].tab} van ${source.label}` : 'Deze titel is nog niet bij TMDB gevonden. Zoek hierboven de juiste titel.';
     if (!cache) grid.replaceChildren(...(source ? [h('div', { class: 'hint' }, 'Laden…')] : []));
     else grid.replaceChildren(...(list.length ? list.map((x) => h('div', { class: 'pp', title: x.lang ? x.lang.toUpperCase() : 'zonder tekst', onclick: async () => {
-      try { await api(`/iplay/api/item/${r.id}/image/${kind}/tmdb`, { method: 'POST', body: { path: x.path } }); done(); } catch (e) { toast(e.message); }
+      try { await api(`/cue/api/item/${r.id}/image/${kind}/tmdb`, { method: 'POST', body: { path: x.path } }); done(); } catch (e) { toast(e.message); }
     } }, h('img', { loading: 'lazy', alt: '', src: tmdbUrl(x.path, kind === 'backdrop' ? 'w500' : 'w342') }), x.lang ? h('span', {}, x.lang.toUpperCase()) : null)) : [h('div', { class: 'hint' }, IMAGE_KINDS[kind].none)]));
     foot.replaceChildren(...[
       h('button', { class: 'btn', type: 'button', onclick: async () => {
         const data = await pickImage(IMAGE_KINDS[kind]);
         if (!data) return toast('Geen afbeelding gekozen');
-        try { await api(`/iplay/api/item/${r.id}/image/${kind}`, { method: 'PUT', body: { data } }); done(); } catch (e) { toast(e.message); }
+        try { await api(`/cue/api/item/${r.id}/image/${kind}`, { method: 'PUT', body: { data } }); done(); } catch (e) { toast(e.message); }
       } }, 'Eigen bestand kiezen…'),
-      r.custom?.[kind] ? h('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/iplay/api/item/${r.id}/image/${kind}`, { method: 'DELETE' }); done(); } }, `Standaard ${IMAGE_KINDS[kind].tab.toLowerCase()}`) : null].filter(Boolean));
+      r.custom?.[kind] ? h('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/cue/api/item/${r.id}/image/${kind}`, { method: 'DELETE' }); done(); } }, `Standaard ${IMAGE_KINDS[kind].tab.toLowerCase()}`) : null].filter(Boolean));
   }
   async function load() {
     cache = null;
     draw();
     if (!source) return;
     try {
-      cache = await api(`/iplay/api/tmdb-images?type=${type}&id=${source.id}`);
+      cache = await api(`/cue/api/tmdb-images?type=${type}&id=${source.id}`);
     } catch (e) {
       cache = { poster: [], backdrop: [], logo: [] };
       toast(e.message);
@@ -93,7 +93,7 @@ export function imagesDialog(r, first = 'poster') {
   async function search() {
     res.replaceChildren(h('div', { class: 'hint' }, 'Zoeken…'));
     try {
-      const d = await api(`/iplay/api/tmdb-search?type=${type}&q=${encodeURIComponent(q.value)}`);
+      const d = await api(`/cue/api/tmdb-search?type=${type}&q=${encodeURIComponent(q.value)}`);
       res.replaceChildren(...d.results.slice(0, 6).map((x) => h('div', { class: 'idr', onclick: () => { res.replaceChildren(); source = { id: x.id, label: `${x.title}${x.year ? ` (${x.year})` : ''}` }; load(); } },
         h('div', { class: 'idp' }, x.poster ? h('img', { alt: '', src: tmdbUrl(x.poster, 'w92') }) : null),
         h('div', {}, h('b', {}, x.title, x.year ? ` (${x.year})` : ''), x.original && x.original !== x.title ? h('em', {}, x.original) : null))));
@@ -127,16 +127,16 @@ export function identifyDialog(r) {
       h('div', { class: 'hint', style: 'margin-bottom:12px' }, `Zoek de juiste ${isSeries ? 'serie' : 'film'} bij TMDB. Je keuze wordt vastgezet, zodat een volgende scan hem niet weer verandert.`),
       h('form', { class: 'idrow', onsubmit: (e) => { e.preventDefault(); search(); } }, q, yr, h('button', { class: 'btn primary', type: 'submit' }, 'Zoeken')),
       out,
-      r.tmdbLocked ? h('button', { class: 'btn', style: 'margin-top:12px', type: 'button', onclick: async () => { await api(`/iplay/api/item/${r.id}/identify`, { method: 'POST', body: { auto: true } }); m.close(); toast('Weer automatisch zoeken'); render(); } }, 'Weer automatisch laten zoeken') : null),
+      r.tmdbLocked ? h('button', { class: 'btn', style: 'margin-top:12px', type: 'button', onclick: async () => { await api(`/cue/api/item/${r.id}/identify`, { method: 'POST', body: { auto: true } }); m.close(); toast('Weer automatisch zoeken'); render(); } }, 'Weer automatisch laten zoeken') : null),
   });
   async function search() {
     out.replaceChildren(h('div', { class: 'hint' }, 'Zoeken…'));
     try {
-      const d = await api(`/iplay/api/tmdb-search?type=${isSeries ? 'tv' : 'movie'}&q=${encodeURIComponent(q.value)}${yr.value ? `&year=${encodeURIComponent(yr.value)}` : ''}`);
+      const d = await api(`/cue/api/tmdb-search?type=${isSeries ? 'tv' : 'movie'}&q=${encodeURIComponent(q.value)}${yr.value ? `&year=${encodeURIComponent(yr.value)}` : ''}`);
       out.replaceChildren(...(d.results.length ? d.results.map((x) => h('div', { class: `idr${x.id === r.tmdbId ? ' cur' : ''}`, onclick: async () => {
         out.replaceChildren(h('div', { class: 'hint' }, 'Gegevens ophalen…'));
         try {
-          await api(`/iplay/api/item/${r.id}/identify`, { method: 'POST', body: { tmdbId: x.id } });
+          await api(`/cue/api/item/${r.id}/identify`, { method: 'POST', body: { tmdbId: x.id } });
           state.imgBust = Date.now();
           m.close();
           toast('Titel gekoppeld');
@@ -180,8 +180,8 @@ export function ambientTint(el, url) {
 }
 
 export async function pageTitle(id) {
-  const r = await api(`/iplay/api/item/${id}`);
-  const epData = r.type === 'Series' ? await api(`/iplay/api/series/${r.id}/episodes`).catch(() => null) : null;
+  const r = await api(`/cue/api/item/${id}`);
+  const epData = r.type === 'Series' ? await api(`/cue/api/series/${r.id}/episodes`).catch(() => null) : null;
   const x = r.extra || {};
   const panel = h('div', { class: 'dv' });
   ambientTint(panel, imgUrl(r.id, 'Primary', 60));
@@ -284,7 +284,7 @@ export async function pageTitle(id) {
 // ---------- Pagina: Acteur ----------
 
 export async function pagePerson(id, name) {
-  const d = await api(`/iplay/api/person?id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`);
+  const d = await api(`/cue/api/person?id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`);
   const face = d.photo ? h('img', { class: 'person-photo', alt: '', src: tmdbUrl(d.photo, 'w185') }) : null;
   const wrap = h('div', {}, pageHead(d.name, `${d.items.length} ${d.items.length === 1 ? 'titel' : 'titels'} in je bibliotheek`, h('button', { class: 'btn', onclick: () => history.back() }, '← Terug')));
   wrap.append(h('div', { class: 'content' }, face,
@@ -340,7 +340,7 @@ export function episodesSection(r, data) {
 }
 
 export async function itemPanel(id) {
-  const r = await api(`/iplay/api/item/${id}`);
+  const r = await api(`/cue/api/item/${id}`);
   const close = () => wrapEl.remove();
   const wrapEl = h('div', { class: 'panel-wrap', onmousedown: (e) => e.target === wrapEl && close() },
     h('div', { class: 'panel' },

@@ -1,12 +1,12 @@
 services:
-  iplay:
-    image: ghcr.io/jobberns82/iplay:latest
-    container_name: iplay
+  cue:
+    image: ghcr.io/jobberns82/cue:latest
+    container_name: cue
     restart: unless-stopped
     ports:
       - "7097:8096"
     environment:
-      SERVER_NAME: iPlay
+      SERVER_NAME: CUE
       ADMIN_USER: jobb82
       ADMIN_PASSWORD: kies-een-wachtwoord
       SCAN_INTERVAL_MIN: "30"
@@ -14,6 +14,6 @@ services:
     devices:
       - /dev/dri:/dev/dri
     volumes:
-      - /DATA/AppData/iplay:/data
+      - /DATA/AppData/cue:/data
       # Alle schijven, alleen lezen. In het beheerscherm kies je hieruit je mappen.
       - /media:/media:ro

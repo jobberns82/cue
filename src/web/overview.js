@@ -58,7 +58,7 @@ export async function pageOverview() {
 
 export async function startScan() {
   try {
-    await api('/iplay/api/scan', { method: 'POST' });
+    await api('/cue/api/scan', { method: 'POST' });
     toast('Scan gestart');
     await refreshStatus();
     render(true);

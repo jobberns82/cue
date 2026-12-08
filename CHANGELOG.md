@@ -2,6 +2,16 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.2.0
+
+Nieuwe naam: iPlay heet nu CUE.
+
+- Nieuw logo: het woordmerk linksboven en op het inlogscherm, de C met play-knop als app-icoon, favicon en icoon voor het beginscherm
+- Server, beheer, README, Docker-image (`ghcr.io/jobberns82/cue`) en containernaam gebruiken de nieuwe naam
+- Aanroepen van het beheer staan nu onder `/cue/api/` en `/cue/play/`; de Jellyfin-aanroepen voor clients veranderen niet
+- Een bestaande database `iplay.db` wordt bij de eerste start één keer hernoemd naar `cue.db`; back-ups van vóór de naamswijziging blijven terug te zetten
+- In de browser moet je eenmalig opnieuw inloggen en de weergavekeuze (posters of tabel) opnieuw kiezen
+
 ## 1.1.0
 
 - Selecteren: in een bibliotheek (posters en tabel) en bij de afleveringen van een serie kun je meerdere titels aanklikken en samen als gezien of niet gezien markeren, met Alles en Klaar in een balk onderin

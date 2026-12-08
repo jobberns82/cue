@@ -101,7 +101,7 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
 }
 
 // HLS-sessies voor Safari en iOS: die kunnen een doorlopende MP4-stroom niet afspelen, HLS wel
-const HLS_ROOT = path.join(os.tmpdir(), 'iplay-hls');
+const HLS_ROOT = path.join(os.tmpdir(), 'cue-hls');
 const sessions = new Map();
 fs.rmSync(HLS_ROOT, { recursive: true, force: true });
 fs.mkdirSync(HLS_ROOT, { recursive: true });
@@ -116,7 +116,7 @@ function stopSession(sid) {
 }
 
 export function registerPlay({ route, send }) {
-  route('POST', /^\/iplay\/play\/([0-9a-f]+)\/hls$/, async (c) => {
+  route('POST', /^\/cue\/play\/([0-9a-f]+)\/hls$/, async (c) => {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     ensureSubs(row);
@@ -158,11 +158,11 @@ export function registerPlay({ route, send }) {
       stopSession(sid);
       return send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' });
     }
-    send(c.res, 200, { sid, url: `/iplay/play/hls/${sid}/index.m3u8` });
+    send(c.res, 200, { sid, url: `/cue/play/hls/${sid}/index.m3u8` });
   });
-  route('POST', /^\/iplay\/play\/hls\/([0-9a-f]{32})\/stop$/, (c) => { stopSession(c.m[1]); send(c.res, 204, ''); });
+  route('POST', /^\/cue\/play\/hls\/([0-9a-f]{32})\/stop$/, (c) => { stopSession(c.m[1]); send(c.res, 204, ''); });
   // De sessie-id is het geheim; Safari stuurt bij segmenten geen token mee
-  route('GET', /^\/iplay\/play\/hls\/([0-9a-f]{32})\/([\w.-]+)$/, (c) => {
+  route('GET', /^\/cue\/play\/hls\/([0-9a-f]{32})\/([\w.-]+)$/, (c) => {
     const ss = sessions.get(c.m[1]);
     if (!ss) return send(c.res, 404, { Message: 'Sessie verlopen' });
     ss.seen = Date.now();
@@ -174,7 +174,7 @@ export function registerPlay({ route, send }) {
     fs.createReadStream(file).pipe(c.res);
   }, { auth: false });
 
-  route('GET', /^\/iplay\/play\/([0-9a-f]+)\/stream$/, (c) => {
+  route('GET', /^\/cue\/play\/([0-9a-f]+)\/stream$/, (c) => {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.q.mode === 'transcode' ? 'transcode' : 'remux';
@@ -213,7 +213,7 @@ export function registerPlay({ route, send }) {
   });
 
   // Ondertitel als WebVTT (tekstondertitels uit het bestand of ernaast)
-  route('GET', /^\/iplay\/play\/([0-9a-f]+)\/sub\/(\d+)$/, async (c) => {
+  route('GET', /^\/cue\/play\/([0-9a-f]+)\/sub\/(\d+)$/, async (c) => {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const sub = allStreams(row).filter((s) => s.Type === 'Subtitle')[Number(c.m[2])];

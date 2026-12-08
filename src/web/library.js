@@ -21,13 +21,13 @@ export async function pageLibrary(libId, seriesId) {
   if (filterable) for (const k of ['filter', 'genre', 'decade']) if (st[k]) params.set(k, st[k]);
   let seriesFilter = null;
   if (seriesId) {
-    seriesFilter = await api(`/iplay/api/item/${seriesId}`);
+    seriesFilter = await api(`/cue/api/item/${seriesId}`);
     params.set('seriesid', seriesId);
     if (st.sort === 'name') params.set('sort', 'episode');
   }
   const [data, facets] = await Promise.all([
-    api(`/iplay/api/items?${params}`),
-    filterable ? api(`/iplay/api/facets?library=${libId}&type=${st.type}`) : null,
+    api(`/cue/api/items?${params}`),
+    filterable ? api(`/cue/api/facets?library=${libId}&type=${st.type}`) : null,
   ]);
 
   const reload = () => render(true);
@@ -60,7 +60,7 @@ export async function pageLibrary(libId, seriesId) {
   }
   cols.push({ label: 'Toegevoegd', sort: 'added', render: (r) => fmtDay(r.added) });
 
-  const posterView = (localStorage.getItem('iplay_view') || 'posters') === 'posters' && st.type !== 'Episode';
+  const posterView = (localStorage.getItem('cue_view') || 'posters') === 'posters' && st.type !== 'Episode';
   const search = h('input', { type: 'search', placeholder: 'Zoeken op titel', value: st.q, onkeydown: (e) => {
     if (e.key === 'Enter') { st.q = e.target.value; reload(); }
   } });
@@ -77,7 +77,7 @@ export async function pageLibrary(libId, seriesId) {
   }
   if (st.type !== 'Episode') {
     bar.append(h('div', { class: 'seg viewseg' }, [['posters', 'Posters'], ['table', 'Tabel']].map(([v, label]) =>
-      h('button', { class: (posterView ? 'posters' : 'table') === v ? 'on' : '', onclick: () => { localStorage.setItem('iplay_view', v); reload(); } }, label))));
+      h('button', { class: (posterView ? 'posters' : 'table') === v ? 'on' : '', onclick: () => { localStorage.setItem('cue_view', v); reload(); } }, label))));
   }
   content.append(bar);
   if (facets && (facets.genres.length || facets.decades.length)) {
@@ -117,7 +117,7 @@ export async function editMenu(anchor, r, { withSeen = false } = {}) {
   const box = anchor.getBoundingClientRect();
   let full = r;
   if (!r.streams) {
-    try { full = await api(`/iplay/api/item/${r.id}`); } catch (e) { return toast(e.message); }
+    try { full = await api(`/cue/api/item/${r.id}`); } catch (e) { return toast(e.message); }
   }
   const played = !!full.resume?.played;
   const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
@@ -184,7 +184,7 @@ export function searchDialog() {
     if (q.length < 2) return draw({ items: [], people: [] }, q);
     const mine = ++seq;
     timer = setTimeout(async () => {
-      try { const d = await api(`/iplay/api/search?q=${encodeURIComponent(q)}`); if (mine === seq) draw(d, q); } catch (e) { toast(e.message); }
+      try { const d = await api(`/cue/api/search?q=${encodeURIComponent(q)}`); if (mine === seq) draw(d, q); } catch (e) { toast(e.message); }
     }, 180);
   });
   const wrap = h('div', { class: 'sdlg', onmousedown: (e) => e.target === wrap && close() },
@@ -210,7 +210,7 @@ export function accountMenu(anchor) {
   const item = (label, name, fn) => h('button', { type: 'button', onclick: () => { close(); fn(); } }, icon(name), label);
   const pop = h('div', { class: 'pop' },
     h('div', { class: 'pop-who' }, h('b', {}, state.user?.Name || ''), h('span', {}, state.user?.Policy?.IsAdministrator ? 'Beheerder' : 'Gebruiker')),
-    item(theme === 'dark' ? 'Lichte modus' : 'Donkere modus', theme === 'dark' ? 'sun' : 'moon', () => { localStorage.setItem('iplay_theme', theme === 'dark' ? 'light' : 'dark'); applyTheme(); render(); }),
+    item(theme === 'dark' ? 'Lichte modus' : 'Donkere modus', theme === 'dark' ? 'sun' : 'moon', () => { localStorage.setItem('cue_theme', theme === 'dark' ? 'light' : 'dark'); applyTheme(); render(); }),
     item('Uitloggen', 'logout', logout));
   pop.style.left = `${Math.max(8, Math.min(box.right - 210, window.innerWidth - 230))}px`;
   pop.style.top = `${box.bottom + 6}px`;

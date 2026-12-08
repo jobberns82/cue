@@ -1,7 +1,7 @@
 /* Rustige scrollbalken overal, in de kleuren van het thema */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent; }
 
-/* iPlay beheer-UI. Zelfde stijl als Jellyskin: vlak, zakelijk, Jellyfin-kleuren. */
+/* CUE beheer-UI. Zelfde stijl als Jellyskin: vlak, zakelijk, Jellyfin-kleuren. */
 
 :root {
   color-scheme: light dark;
@@ -76,9 +76,9 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .sidebar::before { content: ""; height: 3px; background: var(--grad-h); flex: none; }
 
 .brand { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px; }
-.brand img { width: 32px; height: 32px; }
-.brand .name { font-size: 1.15rem; font-weight: 700; line-height: 1.1; }
-.brand .ver { font-size: 0.75rem; color: var(--muted); }
+.brand .wordmark { display: block; height: 30px; width: auto; }
+.brand .ver { margin-top: 4px; font-size: 0.75rem; color: var(--muted); }
+.login .brand .wordmark { height: 44px; }
 
 .nav { flex: 1; overflow-y: auto; padding: 4px 8px 16px; }
 .nav h4 {
@@ -384,7 +384,7 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .libcard .cap .ic { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; position: relative; flex: none; }
 .libcard .cap .ic::before { content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: var(--grad); pointer-events: none;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.libcard .cap .ic .ico svg { stroke: url(#iplay-grad); }
+.libcard .cap .ic .ico svg { stroke: url(#cue-grad); }
 .libcard .cap b { display: block; font-size: 1.1rem; }
 .homerow { margin-bottom: 8px; }
 .homerow h2 { font-size: 1.15rem; margin: 0 0 8px; }

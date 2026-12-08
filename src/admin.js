@@ -1,4 +1,4 @@
-// Beheer-API voor de web-UI, alles onder /iplay/api/ en alleen voor beheerders
+// Beheer-API voor de web-UI, alles onder /cue/api/ en alleen voor beheerders
 import { allStreams } from './subs.js';
 import { buildTrickplay, trickplayState, trickplayCounts } from './trickplay.js';
 import fs from 'node:fs';
@@ -35,7 +35,7 @@ export function registerAdmin({ route, send }) {
 
   // ---------- Status ----------
 
-  A('GET', /^\/iplay\/api\/status$/, (c) => {
+  A('GET', /^\/cue\/api\/status$/, (c) => {
     const count = (type) => db.prepare('SELECT COUNT(*) AS n FROM items WHERE type = ?').get(type).n;
     const totals = db.prepare("SELECT COALESCE(SUM(size),0) AS size, COALESCE(SUM(runtime_ticks),0) AS ticks FROM items WHERE type IN ('Movie','Episode')").get();
     const libs = libraries.map((l) => {
@@ -65,12 +65,12 @@ export function registerAdmin({ route, send }) {
     });
   });
 
-  A('POST', /^\/iplay\/api\/scan$/, (c) => {
+  A('POST', /^\/cue\/api\/scan$/, (c) => {
     requestScan();
     send(c.res, 200, { started: true });
   });
 
-  A('GET', /^\/iplay\/api\/log$/, (c) => {
+  A('GET', /^\/cue\/api\/log$/, (c) => {
     const level = c.q.level;
     const lines = level ? logLines.filter((l) => l.level === level) : logLines;
     send(c.res, 200, lines.slice(-300));
@@ -78,13 +78,13 @@ export function registerAdmin({ route, send }) {
 
   // ---------- Mapkiezer ----------
 
-  A('GET', /^\/iplay\/api\/fs$/, (c) => {
+  A('GET', /^\/cue\/api\/fs$/, (c) => {
     if (!c.q.path) {
       if (roots.length === 1) c.q.path = roots[0];
       else return send(c.res, 200, { path: '', parent: null, dirs: roots.map((r) => ({ name: r, path: r })), videos: 0 });
     }
     const p = path.resolve(c.q.path);
-    if (!inRoots(p)) return fail(c, 'Deze map valt buiten het bereik van iPlay', 403);
+    if (!inRoots(p)) return fail(c, 'Deze map valt buiten het bereik van CUE', 403);
     let entries;
     try {
       entries = fs.readdirSync(p, { withFileTypes: true });
@@ -132,7 +132,7 @@ export function registerAdmin({ route, send }) {
       }
       if (!ok) return { error: `Map bestaat niet: ${p}` };
       // Bestaande mappen mogen blijven, ook als ze buiten het bladerbereik vallen (bijvoorbeeld uit LIBRARIES)
-      if (!inRoots(p) && !existing?.paths.includes(p)) return { error: `Map valt buiten het bereik van iPlay: ${p}` };
+      if (!inRoots(p) && !existing?.paths.includes(p)) return { error: `Map valt buiten het bereik van CUE: ${p}` };
       // Een map mag maar in één bibliotheek zitten, anders raken de titels door elkaar
       for (const other of libraries) {
         if (other.id === selfId) continue;
@@ -151,7 +151,7 @@ export function registerAdmin({ route, send }) {
     return { name, kind, paths: clean, meta, titleMode };
   }
 
-  A('POST', /^\/iplay\/api\/libraries$/, (c) => {
+  A('POST', /^\/cue\/api\/libraries$/, (c) => {
     const wanted = String(c.body.name || '').trim();
     if (wanted && db.prepare('SELECT 1 FROM libraries WHERE name = ?').get(wanted)) return fail(c, 'Er is al een bibliotheek met deze naam', 409);
     const v = validateLibrary(c.body);
@@ -159,12 +159,12 @@ export function registerAdmin({ route, send }) {
     const id = md5('library:' + v.name);
     db.prepare('INSERT INTO libraries (id,name,kind,paths,created,meta,title_mode) VALUES (?,?,?,?,?,?,?)').run(id, v.name, v.kind, JSON.stringify(v.paths), Date.now(), v.meta, v.titleMode);
     loadLibraries();
-    console.log(`[iplay] Bibliotheek aangemaakt: ${v.name}`);
+    console.log(`[cue] Bibliotheek aangemaakt: ${v.name}`);
     requestScan();
     send(c.res, 201, { id });
   });
 
-  A('PUT', /^\/iplay\/api\/libraries\/([0-9a-f]+)$/, (c) => {
+  A('PUT', /^\/cue\/api\/libraries\/([0-9a-f]+)$/, (c) => {
     const id = normId(c.m[1]);
     const row = db.prepare('SELECT * FROM libraries WHERE id = ?').get(id);
     if (!row) return fail(c, 'Bibliotheek niet gevonden', 404);
@@ -185,14 +185,14 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, { id });
   });
 
-  A('DELETE', /^\/iplay\/api\/libraries\/([0-9a-f]+)$/, (c) => {
+  A('DELETE', /^\/cue\/api\/libraries\/([0-9a-f]+)$/, (c) => {
     const id = normId(c.m[1]);
     const row = db.prepare('SELECT name FROM libraries WHERE id = ?').get(id);
     if (!row) return fail(c, 'Bibliotheek niet gevonden', 404);
     db.prepare('DELETE FROM items WHERE library_id = ?').run(id);
     db.prepare('DELETE FROM libraries WHERE id = ?').run(id);
     loadLibraries();
-    console.log(`[iplay] Bibliotheek verwijderd: ${row.name} (de bestanden zelf blijven staan)`);
+    console.log(`[cue] Bibliotheek verwijderd: ${row.name} (de bestanden zelf blijven staan)`);
     send(c.res, 204, '');
   });
 
@@ -230,7 +230,7 @@ export function registerAdmin({ route, send }) {
     };
   }
 
-  A('GET', /^\/iplay\/api\/items$/, (c) => {
+  A('GET', /^\/cue\/api\/items$/, (c) => {
     const where = [];
     const args = [];
     const lib = normId(c.q.library);
@@ -294,7 +294,7 @@ export function registerAdmin({ route, send }) {
   });
 
   // Startpagina: bibliotheken met voorbeeldposters, recent toegevoegd, verder kijken en volgende aflevering
-  A('GET', /^\/iplay\/api\/home$/, (c) => {
+  A('GET', /^\/cue\/api\/home$/, (c) => {
     const uid = c.user.id;
     const libs = libraries.map((l) => {
       const q = (t) => db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ? AND type = ?').get(l.id, t).n;
@@ -372,7 +372,7 @@ export function registerAdmin({ route, send }) {
   });
 
   // Genres en tientallen jaren in een bibliotheek, voor de filterknoppen
-  A('GET', /^\/iplay\/api\/facets$/, (c) => {
+  A('GET', /^\/cue\/api\/facets$/, (c) => {
     const rows = db.prepare('SELECT genres, year FROM items WHERE library_id = ? AND type = ?').all(normId(c.q.library), c.q.type === 'Series' ? 'Series' : 'Movie');
     const genres = new Map();
     const decades = new Map();
@@ -397,7 +397,7 @@ export function registerAdmin({ route, send }) {
   }
 
   // Titels uit je bibliotheek waarin een acteur speelt
-  A('GET', /^\/iplay\/api\/person$/, (c) => {
+  A('GET', /^\/cue\/api\/person$/, (c) => {
     const id = Number(c.q.id) || null;
     const name = String(c.q.name || '');
     let photo = null;
@@ -417,7 +417,7 @@ export function registerAdmin({ route, send }) {
   const IMAGE_KINDS = { poster: ['custom_poster', 'w780'], backdrop: ['custom_backdrop', 'w1280'], logo: ['custom_logo', 'w500'] };
 
   // Zoeken over alles: titels, afleveringen en acteurs
-  A('GET', /^\/iplay\/api\/search$/, (c) => {
+  A('GET', /^\/cue\/api\/search$/, (c) => {
     const q = String(c.q.q || '').trim();
     if (q.length < 2) return send(c.res, 200, { items: [], people: [] });
     const like = `%${q.replace(/[\\%_]/g, (m) => '\\' + m)}%`;
@@ -442,7 +442,7 @@ export function registerAdmin({ route, send }) {
   });
 
   // Back-up: kijkstatus, favorieten, eigen afbeeldingen en keuzes, zonder de TMDB-sleutel
-  A('GET', /^\/iplay\/api\/backup$/, (c) => {
+  A('GET', /^\/cue\/api\/backup$/, (c) => {
     const userdata = db.prepare(`SELECT u.name AS user, i.path, d.position, d.played, d.play_count, d.favorite, d.last_played
       FROM userdata d JOIN users u ON u.id = d.user_id JOIN items i ON i.id = d.item_id WHERE i.path IS NOT NULL`).all();
     const images = [];
@@ -456,13 +456,13 @@ export function registerAdmin({ route, send }) {
     const locks = db.prepare('SELECT path, tmdb_id FROM items WHERE tmdb_lock = 1 AND tmdb_id IS NOT NULL AND path IS NOT NULL').all();
     const settings = Object.fromEntries(['serverName', 'scanMinutes', 'introAuto', 'titleMode'].map((k) => [k, getSetting(k, null)]).filter(([, v]) => v !== null));
     const libs = libraries.map((l) => ({ name: l.name, kind: l.kind, paths: l.paths, meta: l.meta, titleMode: l.titleMode || null }));
-    const body = JSON.stringify({ app: 'iplay', format: 1, version: cfg.appVersion, created: new Date().toISOString(), settings, libraries: libs, userdata, locks, images });
-    c.res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="iplay-backup-${new Date().toISOString().slice(0, 10)}.json"` });
+    const body = JSON.stringify({ app: 'cue', format: 1, version: cfg.appVersion, created: new Date().toISOString(), settings, libraries: libs, userdata, locks, images });
+    c.res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="cue-backup-${new Date().toISOString().slice(0, 10)}.json"` });
     c.res.end(body);
   });
-  A('POST', /^\/iplay\/api\/restore$/, (c) => {
+  A('POST', /^\/cue\/api\/restore$/, (c) => {
     const b = c.body;
-    if (b?.app !== 'iplay' || b.format !== 1 || !Array.isArray(b.userdata)) return fail(c, 'Dit is geen iPlay-back-up');
+    if (!['cue', 'iplay'].includes(b?.app) || b.format !== 1 || !Array.isArray(b.userdata)) return fail(c, 'Dit is geen CUE-back-up');
     const byPath = new Map(db.prepare('SELECT id, path FROM items WHERE path IS NOT NULL').all().map((r) => [r.path, r.id]));
     const users = new Map(db.prepare('SELECT id, name FROM users').all().map((u) => [u.name.toLowerCase(), u.id]));
     let status = 0, images = 0, locks = 0;
@@ -506,7 +506,7 @@ export function registerAdmin({ route, send }) {
   });
 
   // Opruimen: dubbele titels en titels die al lang staan maar nooit zijn bekeken (alleen lezen, er wordt niets verwijderd)
-  A('GET', /^\/iplay\/api\/maintenance$/, (c) => {
+  A('GET', /^\/cue\/api\/maintenance$/, (c) => {
     const norm = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const rows = db.prepare("SELECT *, COALESCE(size, (SELECT SUM(e.size) FROM items e WHERE e.series_id = items.id)) AS total FROM items WHERE type IN ('Movie','Series')").all();
     const groups = new Map();
@@ -550,7 +550,7 @@ export function registerAdmin({ route, send }) {
     return out.slice(0, 16).map(({ id, name, year }) => ({ id, name, year }));
   }
 
-  A('GET', /^\/iplay\/api\/item\/([0-9a-f]+)$/, (c) => {
+  A('GET', /^\/cue\/api\/item\/([0-9a-f]+)$/, (c) => {
     const r = db
       .prepare('SELECT i.*, (SELECT name FROM items s WHERE s.id = i.series_id) AS series_name FROM items i WHERE i.id = ?')
       .get(normId(c.m[1]));
@@ -572,7 +572,7 @@ export function registerAdmin({ route, send }) {
   });
 
   // Seizoenen en afleveringen van een serie, met kijkstatus van de ingelogde gebruiker
-  A('GET', /^\/iplay\/api\/series\/([0-9a-f]+)\/episodes$/, (c) => {
+  A('GET', /^\/cue\/api\/series\/([0-9a-f]+)\/episodes$/, (c) => {
     const sid = normId(c.m[1]);
     const tmdbOn = useTmdb(db.prepare('SELECT library_id FROM items WHERE id = ?').get(sid)?.library_id);
     const rows = db.prepare("SELECT * FROM items WHERE type = 'Episode' AND series_id = ? ORDER BY season, episode, name").all(sid);
@@ -598,7 +598,7 @@ export function registerAdmin({ route, send }) {
 
   // Foto's en logo's van TMDB, met een kopie op schijf
   // Titel opnieuw identificeren: zoeken bij TMDB en een resultaat kiezen (blijft vastgezet)
-  A('GET', /^\/iplay\/api\/tmdb-search$/, async (c) => {
+  A('GET', /^\/cue\/api\/tmdb-search$/, async (c) => {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
     const q = String(c.q.q || '').trim();
     if (!q) return fail(c, 'Typ een titel om te zoeken');
@@ -608,7 +608,7 @@ export function registerAdmin({ route, send }) {
       fail(c, e.message, 502);
     }
   });
-  A('POST', /^\/iplay\/api\/item\/([0-9a-f]+)\/identify$/, async (c) => {
+  A('POST', /^\/cue\/api\/item\/([0-9a-f]+)\/identify$/, async (c) => {
     const r = db.prepare("SELECT * FROM items WHERE id = ? AND type IN ('Movie','Series')").get(c.m[1]);
     if (!r) return fail(c, 'Niet gevonden', 404);
     if (c.body.auto) {
@@ -642,7 +642,7 @@ export function registerAdmin({ route, send }) {
     if (r.cur) fs.rmSync(r.cur, { force: true });
     db.prepare(`UPDATE items SET ${col} = ? WHERE id = ?`).run(file, r.id);
   };
-  A('PUT', /^\/iplay\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)$/, (c) => saveImage(c, c.m[2], (r, dir, col) => {
+  A('PUT', /^\/cue\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)$/, (c) => saveImage(c, c.m[2], (r, dir, col) => {
     const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(c.body.data || ''));
     if (!m) return fail(c, 'Kies een JPEG-, PNG- of WebP-afbeelding');
     const buf = Buffer.from(m[2], 'base64');
@@ -652,7 +652,7 @@ export function registerAdmin({ route, send }) {
     setImage(r, col, file);
     send(c.res, 200, { ok: true });
   }));
-  A('GET', /^\/iplay\/api\/tmdb-images$/, async (c) => {
+  A('GET', /^\/cue\/api\/tmdb-images$/, async (c) => {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
     const id = Number(c.q.id);
     if (!Number.isInteger(id) || id < 1) return fail(c, 'Onbekende titel');
@@ -662,7 +662,7 @@ export function registerAdmin({ route, send }) {
       fail(c, e.message, 502);
     }
   });
-  A('POST', /^\/iplay\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)\/tmdb$/, async (c) => {
+  A('POST', /^\/cue\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)\/tmdb$/, async (c) => {
     const kind = c.m[2];
     const file = await cachedImage(IMAGE_KINDS[kind][1], c.body.path);
     if (!file) return fail(c, 'Deze afbeelding kon niet worden opgehaald', 502);
@@ -673,11 +673,11 @@ export function registerAdmin({ route, send }) {
       send(c.res, 200, { ok: true });
     });
   });
-  A('DELETE', /^\/iplay\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)$/, (c) => saveImage(c, c.m[2], (r, dir, col) => {
+  A('DELETE', /^\/cue\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)$/, (c) => saveImage(c, c.m[2], (r, dir, col) => {
     setImage(r, col, null);
     send(c.res, 200, { ok: true });
   }));
-  A('GET', /^\/iplay\/api\/tmdb-img$/, async (c) => {
+  A('GET', /^\/cue\/api\/tmdb-img$/, async (c) => {
     const file = await cachedImage(c.q.s || 'w185', c.q.p);
     if (!file) return fail(c, 'Geen afbeelding', 404);
     c.res.writeHead(200, { 'Content-Type': file.endsWith('.png') ? 'image/png' : 'image/jpeg', 'Cache-Control': 'public, max-age=604800' });
@@ -686,7 +686,7 @@ export function registerAdmin({ route, send }) {
 
   // ---------- Gebruikers ----------
 
-  A('GET', /^\/iplay\/api\/users$/, (c) => {
+  A('GET', /^\/cue\/api\/users$/, (c) => {
     const rows = db
       .prepare(
         `SELECT u.id, u.name, u.admin, (SELECT COUNT(*) FROM tokens t WHERE t.user_id = u.id AND t.device <> '') AS devices,
@@ -699,14 +699,14 @@ export function registerAdmin({ route, send }) {
   });
 
   // Kijkgeschiedenis van een gebruiker wissen (favorieten blijven)
-  A('DELETE', /^\/iplay\/api\/users\/([0-9a-f]+)\/history$/, (c) => {
+  A('DELETE', /^\/cue\/api\/users\/([0-9a-f]+)\/history$/, (c) => {
     const id = normId(c.m[1]);
     if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return fail(c, 'Gebruiker niet gevonden', 404);
     db.prepare('UPDATE userdata SET played = 0, position = 0, play_count = 0, last_played = NULL WHERE user_id = ?').run(id);
     send(c.res, 204, '');
   });
 
-  A('POST', /^\/iplay\/api\/users$/, (c) => {
+  A('POST', /^\/cue\/api\/users$/, (c) => {
     const name = String(c.body.name || '').trim();
     const password = String(c.body.password || '');
     if (!name || name.length > 40) return fail(c, 'Geef een gebruikersnaam van maximaal 40 tekens');
@@ -716,7 +716,7 @@ export function registerAdmin({ route, send }) {
     send(c.res, 201, { id });
   });
 
-  A('PUT', /^\/iplay\/api\/users\/([0-9a-f]+)$/, (c) => {
+  A('PUT', /^\/cue\/api\/users\/([0-9a-f]+)$/, (c) => {
     const id = normId(c.m[1]);
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     if (!u) return fail(c, 'Gebruiker niet gevonden', 404);
@@ -733,7 +733,7 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, { id });
   });
 
-  A('DELETE', /^\/iplay\/api\/users\/([0-9a-f]+)$/, (c) => {
+  A('DELETE', /^\/cue\/api\/users\/([0-9a-f]+)$/, (c) => {
     const id = normId(c.m[1]);
     if (id === c.user.id) return fail(c, 'Je kunt jezelf niet verwijderen');
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
@@ -746,12 +746,12 @@ export function registerAdmin({ route, send }) {
 
   // ---------- Instellingen ----------
 
-  A('GET', /^\/iplay\/api\/settings$/, (c) =>
+  A('GET', /^\/cue\/api\/settings$/, (c) =>
     send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, appVersion: cfg.appVersion, browseRoots: roots, hasTmdbKey: !!getKey(), titleMode: getTitleMode() }),
   );
 
   // Taken: overzicht en direct starten
-  A('GET', /^\/iplay\/api\/tasks$/, (c) => {
+  A('GET', /^\/cue\/api\/tasks$/, (c) => {
     const ic = introCounts();
     const m = metaState;
     send(c.res, 200, {
@@ -764,7 +764,7 @@ export function registerAdmin({ route, send }) {
       ],
     });
   });
-  A('POST', /^\/iplay\/api\/tasks\/(scan|meta|intro|trickplay)\/run$/, (c) => {
+  A('POST', /^\/cue\/api\/tasks\/(scan|meta|intro|trickplay)\/run$/, (c) => {
     const id = c.m[1];
     if (id === 'scan') requestScan();
     else if (id === 'meta') {
@@ -775,13 +775,13 @@ export function registerAdmin({ route, send }) {
     send(c.res, 200, { started: true });
   });
 
-  A('POST', /^\/iplay\/api\/meta\/refresh$/, (c) => {
+  A('POST', /^\/cue\/api\/meta\/refresh$/, (c) => {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
     refreshMetadata({ force: !!c.body.force }).catch((e) => console.error('[meta]', e));
     send(c.res, 200, { started: true });
   });
 
-  A('PUT', /^\/iplay\/api\/settings$/, (c) => {
+  A('PUT', /^\/cue\/api\/settings$/, (c) => {
     if (c.body.serverName !== undefined) {
       const name = String(c.body.serverName).trim();
       if (!name || name.length > 40) return fail(c, 'Geef een servernaam van maximaal 40 tekens');

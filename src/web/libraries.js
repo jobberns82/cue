@@ -7,7 +7,7 @@ import { refreshStatus, render } from './router.js';
 
 export async function pageLibraries() {
   const libs = state.status.libraries;
-  const wrap = h('div', {}, pageHead('Bibliotheken', 'Mappen met films en series die iPlay beheert', h('button', { class: 'btn primary', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
+  const wrap = h('div', {}, pageHead('Bibliotheken', 'Mappen met films en series die CUE beheert', h('button', { class: 'btn primary', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
   wrap.append(h('div', { class: 'content' }, h('div', { class: 'card' },
     libs.length
       ? dataTable([
@@ -27,10 +27,10 @@ export async function pageLibraries() {
 }
 
 export async function deleteLibrary(l) {
-  const ok = await confirmBox('Bibliotheek verwijderen', `Bibliotheek "${l.name}" verwijderen uit iPlay? Je bestanden blijven gewoon staan.`, 'Verwijderen');
+  const ok = await confirmBox('Bibliotheek verwijderen', `Bibliotheek "${l.name}" verwijderen uit CUE? Je bestanden blijven gewoon staan.`, 'Verwijderen');
   if (!ok) return;
   try {
-    await api(`/iplay/api/libraries/${l.id}`, { method: 'DELETE' });
+    await api(`/cue/api/libraries/${l.id}`, { method: 'DELETE' });
     toast('Bibliotheek verwijderd');
     await refreshStatus();
     location.hash = '#/libraries';
@@ -95,8 +95,8 @@ export function libraryDialog(existing) {
         err.hidden = true;
         try {
           const body = { name: nameInput.value, kind: lib.kind, meta: lib.meta, titleMode: lib.titleMode, paths: lib.paths };
-          if (existing) { await api(`/iplay/api/libraries/${existing.id}`, { method: 'PUT', body }); state.imgBust = Date.now(); }
-          else await api('/iplay/api/libraries', { method: 'POST', body });
+          if (existing) { await api(`/cue/api/libraries/${existing.id}`, { method: 'PUT', body }); state.imgBust = Date.now(); }
+          else await api('/cue/api/libraries', { method: 'POST', body });
           m.close();
           toast(existing ? 'Bibliotheek opgeslagen' : 'Bibliotheek aangemaakt, scannen gestart');
           await refreshStatus();
@@ -128,7 +128,7 @@ export function folderPicker(startPath) {
     });
     async function go(p) {
       try {
-        const r = await api('/iplay/api/fs' + (p ? `?path=${encodeURIComponent(p)}` : ''));
+        const r = await api('/cue/api/fs' + (p ? `?path=${encodeURIComponent(p)}` : ''));
         current = r.path;
         pathEl.textContent = r.path || 'Kies een schijf';
         up.dataset.parent = r.parent || '';

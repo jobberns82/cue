@@ -16,7 +16,7 @@ import { isTextSub } from './subs.js';
 import { killProc, track, untrack, waitUntil } from './sessions.js';
 
 const SEG = 6;
-const ROOT = path.join(os.tmpdir(), 'iplay-vod');
+const ROOT = path.join(os.tmpdir(), 'cue-vod');
 fs.rmSync(ROOT, { recursive: true, force: true });
 fs.mkdirSync(ROOT, { recursive: true });
 

@@ -88,7 +88,7 @@ export const fmtRes = (h2) => (!h2 ? '' : h2 >= 2000 ? '4K' : h2 >= 1000 ? '1080
 // ---------- Thema ----------
 
 export function applyTheme() {
-  const saved = localStorage.getItem('iplay_theme');
+  const saved = localStorage.getItem('cue_theme');
   const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = theme;
   return theme;
@@ -97,7 +97,7 @@ applyTheme();
 
 // ---------- API ----------
 
-export const state = { imgBust: 0, token: localStorage.getItem('iplay_token') || '', user: null, status: null, timer: null };
+export const state = { imgBust: 0, token: localStorage.getItem('cue_token') || '', user: null, status: null, timer: null };
 
 export class ApiError extends Error {}
 
@@ -106,7 +106,7 @@ export async function api(path, opts = {}) {
     method: opts.method || 'GET',
     headers: {
       'Content-Type': 'application/json',
-      'X-Emby-Authorization': `MediaBrowser Client="iPlay Web", Device="Browser", DeviceId="iplay-web", Version="0.2"${state.token ? `, Token="${state.token}"` : ''}`,
+      'X-Emby-Authorization': `MediaBrowser Client="CUE Web", Device="Browser", DeviceId="cue-web", Version="0.2"${state.token ? `, Token="${state.token}"` : ''}`,
     },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
@@ -136,7 +136,7 @@ export function toast(msg, ms = 3000) {
 export function logout() {
   state.token = '';
   state.user = null;
-  localStorage.removeItem('iplay_token');
+  localStorage.removeItem('cue_token');
   render();
 }
 
@@ -225,7 +225,7 @@ export function pickImage({ width, png }) {
     inp.click();
   });
 }
-export const tmdbUrl = (p, size) => `/iplay/api/tmdb-img?s=${size}&p=${encodeURIComponent(p)}&api_key=${encodeURIComponent(state.token)}`;
+export const tmdbUrl = (p, size) => `/cue/api/tmdb-img?s=${size}&p=${encodeURIComponent(p)}&api_key=${encodeURIComponent(state.token)}`;
 export const langName = (c) => {
   try {
     const n = new Intl.DisplayNames(['nl'], { type: 'language' }).of(c);

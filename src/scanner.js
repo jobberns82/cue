@@ -38,7 +38,7 @@ export function seedLibraries() {
         md5('library:' + g.name), g.name, g.kind, JSON.stringify(g.paths), order++,
       );
     }
-    console.log(`[iplay] ${grouped.size} bibliotheken overgenomen uit LIBRARIES`);
+    console.log(`[cue] ${grouped.size} bibliotheken overgenomen uit LIBRARIES`);
   }
   loadLibraries();
 }

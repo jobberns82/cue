@@ -16,7 +16,7 @@ export function loginScreen(message) {
       if (!r.User.Policy.IsAdministrator) throw new ApiError('Alleen beheerders kunnen dit scherm gebruiken');
       state.token = r.AccessToken;
       state.user = r.User;
-      localStorage.setItem('iplay_token', r.AccessToken);
+      localStorage.setItem('cue_token', r.AccessToken);
       await refreshStatus();
       render();
     } catch (ex) {
@@ -26,7 +26,7 @@ export function loginScreen(message) {
   };
   return h('div', { class: 'login' },
     h('form', { class: 'box', onsubmit: submit }, h('div', { class: 'in' },
-      h('div', { class: 'brand' }, h('img', { src: '/ui/logo.svg', alt: '' }), h('div', {}, h('div', { class: 'name' }, 'iPlay'), h('div', { class: 'ver' }, 'Inloggen om te beheren'))),
+      h('div', { class: 'brand' }, h('div', {}, h('img', { class: 'wordmark', src: '/ui/wordmark.svg', alt: 'CUE' }), h('div', { class: 'ver' }, 'Inloggen om te beheren'))),
       err,
       h('div', { class: 'field' }, h('label', {}, 'Gebruikersnaam'), user),
       h('div', { class: 'field' }, h('label', {}, 'Wachtwoord'), pw),

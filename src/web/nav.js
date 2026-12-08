@@ -14,7 +14,7 @@ export function sidebar(route) {
     h('a', { href, class: route.startsWith(href.slice(1)) && (href !== '#/' || route === '/') ? 'active' : '', onclick: () => document.querySelector('.app')?.classList.remove('open') },
       icon(ic), label, count != null ? h('span', { class: 'count' }, count) : null);
   return h('aside', { class: 'sidebar' },
-    h('div', { class: 'brand' }, h('img', { src: '/ui/logo.svg', alt: '' }), h('div', {}, h('div', { class: 'name' }, state.status?.serverName || 'iPlay'), h('div', { class: 'ver' }, state.status ? `Versie ${state.status.appVersion}` : '')),
+    h('div', { class: 'brand' }, h('div', {}, h('img', { class: 'wordmark', src: '/ui/wordmark.svg', alt: 'CUE' }), h('div', { class: 'ver' }, state.status ? `Versie ${state.status.appVersion}` : '')),
       h('button', { class: 'avatar', type: 'button', title: state.user?.Name || 'Account', 'aria-label': 'Account', onclick: (e) => accountMenu(e.currentTarget) }, (state.user?.Name || '?').slice(0, 1).toUpperCase())),
     h('button', { class: 'searchbtn', type: 'button', onclick: searchDialog }, icon('search'), h('span', { class: 'lbl' }, 'Zoeken'), h('kbd', {}, 'Ctrl K')),
     h('nav', { class: 'nav' },

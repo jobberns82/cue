@@ -1,9 +1,16 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { cfg, md5, normId } from './config.js';
 
-export const db = new DatabaseSync(path.join(cfg.dataDir, 'iplay.db'));
+// Een installatie van vóór de naam CUE heeft nog iplay.db: die wordt één keer hernoemd
+const dbFile = path.join(cfg.dataDir, 'cue.db');
+const legacy = path.join(cfg.dataDir, 'iplay.db');
+if (!fs.existsSync(dbFile) && fs.existsSync(legacy)) {
+  for (const ext of ['', '-wal', '-shm']) if (fs.existsSync(legacy + ext)) fs.renameSync(legacy + ext, dbFile + ext);
+}
+export const db = new DatabaseSync(dbFile);
 
 db.exec(`
 PRAGMA journal_mode = WAL;
@@ -149,8 +156,8 @@ export function ensureAdmin() {
     generated = true;
   }
   createUser(cfg.adminUser, pw, true);
-  console.log(`[iplay] Beheerder aangemaakt: ${cfg.adminUser}`);
-  if (generated) console.log(`[iplay] Gegenereerd wachtwoord (eenmalig getoond): ${pw}`);
+  console.log(`[cue] Beheerder aangemaakt: ${cfg.adminUser}`);
+  if (generated) console.log(`[cue] Gegenereerd wachtwoord (eenmalig getoond): ${pw}`);
 }
 
 export function createToken(userId, info) {

@@ -6,7 +6,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'iplay-test-'));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cue-test-'));
 const media = path.join(root, 'media');
 const data = path.join(root, 'data');
 const port = 18096;
@@ -88,7 +88,7 @@ try {
   }
 
   const pub = await json('/System/Info/Public');
-  assert.equal(pub.ServerName, 'iPlay');
+  assert.equal(pub.ServerName, 'CUE');
   assert.match(pub.Id, /^[0-9a-f]{32}$/);
   ok('System/Info/Public');
 
@@ -232,7 +232,7 @@ try {
   // ---------- Beheer-API en web-UI ----------
 
   const html = await (await fetch(base + '/')).text();
-  assert.match(html, /<title>iPlay<\/title>/);
+  assert.match(html, /<title>CUE<\/title>/);
   // Elk onderdeel van de webbeheer (ES-modules) moet te laden zijn
   for (const f of fs.readdirSync(new URL('../src/web/', import.meta.url)).filter((n) => n.endsWith('.js'))) {
     const r = await fetch(`${base}/ui/${f}`);
@@ -242,7 +242,7 @@ try {
   assert.equal((await fetch(base + '/ui/..%2fserver.js')).status, 404);
   ok('web-UI wordt geserveerd, geen toegang buiten de map');
 
-  const status = await json('/iplay/api/status');
+  const status = await json('/cue/api/status');
   assert.equal(status.counts.movies, 3);
   assert.equal(status.counts.series, 1);
   assert.equal(status.counts.episodes, 3);
@@ -250,116 +250,116 @@ try {
   assert.equal(status.libraries.find((l) => l.name === 'Films').paths.length, 2);
   ok('status met aantallen en bibliotheken');
 
-  const fsList = await json(`/iplay/api/fs?path=${encodeURIComponent(media)}`);
+  const fsList = await json(`/cue/api/fs?path=${encodeURIComponent(media)}`);
   assert.ok(['films', 'films2', 'series'].every((n) => fsList.dirs.some((d) => d.name === n)));
   assert.equal(fsList.parent, null);
-  assert.equal((await api(`/iplay/api/fs?path=${encodeURIComponent('/etc')}`)).status, 403);
-  const sub = await json(`/iplay/api/fs?path=${encodeURIComponent(path.join(media, 'films'))}`);
+  assert.equal((await api(`/cue/api/fs?path=${encodeURIComponent('/etc')}`)).status, 403);
+  const sub = await json(`/cue/api/fs?path=${encodeURIComponent(path.join(media, 'films'))}`);
   assert.equal(sub.videos, 1);
   assert.equal(sub.parent, media);
   ok('mapkiezer blijft binnen het bereik');
 
-  const rows = await json(`/iplay/api/items?library=${film.Id ? status.libraries.find((l) => l.name === 'Films').id : ''}&type=Movie&sort=name`);
+  const rows = await json(`/cue/api/items?library=${film.Id ? status.libraries.find((l) => l.name === 'Films').id : ''}&type=Movie&sort=name`);
   assert.equal(rows.total, 3);
   assert.equal(rows.items[0].name, 'Another Movie');
   assert.equal(rows.items[0].height, 180);
   ok('items voor de tabel');
 
-  const detail = await json(`/iplay/api/item/${rows.items[0].id}`);
+  const detail = await json(`/cue/api/item/${rows.items[0].id}`);
   assert.ok(detail.streams.length >= 2);
   ok('itemdetails met sporen');
 
-  const home = await json('/iplay/api/home');
+  const home = await json('/cue/api/home');
   assert.ok(Array.isArray(home.rows) && home.rows.every((r) => r.title && r.items.length));
   assert.ok(home.rows.some((r) => r.title === 'Nieuwe films'));
   ok('startpagina met rijen');
 
   // gezien en niet gezien: film, serie en seizoen
   await api(`/UserPlayedItems/${detail.id}`, { method: 'POST' });
-  assert.equal((await json(`/iplay/api/item/${detail.id}`)).resume.played, true);
+  assert.equal((await json(`/cue/api/item/${detail.id}`)).resume.played, true);
   await api(`/UserPlayedItems/${detail.id}`, { method: 'DELETE' });
-  assert.equal((await json(`/iplay/api/item/${detail.id}`)).resume.played, false);
-  const seasonList = await json(`/iplay/api/series/${showId}/episodes`);
+  assert.equal((await json(`/cue/api/item/${detail.id}`)).resume.played, false);
+  const seasonList = await json(`/cue/api/series/${showId}/episodes`);
   assert.ok(seasonList.seasons.every((x) => x.id));
   await api(`/UserPlayedItems/${seasonList.seasons[0].id}`, { method: 'POST' });
-  const afterMark = await json(`/iplay/api/series/${showId}/episodes`);
+  const afterMark = await json(`/cue/api/series/${showId}/episodes`);
   assert.ok(afterMark.seasons[0].episodes.every((e) => e.played) && !afterMark.seasons[1].episodes.some((e) => e.played));
-  assert.equal((await json(`/iplay/api/item/${showId}`)).resume.played, false);
+  assert.equal((await json(`/cue/api/item/${showId}`)).resume.played, false);
   await api(`/UserPlayedItems/${showId}`, { method: 'POST' });
-  assert.equal((await json(`/iplay/api/item/${showId}`)).resume.played, true);
+  assert.equal((await json(`/cue/api/item/${showId}`)).resume.played, true);
   await api(`/UserPlayedItems/${showId}`, { method: 'DELETE' });
-  assert.equal((await json(`/iplay/api/item/${showId}`)).resume.played, false);
+  assert.equal((await json(`/cue/api/item/${showId}`)).resume.played, false);
   ok('gezien en niet gezien');
 
   // favorieten, filters, opruimen en gebruikers
   await api(`/UserFavoriteItems/${detail.id}`, { method: 'POST' });
-  assert.equal((await json(`/iplay/api/item/${detail.id}`)).favorite, true);
-  const favs = await json(`/iplay/api/items?type=Movie&filter=favorite`);
+  assert.equal((await json(`/cue/api/item/${detail.id}`)).favorite, true);
+  const favs = await json(`/cue/api/items?type=Movie&filter=favorite`);
   assert.deepEqual(favs.items.map((x) => x.id), [detail.id]);
   assert.equal(favs.items[0].favorite, true);
-  assert.ok((await json('/iplay/api/home')).rows.some((r) => r.title === 'Favorieten'));
+  assert.ok((await json('/cue/api/home')).rows.some((r) => r.title === 'Favorieten'));
   await api(`/UserFavoriteItems/${detail.id}`, { method: 'DELETE' });
-  assert.equal((await json(`/iplay/api/items?type=Movie&filter=favorite`)).total, 0);
-  const notSeen = await json(`/iplay/api/items?library=${status.libraries.find((l) => l.name === 'Films').id}&type=Movie&filter=unplayed`);
-  const seenList = await json(`/iplay/api/items?library=${status.libraries.find((l) => l.name === 'Films').id}&type=Movie&filter=played`);
+  assert.equal((await json(`/cue/api/items?type=Movie&filter=favorite`)).total, 0);
+  const notSeen = await json(`/cue/api/items?library=${status.libraries.find((l) => l.name === 'Films').id}&type=Movie&filter=unplayed`);
+  const seenList = await json(`/cue/api/items?library=${status.libraries.find((l) => l.name === 'Films').id}&type=Movie&filter=played`);
   assert.equal(notSeen.total + seenList.total, rows.total);
-  const facets = await json(`/iplay/api/facets?library=${status.libraries.find((l) => l.name === 'Films').id}&type=Movie`);
+  const facets = await json(`/cue/api/facets?library=${status.libraries.find((l) => l.name === 'Films').id}&type=Movie`);
   assert.ok(Array.isArray(facets.genres) && Array.isArray(facets.decades));
-  const maint = await json('/iplay/api/maintenance');
+  const maint = await json('/cue/api/maintenance');
   assert.ok(Array.isArray(maint.duplicates) && Array.isArray(maint.never));
-  const person = await json('/iplay/api/person?id=0&name=Niemand');
+  const person = await json('/cue/api/person?id=0&name=Niemand');
   assert.equal(person.items.length, 0);
-  const meId = (await json('/iplay/api/users')).find((u) => u.you).id;
-  const seenBefore = (await json('/iplay/api/users')).find((u) => u.you).movies;
+  const meId = (await json('/cue/api/users')).find((u) => u.you).id;
+  const seenBefore = (await json('/cue/api/users')).find((u) => u.you).movies;
   await api(`/UserPlayedItems/${detail.id}`, { method: 'POST' });
-  assert.equal((await json('/iplay/api/users')).find((u) => u.you).movies, seenBefore + 1);
-  assert.equal((await api(`/iplay/api/users/${meId}/history`, { method: 'DELETE' })).status, 204);
-  assert.equal((await json('/iplay/api/users')).find((u) => u.you).movies, 0);
+  assert.equal((await json('/cue/api/users')).find((u) => u.you).movies, seenBefore + 1);
+  assert.equal((await api(`/cue/api/users/${meId}/history`, { method: 'DELETE' })).status, 204);
+  assert.equal((await json('/cue/api/users')).find((u) => u.you).movies, 0);
   ok('favorieten, filters, opruimen en kijkgeschiedenis');
 
   // zoeken en back-up
-  const found = await json(`/iplay/api/search?q=${encodeURIComponent(detail.name.slice(0, 4))}`);
+  const found = await json(`/cue/api/search?q=${encodeURIComponent(detail.name.slice(0, 4))}`);
   assert.ok(found.items.some((x) => x.id === detail.id));
-  assert.deepEqual((await json('/iplay/api/search?q=a')).items, []);
+  assert.deepEqual((await json('/cue/api/search?q=a')).items, []);
   await api(`/UserFavoriteItems/${detail.id}`, { method: 'POST' });
-  const backup = await json('/iplay/api/backup');
-  assert.equal(backup.app, 'iplay');
+  const backup = await json('/cue/api/backup');
+  assert.equal(backup.app, 'cue');
   assert.ok(backup.userdata.some((d) => d.favorite === 1));
   await api(`/UserFavoriteItems/${detail.id}`, { method: 'DELETE' });
-  const restored = await api('/iplay/api/restore', { method: 'POST', body: backup });
+  const restored = await api('/cue/api/restore', { method: 'POST', body: backup });
   assert.ok((await restored.json()).status >= 1);
-  assert.equal((await json(`/iplay/api/item/${detail.id}`)).favorite, true);
-  assert.equal((await api('/iplay/api/restore', { method: 'POST', body: { nope: 1 } })).status, 400);
+  assert.equal((await json(`/cue/api/item/${detail.id}`)).favorite, true);
+  assert.equal((await api('/cue/api/restore', { method: 'POST', body: { nope: 1 } })).status, 400);
   await api(`/UserFavoriteItems/${detail.id}`, { method: 'DELETE' });
   ok('zoeken en back-up');
 
   // eigen poster, wallpaper en logo per titel
   const dataUrl = `data:image/jpeg;base64,${fs.readFileSync(jpg).toString('base64')}`;
   for (const kind of ['poster', 'backdrop', 'logo']) {
-    const put = await api(`/iplay/api/item/${detail.id}/image/${kind}`, { method: 'PUT', body: { data: dataUrl } });
+    const put = await api(`/cue/api/item/${detail.id}/image/${kind}`, { method: 'PUT', body: { data: dataUrl } });
     assert.equal(put.status, 200, kind);
   }
-  const custom = await json(`/iplay/api/item/${detail.id}`);
+  const custom = await json(`/cue/api/item/${detail.id}`);
   assert.deepEqual(custom.custom, { poster: true, backdrop: true, logo: true });
   assert.equal(custom.hasBackdrop, true);
   for (const kind of ['Primary', 'Backdrop', 'Logo']) assert.equal((await api(`/Items/${detail.id}/Images/${kind}`)).status, 200, kind);
-  for (const kind of ['poster', 'backdrop', 'logo']) await api(`/iplay/api/item/${detail.id}/image/${kind}`, { method: 'DELETE' });
-  assert.deepEqual((await json(`/iplay/api/item/${detail.id}`)).custom, { poster: false, backdrop: false, logo: false });
+  for (const kind of ['poster', 'backdrop', 'logo']) await api(`/cue/api/item/${detail.id}/image/${kind}`, { method: 'DELETE' });
+  assert.deepEqual((await json(`/cue/api/item/${detail.id}`)).custom, { poster: false, backdrop: false, logo: false });
   assert.equal((await api(`/Items/${detail.id}/Images/Logo`)).status, 404);
   ok('eigen poster, wallpaper en logo');
 
   // bibliotheek aanmaken, dubbele naam, wijzigen, verwijderen
   clip(path.join(media, 'films3', 'Extra Movie (2022)', 'Extra Movie (2022).mp4'));
   const extraPath = path.join(media, 'films3');
-  const overlap = await api('/iplay/api/libraries', { method: 'POST', body: { name: 'Dubbel', kind: 'movies', paths: [path.join(media, 'films2')] } });
+  const overlap = await api('/cue/api/libraries', { method: 'POST', body: { name: 'Dubbel', kind: 'movies', paths: [path.join(media, 'films2')] } });
   assert.equal(overlap.status, 400);
-  const created = await api('/iplay/api/libraries', { method: 'POST', body: { name: 'Extra', kind: 'movies', paths: [extraPath] } });
+  const created = await api('/cue/api/libraries', { method: 'POST', body: { name: 'Extra', kind: 'movies', paths: [extraPath] } });
   assert.equal(created.status, 201);
-  const dup = await api('/iplay/api/libraries', { method: 'POST', body: { name: 'extra', kind: 'movies', paths: [extraPath] } });
+  const dup = await api('/cue/api/libraries', { method: 'POST', body: { name: 'extra', kind: 'movies', paths: [extraPath] } });
   assert.equal(dup.status, 409);
-  const badPath = await api('/iplay/api/libraries', { method: 'POST', body: { name: 'Fout', kind: 'movies', paths: ['/bestaat/niet'] } });
+  const badPath = await api('/cue/api/libraries', { method: 'POST', body: { name: 'Fout', kind: 'movies', paths: ['/bestaat/niet'] } });
   assert.equal(badPath.status, 400);
-  const outside = await api('/iplay/api/libraries', { method: 'POST', body: { name: 'Buiten', kind: 'movies', paths: ['/etc'] } });
+  const outside = await api('/cue/api/libraries', { method: 'POST', body: { name: 'Buiten', kind: 'movies', paths: ['/etc'] } });
   assert.equal(outside.status, 400);
   const extraId = (await created.json()).id;
   let views2;
@@ -375,49 +375,49 @@ try {
     await sleep(300);
   }
   assert.equal((await json(`/Items?ParentId=${extraId}`)).TotalRecordCount, 1);
-  assert.equal((await api(`/iplay/api/libraries/${extraId}`, { method: 'PUT', body: { name: 'Extra 2' } })).status, 200);
-  assert.equal((await api(`/iplay/api/libraries/${extraId}`, { method: 'DELETE' })).status, 204);
+  assert.equal((await api(`/cue/api/libraries/${extraId}`, { method: 'PUT', body: { name: 'Extra 2' } })).status, 200);
+  assert.equal((await api(`/cue/api/libraries/${extraId}`, { method: 'DELETE' })).status, 204);
   assert.equal((await json('/UserViews')).Items.length, 2);
   assert.equal((await json('/Items?IncludeItemTypes=Movie&Recursive=true')).TotalRecordCount, 3);
   ok('bibliotheek aanmaken, wijzigen en verwijderen (andere bibliotheken blijven)');
 
   // gebruikers
   const me = await json('/Users/Me');
-  assert.equal((await api('/iplay/api/users', { method: 'POST', body: { name: 'kim', password: 'kort' } })).status, 400);
-  assert.equal((await api('/iplay/api/users', { method: 'POST', body: { name: 'kim', password: 'kim12345' } })).status, 201);
-  assert.equal((await api('/iplay/api/users', { method: 'POST', body: { name: 'KIM', password: 'kim12345' } })).status, 409);
+  assert.equal((await api('/cue/api/users', { method: 'POST', body: { name: 'kim', password: 'kort' } })).status, 400);
+  assert.equal((await api('/cue/api/users', { method: 'POST', body: { name: 'kim', password: 'kim12345' } })).status, 201);
+  assert.equal((await api('/cue/api/users', { method: 'POST', body: { name: 'KIM', password: 'kim12345' } })).status, 409);
   const kimAuth = await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'kim', Pw: 'kim12345' } });
   assert.equal(kimAuth.User.Policy.IsAdministrator, false);
   const adminToken = token;
   token = kimAuth.AccessToken;
-  assert.equal((await api('/iplay/api/status')).status, 403);
+  assert.equal((await api('/cue/api/status')).status, 403);
   assert.equal((await api('/UserViews')).status, 200);
   token = adminToken;
-  assert.equal((await api(`/iplay/api/users/${kimAuth.User.Id}`, { method: 'PUT', body: { password: 'nieuw1234' } })).status, 200);
+  assert.equal((await api(`/cue/api/users/${kimAuth.User.Id}`, { method: 'PUT', body: { password: 'nieuw1234' } })).status, 200);
   assert.equal((await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'kim', Pw: 'kim12345' } })).status, 401);
-  assert.equal((await api(`/iplay/api/users/${me.Id}`, { method: 'DELETE' })).status, 400);
-  assert.equal((await api(`/iplay/api/users/${me.Id}`, { method: 'PUT', body: { admin: false } })).status, 400);
-  assert.equal((await api(`/iplay/api/users/${kimAuth.User.Id}`, { method: 'DELETE' })).status, 204);
+  assert.equal((await api(`/cue/api/users/${me.Id}`, { method: 'DELETE' })).status, 400);
+  assert.equal((await api(`/cue/api/users/${me.Id}`, { method: 'PUT', body: { admin: false } })).status, 400);
+  assert.equal((await api(`/cue/api/users/${kimAuth.User.Id}`, { method: 'DELETE' })).status, 204);
   ok('gebruikers: aanmaken, rechten, wachtwoord wijzigen, verwijderen');
 
   // instellingen
-  assert.equal((await api('/iplay/api/settings', { method: 'PUT', body: { serverName: 'Thuis', scanMinutes: 15 } })).status, 200);
+  assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { serverName: 'Thuis', scanMinutes: 15 } })).status, 200);
   assert.equal((await json('/System/Info/Public')).ServerName, 'Thuis');
-  assert.equal((await api('/iplay/api/settings', { method: 'PUT', body: { scanMinutes: -3 } })).status, 400);
+  assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { scanMinutes: -3 } })).status, 400);
   ok('instellingen');
 
-  const logs = await json('/iplay/api/log');
+  const logs = await json('/cue/api/log');
   assert.ok(logs.some((l) => /Bibliotheek aangemaakt/.test(l.text)));
   ok('logboek');
 
   // ---------- TMDB-metadata ----------
 
-  assert.equal((await api('/iplay/api/meta/refresh', { method: 'POST', body: {} })).status, 400);
-  assert.equal((await api('/iplay/api/settings', { method: 'PUT', body: { tmdbKey: 'met spatie' } })).status, 400);
-  assert.equal((await api('/iplay/api/settings', { method: 'PUT', body: { tmdbKey: 'testkey' } })).status, 200);
+  assert.equal((await api('/cue/api/meta/refresh', { method: 'POST', body: {} })).status, 400);
+  assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { tmdbKey: 'met spatie' } })).status, 400);
+  assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { tmdbKey: 'testkey' } })).status, 200);
   let st;
   for (let i = 0; i < 60; i++) {
-    st = (await json('/iplay/api/status')).meta;
+    st = (await json('/cue/api/status')).meta;
     if (!st.running && st.done > 0) break;
     await sleep(250);
   }
@@ -443,14 +443,14 @@ try {
   ok('metadata en poster zichtbaar in de Jellyfin-API');
 
   const before = tmdbCalls.length;
-  await api('/iplay/api/scan', { method: 'POST' });
+  await api('/cue/api/scan', { method: 'POST' });
   await sleep(2500);
   assert.ok(tmdbCalls.slice(before).filter((c) => c.startsWith('/search/')).length === 0, 'al bekende titels worden niet opnieuw opgezocht');
   ok('geen dubbele zoekopdrachten');
 
   // ---------- Informatie en titelvoorkeur ----------
 
-  const filmsLib = (await json('/iplay/api/status')).libraries.find((l) => l.name === 'Films');
+  const filmsLib = (await json('/cue/api/status')).libraries.find((l) => l.name === 'Films');
   assert.equal(filmsLib.meta, 'tmdb');
   const byId = async () => Object.fromEntries((await json('/Items?IncludeItemTypes=Movie&Recursive=true')).Items.map((m) => [m.Path.split('/').pop().split('.')[0], m]));
   let all = await byId();
@@ -458,36 +458,36 @@ try {
   assert.equal(all['Test Film (2020)'].Overview, 'Een testfilm.');
   ok('TMDB: Nederlandse titel en samenvatting');
 
-  assert.equal((await api('/iplay/api/settings', { method: 'PUT', body: { titleMode: 'frans' } })).status, 400);
-  await api('/iplay/api/settings', { method: 'PUT', body: { titleMode: 'original' } });
+  assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { titleMode: 'frans' } })).status, 400);
+  await api('/cue/api/settings', { method: 'PUT', body: { titleMode: 'original' } });
   all = await byId();
   assert.equal(all['Test Film (2020)'].Name, 'Test Film');
-  await api('/iplay/api/settings', { method: 'PUT', body: { titleMode: 'nl' } });
+  await api('/cue/api/settings', { method: 'PUT', body: { titleMode: 'nl' } });
   ok('algemene titelvoorkeur');
 
   // titelvoorkeur per bibliotheek
   const libBody = (extra) => ({ method: 'PUT', body: { name: 'Films', kind: 'movies', paths: filmsLib.paths, ...extra } });
-  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, libBody({ titleMode: 'file' }))).status, 200);
+  assert.equal((await api(`/cue/api/libraries/${filmsLib.id}`, libBody({ titleMode: 'file' }))).status, 200);
   all = await byId();
   assert.equal(all['Test Film (2020)'].Name, 'Test Film');
-  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, libBody({ titleMode: 'frans' }))).status, 400);
-  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, libBody({ titleMode: 'nl' }))).status, 200);
+  assert.equal((await api(`/cue/api/libraries/${filmsLib.id}`, libBody({ titleMode: 'frans' }))).status, 400);
+  assert.equal((await api(`/cue/api/libraries/${filmsLib.id}`, libBody({ titleMode: 'nl' }))).status, 200);
   all = await byId();
   assert.equal(all['Test Film (2020)'].Name, 'Testfilm');
   ok('titelvoorkeur per bibliotheek');
 
-  assert.equal((await json('/iplay/api/items?type=Movie&q=Testfilm')).total, 1);
-  assert.equal((await json('/iplay/api/items?type=Movie&q=Test Film')).total, 1);
+  assert.equal((await json('/cue/api/items?type=Movie&q=Testfilm')).total, 1);
+  assert.equal((await json('/cue/api/items?type=Movie&q=Test Film')).total, 1);
   ok('zoeken op Nederlandse titel en bestandsnaam');
 
   // informatie uit: geen TMDB-gegevens
-  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, libBody({ meta: 'off' }))).status, 200);
+  assert.equal((await api(`/cue/api/libraries/${filmsLib.id}`, libBody({ meta: 'off' }))).status, 200);
   all = await byId();
   assert.equal(all['Test Film (2020)'].Name, 'Test Film');
   assert.equal(all['Test Film (2020)'].Overview, undefined);
   assert.equal((await api(`/Items/${all['Test Film (2020)'].Id}/Images/Backdrop`)).status, 404);
-  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, libBody({ meta: 'raar' }))).status, 400);
-  assert.equal((await api(`/iplay/api/libraries/${filmsLib.id}`, libBody({ meta: 'tmdb' }))).status, 200);
+  assert.equal((await api(`/cue/api/libraries/${filmsLib.id}`, libBody({ meta: 'raar' }))).status, 400);
+  assert.equal((await api(`/cue/api/libraries/${filmsLib.id}`, libBody({ meta: 'tmdb' }))).status, 200);
   all = await byId();
   assert.equal(all['Test Film (2020)'].Name, 'Testfilm');
   ok('informatie uit en weer aan');

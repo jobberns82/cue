@@ -1,6 +1,6 @@
-# iPlay
+# CUE
 
-Een eigen mediaserver die de Jellyfin-API spreekt. Je gebruikt hem met een bestaande client, zoals Infuse, Swiftfin of de Jellyfin-app op je Apple TV, iPhone en iPad. iPlay heeft zelf geen kijkapp.
+Een eigen mediaserver die de Jellyfin-API spreekt. Je gebruikt hem met een bestaande client, zoals Infuse, Swiftfin of de Jellyfin-app op je Apple TV, iPhone en iPad. CUE heeft zelf geen kijkapp.
 
 Hij draait zonder externe pakketten (alleen Node 22 en ffmpeg) en is bedoeld voor ZimaOS.
 
@@ -38,14 +38,14 @@ Ook `Film.2020.1080p.BluRay.mkv` en `Serie.S01E01.mkv` worden herkend.
    De compose geeft de container toegang tot de GPU (`/dev/dri`) voor het omzetten van video in de browser. Heb je geen GPU, verwijder dan het blok `devices`.
 3. Open in Infuse of Swiftfin een nieuwe server op `http://<ip van je server>:7097` en log in met je gebruikersnaam en wachtwoord.
 
-Is er geen wachtwoord ingesteld, dan maakt iPlay er eenmalig een aan en toont dat in de log.
+Is er geen wachtwoord ingesteld, dan maakt CUE er eenmalig een aan en toont dat in de log.
 
 ## Instellingen
 
 | Variabele | Standaard | Uitleg |
 | --- | --- | --- |
 | `PORT` | 8096 | Poort |
-| `SERVER_NAME` | iPlay | Naam die clients tonen |
+| `SERVER_NAME` | CUE | Naam die clients tonen |
 | `ADMIN_USER` | admin | Eerste gebruiker |
 | `ADMIN_PASSWORD` | (gegenereerd) | Wachtwoord van de eerste gebruiker |
 | `LIBRARIES` | (leeg) | `Naam=pad:soort;Naam=pad:soort` met soort `movies` of `tvshows` |
@@ -64,7 +64,7 @@ Maakt testvideo's, start de server en controleert de belangrijkste aanroepen. Hi
 
 ## Weten welke aanroepen een client doet
 
-Aanroepen die iPlay nog niet kent, komen als `[404]` in de log en in `data/unhandled.log`. Zo zie je wat een client nog mist. Zet `DEBUG=1` om alle aanroepen te zien.
+Aanroepen die CUE nog niet kent, worden alleen gelogd als je `DEBUG=1` aanzet. Zo zie je wat een client nog mist.
 
 ## Let op
 

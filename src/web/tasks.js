@@ -17,7 +17,7 @@ export async function pageTasks() {
   wrap.append(content);
   const draw = async () => {
     let d;
-    try { d = await api('/iplay/api/tasks'); } catch { return; }
+    try { d = await api('/cue/api/tasks'); } catch { return; }
     if (!content.isConnected && content.dataset.drawn) { clearInterval(tasksTimer); return; }
     content.dataset.drawn = '1';
     // Alleen voortgang bijwerken als de rest gelijk blijft, zodat niets knippert
@@ -35,7 +35,7 @@ export async function pageTasks() {
       return;
     }
     content.dataset.key = key;
-    const auto = h('input', { type: 'checkbox', checked: d.introAuto, onchange: async (e) => { await api('/iplay/api/settings', { method: 'PUT', body: { introAuto: e.target.checked } }); toast(e.target.checked ? 'Intro\'s en voorvertoning worden na elke scan gemaakt' : 'Automatisch maken staat uit'); } });
+    const auto = h('input', { type: 'checkbox', checked: d.introAuto, onchange: async (e) => { await api('/cue/api/settings', { method: 'PUT', body: { introAuto: e.target.checked } }); toast(e.target.checked ? 'Intro\'s en voorvertoning worden na elke scan gemaakt' : 'Automatisch maken staat uit'); } });
     content.replaceChildren(
       h('div', { class: 'card' },
         d.tasks.map((t) => h('div', { class: 'task' },
@@ -45,8 +45,8 @@ export async function pageTasks() {
             h('small', {}, `${t.info ? t.info + ' · ' : ''}${fmtAgo(t.last)}`),
             t.running ? h('div', { class: 'tbar' }, h('div', { style: `width:${t.progress != null ? Math.round(t.progress * 100) : 100}%`, class: t.progress == null ? 'indet' : '' })) : null),
           h('div', { class: 'tact' },
-            h('button', { class: 'btn primary', disabled: t.running || t.disabled, onclick: async () => { try { await api(`/iplay/api/tasks/${t.id}/run`, { method: 'POST', body: {} }); toast(`${t.name} gestart`); draw(); } catch (e) { toast(e.message); } } }, 'Nu uitvoeren'),
-            t.id === 'intro' ? h('button', { class: 'btn', disabled: t.running, title: 'Alle afleveringen opnieuw bekijken', onclick: async () => { await api('/iplay/api/tasks/intro/run', { method: 'POST', body: { all: true } }); toast('Alles opnieuw gestart'); draw(); } }, 'Alles opnieuw') : null)))),
+            h('button', { class: 'btn primary', disabled: t.running || t.disabled, onclick: async () => { try { await api(`/cue/api/tasks/${t.id}/run`, { method: 'POST', body: {} }); toast(`${t.name} gestart`); draw(); } catch (e) { toast(e.message); } } }, 'Nu uitvoeren'),
+            t.id === 'intro' ? h('button', { class: 'btn', disabled: t.running, title: 'Alle afleveringen opnieuw bekijken', onclick: async () => { await api('/cue/api/tasks/intro/run', { method: 'POST', body: { all: true } }); toast('Alles opnieuw gestart'); draw(); } }, 'Alles opnieuw') : null)))),
       h('div', { class: 'card', style: 'margin-top:16px' },
         h('label', { class: 'check' }, auto, h('span', {}, h('b', {}, 'Intro\'s en voorvertoning automatisch na elke scan'), h('small', {}, 'Alleen nieuwe bestanden worden bekeken. Voor een intro zijn per seizoen minimaal twee afleveringen nodig, tenzij het bestand een hoofdstuk Intro heeft.')))));
   };

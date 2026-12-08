@@ -1,6 +1,6 @@
 {
-  "name": "iPlay",
-  "short_name": "iPlay",
+  "name": "CUE",
+  "short_name": "CUE",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#050816",

@@ -5,7 +5,7 @@ import { render } from './router.js';
 // ---------- Pagina: Gebruikers ----------
 
 export async function pageUsers() {
-  const users = await api('/iplay/api/users');
+  const users = await api('/cue/api/users');
   const wrap = h('div', {}, pageHead('Gebruikers', 'Wie mag inloggen in apps en in dit scherm', h('button', { class: 'btn primary', onclick: () => userDialog() }, icon('plus'), 'Gebruiker toevoegen')));
   wrap.append(h('div', { class: 'content' }, h('div', { class: 'card' },
     dataTable([
@@ -26,7 +26,7 @@ export async function pageUsers() {
 export async function clearHistory(u) {
   if (!(await confirmBox('Kijkgeschiedenis wissen', `Alles wat ${u.name} heeft gezien en de plek waar hij of zij gebleven is wissen? Favorieten blijven staan.`, 'Wissen'))) return;
   try {
-    await api(`/iplay/api/users/${u.id}/history`, { method: 'DELETE' });
+    await api(`/cue/api/users/${u.id}/history`, { method: 'DELETE' });
     toast('Kijkgeschiedenis gewist');
     render(true);
   } catch (e) {
@@ -37,7 +37,7 @@ export async function clearHistory(u) {
 export async function deleteUser(u) {
   if (!(await confirmBox('Gebruiker verwijderen', `Gebruiker "${u.name}" en zijn kijkgeschiedenis verwijderen?`, 'Verwijderen'))) return;
   try {
-    await api(`/iplay/api/users/${u.id}`, { method: 'DELETE' });
+    await api(`/cue/api/users/${u.id}`, { method: 'DELETE' });
     toast('Gebruiker verwijderd');
     render(true);
   } catch (e) {
@@ -60,8 +60,8 @@ export function userDialog(existing) {
       h('button', { class: 'btn', onclick: () => m.close() }, 'Annuleren'),
       h('button', { class: 'btn primary', onclick: async () => {
         try {
-          if (existing) await api(`/iplay/api/users/${existing.id}`, { method: 'PUT', body: { password: pw.value, admin: admin.checked } });
-          else await api('/iplay/api/users', { method: 'POST', body: { name: name.value, password: pw.value, admin: admin.checked } });
+          if (existing) await api(`/cue/api/users/${existing.id}`, { method: 'PUT', body: { password: pw.value, admin: admin.checked } });
+          else await api('/cue/api/users', { method: 'POST', body: { name: name.value, password: pw.value, admin: admin.checked } });
           m.close();
           toast('Opgeslagen');
           render(true);

@@ -36,7 +36,7 @@ export async function openPlayer(id) {
   document.querySelector('.pl')?.remove();
   let r;
   try {
-    r = await api(`/iplay/api/item/${id}`);
+    r = await api(`/cue/api/item/${id}`);
   } catch (e) {
     return toast(e.message);
   }
@@ -83,11 +83,11 @@ export async function openPlayer(id) {
     menu);
 
   const cur = () => base + (video.currentTime || 0);
-  const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/iplay/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&hevc=${hevcOk ? 1 : 0}&api_key=${tok}`);
+  const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/cue/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&hevc=${hevcOk ? 1 : 0}&api_key=${tok}`);
   // HLS alleen waar het nodig is (Safari en iOS). Chrome en Edge spelen de gewone stream.
   const useHls = !!video.canPlayType('application/vnd.apple.mpegurl') && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   let sid = null;
-  const stopHls = () => { if (sid) { api(`/iplay/play/hls/${sid}/stop`, { method: 'POST', body: {} }).catch(() => {}); sid = null; } };
+  const stopHls = () => { if (sid) { api(`/cue/play/hls/${sid}/stop`, { method: 'POST', body: {} }).catch(() => {}); sid = null; } };
   let loadTok = 0;
   async function load(start) {
     base = mode === 'direct' ? 0 : Math.floor(start);
@@ -96,8 +96,8 @@ export async function openPlayer(id) {
       spinner.classList.remove('hidden');
       stopHls();
       try {
-        const d = await api(`/iplay/play/${r.id}/hls`, { method: 'POST', body: { mode, start: Math.floor(start), audio: aIdx, hevc: hevcOk } });
-        if (tok2 !== loadTok) return api(`/iplay/play/hls/${d.sid}/stop`, { method: 'POST', body: {} }).catch(() => {});
+        const d = await api(`/cue/play/${r.id}/hls`, { method: 'POST', body: { mode, start: Math.floor(start), audio: aIdx, hevc: hevcOk } });
+        if (tok2 !== loadTok) return api(`/cue/play/hls/${d.sid}/stop`, { method: 'POST', body: {} }).catch(() => {});
         sid = d.sid;
         video.src = d.url;
       } catch (e) {
@@ -144,7 +144,7 @@ export async function openPlayer(id) {
     subBox.textContent = '';
     if (i < 0) return;
     try {
-      const res = await fetch(`/iplay/play/${r.id}/sub/${i}?api_key=${tok}`);
+      const res = await fetch(`/cue/play/${r.id}/sub/${i}?api_key=${tok}`);
       if (!res.ok) throw new Error('Deze ondertitel kan niet in de browser worden getoond');
       cues = parseVtt(await res.text());
     } catch (e) {
@@ -220,7 +220,7 @@ export async function openPlayer(id) {
   if (resume) toast(`Verder vanaf ${fmtClock(resume)}`);
   // Volgende aflevering klaarzetten
   if (r.type === 'Episode' && r.seriesId) {
-    api(`/iplay/api/series/${r.seriesId}/episodes`).then((d) => {
+    api(`/cue/api/series/${r.seriesId}/episodes`).then((d) => {
       const all = d.seasons.flatMap((s) => s.episodes);
       const i = all.findIndex((e) => e.id === r.id);
       nextId = i >= 0 && all[i + 1] ? all[i + 1].id : null;

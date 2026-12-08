@@ -29,13 +29,13 @@ function parseLibraries(text) {
 export const cfg = {
   port: Number(env.PORT || 8096),
   dataDir: path.resolve(env.DATA_DIR || './data'),
-  serverName: env.SERVER_NAME || 'iPlay',
+  serverName: env.SERVER_NAME || 'CUE',
   adminUser: env.ADMIN_USER || 'admin',
   adminPassword: env.ADMIN_PASSWORD || '',
   scanMinutes: Number(env.SCAN_INTERVAL_MIN || 30),
   // Clients controleren de versie; deze waarde wordt door Swiftfin en Infuse geaccepteerd.
   version: '10.10.7',
-  // Versie van iPlay zelf (uit package.json)
+  // Versie van CUE zelf (uit package.json)
   appVersion: pkg.version,
   libraries: parseLibraries(env.LIBRARIES || ''),
 };

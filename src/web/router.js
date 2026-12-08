@@ -14,7 +14,7 @@ import { pageUsers } from './users.js';
 // ---------- Start en routing ----------
 
 export async function refreshStatus() {
-  state.status = await api('/iplay/api/status');
+  state.status = await api('/cue/api/status');
 }
 
 export let renderToken = 0;
@@ -58,7 +58,7 @@ export async function render(keepScroll) {
       // Stil wachten: pas opnieuw tekenen als de scan klaar is, zodat het scherm niet knippert
       const wait = async () => {
         try {
-          const st = await api('/iplay/api/status');
+          const st = await api('/cue/api/status');
           if (st.scan.running || st.meta?.running) { state.timer = setTimeout(wait, 3000); return; }
         } catch { return; }
         render(true);

@@ -20,7 +20,7 @@ export function homeCard(r, wide = false) {
 }
 
 export async function pageHome() {
-  const d = await api('/iplay/api/home');
+  const d = await api('/cue/api/home');
   const wrap = h('div', {}, pageHead('Start', '', h('button', { class: 'btn', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen'), true));
   const content = h('div', { class: 'content' });
   if (d.libraries.length) {

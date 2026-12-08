@@ -61,7 +61,7 @@ async function readBody(req) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > (req.url.startsWith('/iplay/api/restore') ? 300_000_000 : 2_000_000)) throw Object.assign(new Error('body te groot'), { status: 413 });
+    if (size > (req.url.startsWith('/cue/api/restore') ? 300_000_000 : 2_000_000)) throw Object.assign(new Error('body te groot'), { status: 413 });
     chunks.push(c);
   }
   const text = Buffer.concat(chunks).toString('utf8');
@@ -515,7 +515,7 @@ route('GET', /^\/videos\/([0-9a-f-]+)\/[0-9a-f-]+\/subtitles\/(\d+)(?:\/\d+)?\/s
   c.res.end(buf);
 });
 
-// Onderdelen die iPlay niet heeft: een nette, lege of uitgeschakelde melding in plaats van een foutpagina
+// Onderdelen die CUE niet heeft: een nette, lege of uitgeschakelde melding in plaats van een foutpagina
 route('GET', /^\/livetv\/(info|programs|channels|recordings|timers|seriestimers|guideinfo)$/, (c) =>
   c.m[1] === 'info'
     ? send(c.res, 200, { Services: [], IsEnabled: false, EnabledUsers: [] })
@@ -864,7 +864,7 @@ registerTranscode({ route, send });
 
 // Netjes afsluiten bij docker stop: sessies van ffmpeg stoppen, verbindingen sluiten en de database bijwerken
 function shutdown(signal) {
-  console.log(`[iplay] ${signal} ontvangen, afsluiten`);
+  console.log(`[cue] ${signal} ontvangen, afsluiten`);
   stopAll();
   server.close(() => {
     db.close();
@@ -876,7 +876,7 @@ function shutdown(signal) {
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => shutdown(signal));
 
 server.listen(cfg.port, '0.0.0.0', () => {
-  console.log(`[iplay] ${cfg.serverName} luistert op poort ${cfg.port} (server-id ${cfg.serverId})`);
-  if (!libraries.length) console.warn('[iplay] Geen bibliotheken ingesteld. Zet LIBRARIES, bijvoorbeeld "Films=/media/films:movies;Series=/media/series:tvshows"');
+  console.log(`[cue] ${cfg.serverName} luistert op poort ${cfg.port} (server-id ${cfg.serverId})`);
+  if (!libraries.length) console.warn('[cue] Geen bibliotheken ingesteld. Zet LIBRARIES, bijvoorbeeld "Films=/media/films:movies;Series=/media/series:tvshows"');
   startScheduler();
 });

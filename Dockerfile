@@ -8,7 +8,7 @@ RUN apk add --no-cache ffmpeg tini libva mesa-va-gallium mesa-dri-gallium font-d
 # Standaard OCI-label: hieruit lezen updaters (zoals Cockpit) het versienummer
 ARG VERSION=
 LABEL org.opencontainers.image.version=$VERSION \
-      org.opencontainers.image.source=https://github.com/jobberns82/iplay
+      org.opencontainers.image.source=https://github.com/jobberns82/cue
 
 WORKDIR /app
 COPY package.json ./
