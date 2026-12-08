@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.7.5
+
+- Seizoenen worden ruimer herkend: mapnamen zoals "Baantjer - Seizoen 3 (1997)", "Seizoen.2", "Saison 1" of alleen "4", en bestandsnamen zoals "Seizoen 3 Aflevering 7" of "Aflevering 12" in een seizoenmap.
+
 ## 0.7.4
 
 - Titelpagina: de informatie staat onderaan het eerste scherm, zodat er ruimte blijft voor de achtergrond. De acteursrij sluit daar direct op aan; gerelateerd en overige blokken komen pas na scrollen.

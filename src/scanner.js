@@ -86,7 +86,11 @@ export function parseEpisode(file, seasonFromDir) {
     season = Number(m[1]);
     episode = Number(m[2]);
     rest = base.slice(m.index + m[0].length);
-  } else if (seasonFromDir != null && (m = base.match(/(?:^|[\s._-])[Ee]?(\d{1,3})(?:[\s._-]|$)/))) {
+  } else if ((m = base.match(/(?:seizoen|season|saison|staffel)[\s._-]*(\d{1,2})[\s._,-]*(?:aflevering|episode|afl|ep|e)[\s._-]*(\d{1,3})/i))) {
+    season = Number(m[1]);
+    episode = Number(m[2]);
+    rest = base.slice(m.index + m[0].length);
+  } else if (seasonFromDir != null && (m = base.match(/(?:^|[\s._-])(?:aflevering|episode|afl|ep|e)?[\s._-]*(\d{1,3})(?:[\s._-]|$)/i))) {
     season = seasonFromDir;
     episode = Number(m[1]);
     rest = base.slice(m.index + m[0].length);
@@ -99,7 +103,8 @@ export function parseEpisode(file, seasonFromDir) {
 
 const seasonFromDirName = (name) => {
   if (/^(specials?|extras?)$/i.test(name)) return 0;
-  const m = name.match(/^(?:season|seizoen|s)[\s._-]*(\d{1,2})$/i);
+  // "Seizoen 1", "Season 01", "S2", "Baantjer - Seizoen 3 (1997)" of alleen "4"
+  const m = name.match(/(?:^|[\s._-])(?:seizoen|season|saison|staffel|series|s)[\s._-]*(\d{1,2})(?=$|[\s._(\[-])/i) || name.match(/^(\d{1,2})$/);
   return m ? Number(m[1]) : null;
 };
 
