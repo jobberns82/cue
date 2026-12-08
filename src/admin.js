@@ -366,7 +366,15 @@ export function registerAdmin({ route, send }) {
       seasons: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(r.id).n : null,
       episodes: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Episode' AND series_id = ?").get(r.id).n : null,
       related: related(r, extra),
-      resume: (() => { const u = getUserData(c.user.id, r.id); return { position: Math.round((u.position || 0) / TICKS), played: !!u.played }; })(),
+      resume: (() => {
+        const u = getUserData(c.user.id, r.id);
+        // Een serie telt als gezien als al haar afleveringen gezien zijn
+        const played = r.type === 'Series'
+          ? !!db.prepare("SELECT COUNT(*) AS n FROM items WHERE type = 'Episode' AND series_id = ?").get(r.id).n
+            && !db.prepare("SELECT 1 FROM items i WHERE i.type = 'Episode' AND i.series_id = ? AND NOT EXISTS (SELECT 1 FROM userdata d WHERE d.user_id = ? AND d.item_id = i.id AND d.played = 1)").get(r.id, c.user.id)
+          : !!u.played;
+        return { position: Math.round((u.position || 0) / TICKS), played };
+      })(),
     });
   });
 
@@ -388,11 +396,11 @@ export function registerAdmin({ route, send }) {
         position: Math.round((u.position || 0) / TICKS), played: !!u.played, intro: !!introOf(r.id),
         range: (() => { const v = (r.streams ? JSON.parse(r.streams) : []).find((x) => x.Type === 'Video'); return v ? { h: v.Height, w: v.Width, r: v.VideoRangeType } : null; })(),
       };
-      if (!seasons.has(ep.season)) seasons.set(ep.season, []);
-      seasons.get(ep.season).push(ep);
+      if (!seasons.has(ep.season)) seasons.set(ep.season, { id: r.season_id, episodes: [] });
+      seasons.get(ep.season).episodes.push(ep);
       if (!next && !ep.played) next = ep.id;
     }
-    send(c.res, 200, { seasons: [...seasons.entries()].map(([season, episodes]) => ({ season, episodes })), next });
+    send(c.res, 200, { seasons: [...seasons.entries()].map(([season, x]) => ({ season, id: x.id, episodes: x.episodes })), next });
   });
 
   // Foto's en logo's van TMDB, met een kopie op schijf

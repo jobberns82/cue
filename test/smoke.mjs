@@ -242,6 +242,23 @@ try {
   assert.ok(home.rows.some((r) => r.title === 'Nieuwe films'));
   ok('startpagina met rijen');
 
+  // gezien en niet gezien: film, serie en seizoen
+  await api(`/UserPlayedItems/${detail.id}`, { method: 'POST' });
+  assert.equal((await json(`/iplay/api/item/${detail.id}`)).resume.played, true);
+  await api(`/UserPlayedItems/${detail.id}`, { method: 'DELETE' });
+  assert.equal((await json(`/iplay/api/item/${detail.id}`)).resume.played, false);
+  const seasonList = await json(`/iplay/api/series/${showId}/episodes`);
+  assert.ok(seasonList.seasons.every((x) => x.id));
+  await api(`/UserPlayedItems/${seasonList.seasons[0].id}`, { method: 'POST' });
+  const afterMark = await json(`/iplay/api/series/${showId}/episodes`);
+  assert.ok(afterMark.seasons[0].episodes.every((e) => e.played) && !afterMark.seasons[1].episodes.some((e) => e.played));
+  assert.equal((await json(`/iplay/api/item/${showId}`)).resume.played, false);
+  await api(`/UserPlayedItems/${showId}`, { method: 'POST' });
+  assert.equal((await json(`/iplay/api/item/${showId}`)).resume.played, true);
+  await api(`/UserPlayedItems/${showId}`, { method: 'DELETE' });
+  assert.equal((await json(`/iplay/api/item/${showId}`)).resume.played, false);
+  ok('gezien en niet gezien');
+
   // eigen poster, wallpaper en logo per titel
   const dataUrl = `data:image/jpeg;base64,${fs.readFileSync(jpg).toString('base64')}`;
   for (const kind of ['poster', 'backdrop', 'logo']) {

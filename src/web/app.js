@@ -576,15 +576,18 @@ async function pageLibrary(libId, seriesId) {
 // Potlood op een poster: snel bewerken zonder eerst de titel te openen
 function editButton(r) {
   if (r.type !== 'Movie' && r.type !== 'Series') return null;
-  const choose = async (fn) => fn(await api(`/iplay/api/item/${r.id}`));
-  return h('button', { class: 'poster-edit', type: 'button', title: 'Bewerken', onclick: (ev) => {
+  return h('button', { class: 'poster-edit', type: 'button', title: 'Bewerken', onclick: async (ev) => {
     ev.stopPropagation();
     document.querySelector('.pop')?.remove();
     const box = ev.currentTarget.getBoundingClientRect();
+    let full;
+    try { full = await api(`/iplay/api/item/${r.id}`); } catch (e) { return toast(e.message); }
+    const played = !!full.resume?.played;
     const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
     const away = (e) => { if (!pop.contains(e.target)) close(); };
-    const item = (label, name, fn) => h('button', { type: 'button', onclick: (e) => { e.stopPropagation(); close(); choose(fn).catch((x) => toast(x.message)); } }, icon(name), label);
+    const item = (label, name, fn) => h('button', { type: 'button', onclick: (e) => { e.stopPropagation(); close(); Promise.resolve(fn(full)).catch((x) => toast(x.message)); } }, icon(name), label);
     const pop = h('div', { class: 'pop', onclick: (e) => e.stopPropagation() },
+      item(played ? 'Markeer als niet gezien' : 'Markeer als gezien', played ? 'unseen' : 'seen', async () => { await api(`/UserPlayedItems/${r.id}`, { method: played ? 'DELETE' : 'POST' }); render(); }),
       item('Afbeeldingen wijzigen', 'image', (x) => imagesDialog(x)),
       item('Opnieuw identificeren', 'refresh', (x) => identifyDialog(x)));
     pop.style.left = `${Math.min(box.left, window.innerWidth - 230)}px`;
@@ -843,6 +846,10 @@ async function pageTitle(id) {
       return h('button', { class: 'btn primary', onclick: () => openPlayer(r.id) }, icon('play'), r.resume?.position > 30 && !r.resume.played ? `Verder kijken ${fmtClock(r.resume.position)}` : 'Afspelen');
     })(),
     x.trailer ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, '▶ Trailer') : null,
+    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: `btn${r.resume?.played ? ' on' : ''}`, type: 'button', title: r.resume?.played ? 'Markeer als niet gezien' : 'Markeer als gezien', onclick: async () => {
+      await api(`/UserPlayedItems/${r.id}`, { method: r.resume?.played ? 'DELETE' : 'POST' });
+      render();
+    } }, icon(r.resume?.played ? 'seen' : 'unseen'), r.resume?.played ? 'Gezien' : 'Niet gezien') : null,
     r.type === 'Movie' || r.type === 'Series' ? h('button', { class: 'btn', type: 'button', onclick: () => identifyDialog(r) }, 'Opnieuw identificeren') : null,
     h('button', { class: 'btn', type: 'button', onclick: () => imagesDialog(r) }, 'Afbeeldingen wijzigen'),
     h('button', { class: 'btn', type: 'button', onclick: () => { const d = panel.querySelector('.dv-file'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Bestand en sporen'));
@@ -1129,7 +1136,16 @@ function episodesSection(r, data) {
   const tabs = h('div', { class: 'ep-tabs' });
   const list = h('div', { class: 'ep-list' });
   const draw = () => {
-    tabs.replaceChildren(seasons.length > 1 ? h('span', { class: 'lbl' }, 'Seizoen') : null, ...seasons.map((s) => h('button', { type: 'button', class: s.season === active ? 'on' : '', onclick: () => { active = s.season; draw(); } }, s.season === 0 ? 'Specials' : String(s.season))));
+    tabs.replaceChildren(seasons.length > 1 ? h('span', { class: 'lbl' }, 'Seizoen') : null, ...seasons.map((s) => h('button', { type: 'button', class: s.season === active ? 'on' : '', onclick: () => { active = s.season; draw(); } }, s.season === 0 ? 'Specials' : String(s.season))),
+      (() => {
+        const cur = seasons.find((s) => s.season === active);
+        const all = cur.episodes.every((e) => e.played);
+        return h('button', { type: 'button', class: `ep-all${all ? ' on' : ''}`, title: all ? 'Seizoen als niet gezien markeren' : 'Seizoen als gezien markeren', onclick: async () => {
+          await api(`/UserPlayedItems/${cur.id}`, { method: all ? 'DELETE' : 'POST' });
+          for (const e of cur.episodes) { e.played = !all; if (all) e.position = 0; }
+          draw();
+        } }, icon(all ? 'seen' : 'unseen'));
+      })());
     const eps = seasons.find((s) => s.season === active).episodes;
     list.replaceChildren(...eps.map((e) => {
       const pct = e.seconds && e.position ? Math.min(100, Math.round((e.position / e.seconds) * 100)) : 0;

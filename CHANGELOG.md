@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 0.10.0
+
+- Markeren als gezien of niet gezien: voor een film of serie op de titelpagina (knop Gezien / Niet gezien) en in het potloodmenu op de poster, voor een heel seizoen met het vinkje rechts van de seizoenen, en per aflevering zoals al kon. Een serie telt als gezien als al haar afleveringen gezien zijn.
+
 ## 0.9.1
 
 - Scrollbalken zijn overal dun en rustig, in de kleuren van het thema (voorheen een witte balk onder de rijen in de donkere modus).

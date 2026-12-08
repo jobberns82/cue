@@ -383,6 +383,10 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .ep-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); min-width: 26px; padding: 2px 6px; border-radius: 0; cursor: pointer; font: inherit; font-size: 0.85rem; }
 .ep-tabs button:hover { color: var(--text); }
 .ep-tabs button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.ep-tabs .ep-all { margin-left: auto; min-width: 0; padding: 2px 4px; border-bottom-color: transparent; }
+.ep-tabs .ep-all .ico { width: 18px; height: 18px; }
+.ep-tabs .ep-all.on { color: var(--accent); border-bottom-color: transparent; }
+.btn.on { color: var(--accent); }
 .ep-list { display: flex; flex-direction: column; gap: 6px; }
 
 .ep { display: flex; gap: 14px; align-items: center; padding: 6px 12px 6px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; transition: border-color 0.15s, transform 0.15s; }
