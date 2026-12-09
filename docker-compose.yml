@@ -10,6 +10,8 @@ services:
       ADMIN_USER: jobb82
       ADMIN_PASSWORD: kies-een-wachtwoord
       SCAN_INTERVAL_MIN: "30"
+      # TMDB-sleutel voor titels, omschrijvingen en afbeeldingen in het Nederlands. Je kunt hem ook invullen bij Instellingen.
+      TMDB_API_KEY: ""
     # GPU voor het omzetten van video in de browser (AMD of Intel). Verwijder deze twee regels als je geen GPU hebt.
     devices:
       - /dev/dri:/dev/dri
