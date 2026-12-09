@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.2.4
+
+- Scannen: een bestand dat niet antwoordt houdt de scan niet meer op. Na 60 seconden gaat de scan door en wordt dat bestand bij de volgende scan opnieuw geprobeerd
+- Het logboek meldt bestanden die langer dan 10 seconden duren of niet uitgelezen konden worden, met het pad
+
 ## 1.2.3
 
 - Een film zonder poster krijgt geen beeld meer uit de film zelf, zoals bij Jellyfin: een lege tegel tot de poster er is. Eerder startte elke tegel een eigen ffmpeg, waardoor de schijf vol zat en het scannen stilviel

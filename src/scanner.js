@@ -135,21 +135,38 @@ function findImage(dir, names) {
   return null;
 }
 
+// Een bestand dat niet antwoordt (schijf die hapert, beschadigd bestand) mag de scan nooit ophouden:
+// na PROBE_LIMIT seconden gaat de scan door en wordt het bestand bij de volgende scan opnieuw geprobeerd.
+const PROBE_LIMIT_MS = 60_000;
+const SLOW_MS = 10_000;
 function probe(file) {
   return new Promise((resolve) => {
-    execFile(
+    const started = Date.now();
+    let done = false;
+    const finish = (info) => {
+      if (done) return;
+      done = true;
+      clearTimeout(hard);
+      const took = Date.now() - started;
+      if (!info) console.warn(`[scan] niet uitgelezen na ${(took / 1000).toFixed(0)} s: ${file}`);
+      else if (took > SLOW_MS) console.warn(`[scan] trage schijf of bestand, ${(took / 1000).toFixed(0)} s: ${file}`);
+      resolve(info);
+    };
+    const child = execFile(
       'ffprobe',
       ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', '-show_chapters', file],
-      { maxBuffer: 16 * 1024 * 1024, timeout: 60_000 },
+      { maxBuffer: 16 * 1024 * 1024, timeout: PROBE_LIMIT_MS, killSignal: 'SIGKILL' },
       (err, stdout) => {
-        if (err) return resolve(null);
+        if (err) return finish(null);
         try {
-          resolve(JSON.parse(stdout));
+          finish(JSON.parse(stdout));
         } catch {
-          resolve(null);
+          finish(null);
         }
       },
     );
+    // Hangt het proces vast in de schijf, dan komt het antwoord van execFile niet meer: harde grens erbovenop
+    const hard = setTimeout(() => { child.kill('SIGKILL'); finish(null); }, PROBE_LIMIT_MS + 5000);
   });
 }
 
@@ -304,8 +321,8 @@ async function fileFacts(file) {
     return { id, st, mtime, added: old.added, streams: old.streams, chapters: old.chapters, runtime: old.runtime_ticks, bitrate: old.bitrate, container: old.container, isNew: false };
   }
   const info = await probe(file);
-  const streams = JSON.stringify(mapStreams(info));
-  const chapters = JSON.stringify(mapChapters(info));
+  const streams = info ? JSON.stringify(mapStreams(info)) : null;
+  const chapters = info ? JSON.stringify(mapChapters(info)) : null;
   const dur = info?.format?.duration ? Math.round(Number(info.format.duration) * TICKS) : null;
   const bitrate = info?.format?.bit_rate ? Number(info.format.bit_rate) : null;
   const container = path.extname(file).slice(1).toLowerCase();
@@ -346,6 +363,7 @@ async function embeddedCover(id, file, info) {
   const none = path.join(coverDir, `${id}.none`);
   if (fs.existsSync(jpg)) return jpg;
   if (fs.existsSync(none)) return null;
+  if (info === null) return null; // uitlezen mislukt: de volgende scan probeert het opnieuw
   // Is het bestand net gelezen, dan staat de omslag al in dat resultaat. Anders (bestand ongewijzigd) vragen we het één keer op.
   let streams = info?.streams;
   if (!streams) {
