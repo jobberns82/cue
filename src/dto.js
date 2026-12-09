@@ -5,6 +5,7 @@ import { db, getUserData } from './db.js';
 import { libraries, useTmdb } from './scanner.js';
 import { allStreams } from './subs.js';
 import { personId, studioId } from './people.js';
+import { defaultStreams, playPrefs } from './playprefs.js';
 
 const iso = (ms) => new Date(ms || Date.now()).toISOString();
 
@@ -42,10 +43,11 @@ export function userDto(u) {
       SyncPlayAccess: 'CreateAndJoinGroups',
     },
     Configuration: {
-      PlayDefaultAudioTrack: true,
-      SubtitleLanguagePreference: '',
+      PlayDefaultAudioTrack: !playPrefs().audioLang,
+      AudioLanguagePreference: playPrefs().audioLang,
+      SubtitleLanguagePreference: playPrefs().subLang,
       DisplayMissingEpisodes: false,
-      SubtitleMode: 'Default',
+      SubtitleMode: playPrefs().subMode,
       EnableLocalPassword: false,
       HidePlayedInLatest: true,
       RememberAudioSelections: true,
@@ -83,6 +85,7 @@ function childCounts(userId, item) {
 
 export function mediaSource(item) {
   const streams = allStreams(item);
+  const pick = defaultStreams(streams);
   return {
     Protocol: 'File',
     Id: item.id,
@@ -112,7 +115,8 @@ export function mediaSource(item) {
     Formats: [],
     Bitrate: item.bitrate || undefined,
     RequiredHttpHeaders: {},
-    DefaultAudioStreamIndex: streams.find((s) => s.Type === 'Audio' && s.IsDefault)?.Index ?? streams.find((s) => s.Type === 'Audio')?.Index,
+    DefaultAudioStreamIndex: pick.audio,
+    ...(pick.sub >= 0 ? { DefaultSubtitleStreamIndex: pick.sub } : {}),
   };
 }
 

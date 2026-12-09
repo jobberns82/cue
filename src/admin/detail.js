@@ -1,4 +1,5 @@
 import { allStreams, isTextSub } from '../subs.js';
+import { defaultStreams } from '../playprefs.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, normId, TICKS } from '../config.js';
@@ -39,9 +40,14 @@ A('GET', /^\/cue\/api\/item\/([0-9a-f]+)$/, (c) => {
     .get(normId(c.m[1]));
   if (!r) return fail(c, 'Item niet gevonden', 404);
   const extra = r.extra ? JSON.parse(r.extra) : {};
+  const all = allStreams(r);
+  const pick = defaultStreams(all);
+  // Voor de webspeler: het nummer binnen de audio- en ondertitelsporen
+  const ordinal = (type, index) => all.filter((x) => x.Type === type).findIndex((x) => x.Index === index);
   send(c.res, 200, {
     ...rowOut(r, c.user.id),
-    container: r.container, bitrate: r.bitrate, streams: allStreams(r).map((x) => (x.Type === 'Subtitle' ? { ...x, IsText: isTextSub(x) } : x)),
+    container: r.container, bitrate: r.bitrate, streams: all.map((x) => (x.Type === 'Subtitle' ? { ...x, IsText: isTextSub(x) } : x)),
+    defaults: { audio: ordinal('Audio', pick.audio), sub: ordinal('Subtitle', pick.sub) },
     custom: { poster: !!r.custom_poster, backdrop: !!r.custom_backdrop, logo: !!r.custom_logo }, tmdbLocked: !!r.tmdb_lock, tmdbId: r.tmdb_id || null, intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
     seasons: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(r.id).n : null,
     episodes: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Episode' AND series_id = ?").get(r.id).n : null,

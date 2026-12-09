@@ -5,12 +5,13 @@ import { requestScan, scanState, setScanInterval } from '../scanner.js';
 import { getKey, metaState, refreshMetadata, refreshEpisodes } from '../meta.js';
 import { applyMeta, getTitleMode } from '../titles.js';
 import { send } from '../http.js';
+import { LANGUAGES, SUBTITLE_MODES, playPrefs, setPlayPrefs } from '../playprefs.js';
 import { A, fail, roots } from './common.js';
 
 // ---------- Instellingen ----------
 
 A('GET', /^\/cue\/api\/settings$/, (c) =>
-  send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, appVersion: cfg.appVersion, browseRoots: roots, hasTmdbKey: !!getKey(), titleMode: getTitleMode() }),
+  send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, appVersion: cfg.appVersion, browseRoots: roots, hasTmdbKey: !!getKey(), titleMode: getTitleMode(), play: { ...playPrefs(), languages: LANGUAGES, modes: SUBTITLE_MODES } }),
 );
 
 // Taken: overzicht en direct starten
@@ -50,6 +51,10 @@ A('POST', /^\/cue\/api\/password$/, (c) => {
 });
 
 A('PUT', /^\/cue\/api\/settings$/, (c) => {
+  const { audioLang, subLang, subMode } = c.body;
+  for (const v of [audioLang, subLang]) if (v !== undefined && v !== '' && !LANGUAGES.includes(v)) return fail(c, 'Onbekende taal');
+  if (subMode !== undefined && !SUBTITLE_MODES.includes(subMode)) return fail(c, 'Onbekende ondertitelmodus');
+  setPlayPrefs({ audioLang, subLang, subMode });
   if (c.body.serverName !== undefined) {
     const name = String(c.body.serverName).trim();
     if (!name || name.length > 40) return fail(c, 'Geef een servernaam van maximaal 40 tekens');

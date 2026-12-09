@@ -175,8 +175,8 @@ export function confirmBox(title, text, okLabel) {
 
 // ---------- Onderdelen ----------
 
-export function pageHead(title, sub, actions, quiet) {
-  return h('div', { class: `topbar${quiet ? ' quiet' : ''}` },
+export function pageHead(title, sub, actions, quiet, logoOnly) {
+  return h('div', { class: `topbar${quiet ? ' quiet' : ''}${logoOnly ? ' logo-only' : ''}` },
     h('button', { class: 'btn icon menu-btn', onclick: () => document.querySelector('.app').classList.toggle('open'), 'aria-label': 'Menu' }, icon('menu')),
     h('a', { class: 'm-logo', href: '#/', 'aria-label': 'CUE' }, h('img', { src: '/ui/wordmark.svg', alt: 'CUE' })),
     h('div', { class: 'titles' }, h('h1', {}, title), sub ? h('div', { class: 'sub' }, sub) : null),

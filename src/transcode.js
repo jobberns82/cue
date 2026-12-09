@@ -13,6 +13,7 @@ import { TICKS } from './config.js';
 import { buildArgs, gpu } from './play.js';
 import { mediaSource } from './dto.js';
 import { isTextSub } from './subs.js';
+import { defaultStreams } from './playprefs.js';
 import { killProc, track, untrack, waitUntil } from './sessions.js';
 
 const SEG = 6;
@@ -32,7 +33,7 @@ function directPlayFits(row, profile) {
   if (!list.length) return true; // de app zegt er niets over: gewoon direct afspelen
   const streams = row.streams ? JSON.parse(row.streams) : [];
   const v = streams.find((s) => s.Type === 'Video');
-  const a = streams.find((s) => s.Type === 'Audio' && s.IsDefault) || streams.find((s) => s.Type === 'Audio');
+  const a = streams.find((s) => s.Index === defaultStreams(streams).audio);
   const containers = CONTAINER[row.container] || [row.container];
   return list.some((p) => {
     const cont = csv(p.Container);

@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.0
+
+- Voorkeur voor audio en ondertitels in Instellingen, zoals Jellyfin: audiotaal, ondertiteltaal en ondertitelmodus (standaard, slim, alleen geforceerd, altijd, uit). Is er geen passend spoor, dan geldt het standaardspoor van het bestand. De voorkeur geldt in de webspeler en wordt ook aan apps doorgegeven (standaardspoor en gebruikersinstellingen)
+- Mobiel: het CUE-logo staat iets lager en groter, en op Start is de titel weggelaten
+
 ## 1.5.3
 
 - Op de mobiele weergave staat het CUE-logo bovenin elke pagina (tikken brengt je naar Start)

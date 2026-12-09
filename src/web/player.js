@@ -48,7 +48,8 @@ export async function openPlayer(id) {
   const hevcOk = !!document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L120.B0"');
   const direct = /mp4|mov|m4v|webm/i.test(r.container || '') && (vs?.Codec === 'h264' || (vs?.Codec === 'hevc' && hevcOk)) && audio.every((a) => ['aac', 'mp3', 'opus', 'alac'].includes(a.Codec));
   let mode = direct ? 'direct' : 'remux';
-  let aIdx = Math.max(0, audio.findIndex((a) => a.IsDefault));
+  let aIdx = Math.max(0, r.defaults?.audio ?? 0);
+  if (mode === 'direct' && aIdx !== Math.max(0, audio.findIndex((a) => a.IsDefault))) mode = 'remux'; // de browser speelt het standaardspoor van het bestand, een ander spoor kan alleen via de server
   let base = 0;
   let cues = [];
   let subIdx = -1;
@@ -236,7 +237,6 @@ export async function openPlayer(id) {
       nextId = i >= 0 && all[i + 1] ? all[i + 1].id : null;
     }).catch(() => {});
   }
-  // Nederlandse of standaard ondertitel automatisch? Alleen geforceerde.
-  const forced = subs.findIndex((s) => s.IsForced);
-  if (forced >= 0) pickSub(forced);
+  // Ondertitel volgens de voorkeur uit Instellingen
+  if (r.defaults?.sub >= 0) pickSub(r.defaults.sub);
 }

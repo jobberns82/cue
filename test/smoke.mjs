@@ -603,6 +603,43 @@ try {
   fs.writeFileSync(appFile, Buffer.concat([initBuf, segBuf]));
   assert.ok(whiteAt(appFile) > 200, 'ook bij apps staat de ondertitel in het beeld');
   ok('beeldondertitel wordt ingebrand (apps)');
+
+  // voorkeur voor audio en ondertitels (zoals Jellyfin)
+  const langDir = path.join(media, 'talen');
+  fs.mkdirSync(langDir, { recursive: true });
+  fs.writeFileSync(path.join(root, 'nl.srt'), '1\n00:00:00,000 --> 00:00:01,000\nHallo\n');
+  fs.writeFileSync(path.join(root, 'en.srt'), '1\n00:00:00,000 --> 00:00:01,000\nHello\n');
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=320x180:d=2:r=25', '-f', 'lavfi', '-i', 'sine=d=2', '-f', 'lavfi', '-i', 'sine=f=880:d=2', '-i', path.join(root, 'nl.srt'), '-i', path.join(root, 'en.srt'),
+    '-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3:s', '-map', '4:s', '-c:v', 'libx264', '-c:a', 'aac', '-c:s', 'srt',
+    '-metadata:s:a:0', 'language=nld', '-metadata:s:a:1', 'language=eng', '-metadata:s:s:0', 'language=nld', '-metadata:s:s:1', 'language=eng', '-t', '2', path.join(langDir, 'Talen.Test.2022.mkv')]);
+  assert.equal((await api('/cue/api/libraries', { method: 'POST', body: { name: 'Talen', kind: 'movies', paths: [langDir] } })).status, 201);
+  await sleep(2500);
+  const lt = (await json('/Items?IncludeItemTypes=Movie&Recursive=true&SearchTerm=Talen')).Items[0];
+  const pick = async () => {
+    const ms = (await json(`/Items/${lt.Id}`)).MediaSources[0];
+    const st = (i) => ms.MediaStreams.find((x) => x.Index === i)?.Language;
+    return { audio: st(ms.DefaultAudioStreamIndex), sub: ms.DefaultSubtitleStreamIndex === undefined ? null : st(ms.DefaultSubtitleStreamIndex) };
+  };
+  const setPlay = (body) => api('/cue/api/settings', { method: 'PUT', body });
+  assert.deepEqual(await pick(), { audio: 'nld', sub: 'nld' }, 'standaard: het als standaard gemarkeerde spoor');
+  assert.equal((await setPlay({ audioLang: 'eng', subMode: 'OnlyForced' })).status, 200);
+  assert.deepEqual(await pick(), { audio: 'eng', sub: null }, 'alleen geforceerd: zonder geforceerd spoor geen ondertitel');
+  assert.equal((await setPlay({ audioLang: '', subLang: 'nld', subMode: 'Always' })).status, 200);
+  assert.deepEqual(await pick(), { audio: 'nld', sub: 'nld' });
+  assert.equal((await setPlay({ subMode: 'Smart' })).status, 200);
+  assert.deepEqual(await pick(), { audio: 'nld', sub: null }, 'slim: geen ondertitel als de audio al in de voorkeurstaal is');
+  assert.equal((await setPlay({ audioLang: 'eng' })).status, 200);
+  assert.deepEqual(await pick(), { audio: 'eng', sub: 'nld' }, 'slim: wel ondertitel als de audio een andere taal heeft');
+  assert.equal((await setPlay({ subMode: 'None' })).status, 200);
+  assert.equal((await pick()).sub, null);
+  const cfgUser = (await json('/Users/Me')).Configuration;
+  assert.equal(cfgUser.AudioLanguagePreference, 'eng');
+  assert.equal(cfgUser.SubtitleMode, 'None');
+  assert.equal((await setPlay({ audioLang: 'xx' })).status, 400);
+  assert.equal((await setPlay({ subMode: 'raar' })).status, 400);
+  assert.equal((await setPlay({ audioLang: '', subLang: '', subMode: 'Default' })).status, 200);
+  assert.deepEqual(await pick(), { audio: 'nld', sub: 'nld' });
+  ok('voorkeur voor audio en ondertitels: taal, modi en bescherming tegen onbekende waarden');
   }
 
   console.log(`\n${passed} controles geslaagd`);

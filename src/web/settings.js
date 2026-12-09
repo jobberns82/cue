@@ -1,5 +1,6 @@
 // Pagina: Opruimen, Instellingen en Logboek
 import { api, dataTable, emptyState, fmtBytes, fmtDay, fmtRes, h, icon, pageHead, state, toast } from './core.js';
+import { LANGS } from './player.js';
 import { listState } from './library.js';
 import { refreshStatus, render } from './router.js';
 
@@ -61,6 +62,28 @@ export function restoreBackup() {
   input.click();
 }
 
+const SUB_MODE_LABELS = { Default: 'Standaard', Smart: 'Slim', OnlyForced: 'Alleen geforceerd', Always: 'Altijd', None: 'Uit' };
+
+function playForm(play) {
+  const select = (value, options) => h('select', {}, options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
+  const langs = [['', 'Geen voorkeur'], ...play.languages.map((c) => [c, LANGS(c)])];
+  const audio = select(play.audioLang, langs);
+  const subLang = select(play.subLang, langs);
+  const mode = select(play.subMode, play.modes.map((m) => [m, SUB_MODE_LABELS[m]]));
+  return h('div', {},
+    h('div', { class: 'field' }, h('label', {}, 'Audiotaal'), audio),
+    h('div', { class: 'field' }, h('label', {}, 'Ondertitels'), mode),
+    h('div', { class: 'field' }, h('label', {}, 'Ondertiteltaal'), subLang),
+    h('button', { class: 'btn primary', onclick: async () => {
+      try {
+        await api('/cue/api/settings', { method: 'PUT', body: { audioLang: audio.value, subLang: subLang.value, subMode: mode.value } });
+        toast('Opgeslagen');
+      } catch (e) {
+        toast(e.message);
+      }
+    } }, 'Opslaan'));
+}
+
 function passwordForm() {
   const cur = h('input', { type: 'password', autocomplete: 'current-password' });
   const next = h('input', { type: 'password', autocomplete: 'new-password' });
@@ -110,6 +133,8 @@ export async function pageSettings() {
             toast(e.message);
           }
         } }, 'Opslaan'))),
+    h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Afspelen')),
+      h('div', { class: 'pad', style: 'max-width:520px' }, playForm(s.play))),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Wachtwoord')),
       h('div', { class: 'pad', style: 'max-width:520px' }, passwordForm())),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Posters en informatie (TMDB)'), meta.running ? h('span', { class: 'pill accent' }, `Bezig ${meta.done}/${meta.total}`) : null),
