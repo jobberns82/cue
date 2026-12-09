@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, md5, TICKS } from './config.js';
 import { db, getUserData } from './db.js';
+
+const itemQuery = db.prepare('SELECT * FROM items WHERE id = ?');
 import { libraries, useTmdb } from './scanner.js';
 import { allStreams } from './subs.js';
 import { personId, studioId } from './people.js';
@@ -71,7 +73,46 @@ export function userData(userId, itemId, extra = {}) {
   };
 }
 
-function childCounts(userId, item) {
+// Voor een lijst met veel items: aantallen afleveringen en opzoekingen van serie en seizoen worden één keer opgehaald en onthouden,
+// in plaats van een aparte query per item. Een los item gebruikt dit niet (ctx ontbreekt) en vraagt het gewoon op.
+export function listContext(userId) {
+  let counts = null;
+  const memo = new Map();
+  return {
+    // Per serie en per seizoen: aantal afleveringen, aantal gezien, en per serie het aantal seizoenen
+    counts() {
+      if (counts) return counts;
+      counts = { series: new Map(), season: new Map(), seasons: new Map() };
+      const rows = db
+        .prepare(`SELECT i.series_id, i.season_id, COUNT(*) AS total, SUM(COALESCE(u.played, 0) = 1) AS played
+                  FROM items i LEFT JOIN userdata u ON u.item_id = i.id AND u.user_id = ? WHERE i.type = 'Episode' GROUP BY i.series_id, i.season_id`)
+        .all(userId);
+      const add = (map, key, r) => {
+        const cur = map.get(key) || { total: 0, played: 0 };
+        cur.total += r.total;
+        cur.played += r.played;
+        map.set(key, cur);
+      };
+      for (const r of rows) {
+        add(counts.series, r.series_id, r);
+        add(counts.season, r.season_id, r);
+      }
+      for (const r of db.prepare("SELECT series_id, COUNT(*) AS n FROM items WHERE type = 'Season' GROUP BY series_id").all()) counts.seasons.set(r.series_id, r.n);
+      return counts;
+    },
+    // Eén rij op id, onthouden voor de rest van de lijst
+    row(id) {
+      if (!memo.has(id)) memo.set(id, id ? itemQuery.get(id) : undefined);
+      return memo.get(id);
+    },
+  };
+}
+
+function childCounts(userId, item, ctx) {
+  if (ctx) {
+    const c = (item.type === 'Series' ? ctx.counts().series : ctx.counts().season).get(item.id) || { total: 0, played: 0 };
+    return { total: c.total, unplayed: c.total - c.played };
+  }
   const col = item.type === 'Series' ? 'series_id' : 'season_id';
   const total = db.prepare(`SELECT COUNT(*) AS n FROM items WHERE type='Episode' AND ${col} = ?`).get(item.id).n;
   const played = db
@@ -145,7 +186,7 @@ function addDetails(base, item, fields) {
   if (want('tags')) base.Tags = [];
 }
 
-export function itemDto(item, userId, fields = '') {
+export function itemDto(item, userId, fields = '', ctx = null) {
   const base = {
     Name: item.name,
     ServerId: cfg.serverId,
@@ -191,8 +232,8 @@ export function itemDto(item, userId, fields = '') {
       Height: src.MediaStreams.find((s) => s.Type === 'Video')?.Height,
     });
     if (item.type === 'Episode') {
-      const series = db.prepare('SELECT * FROM items WHERE id = ?').get(item.series_id);
-      const season = db.prepare('SELECT name FROM items WHERE id = ?').get(item.season_id);
+      const series = ctx ? ctx.row(item.series_id) : itemQuery.get(item.series_id);
+      const season = ctx ? ctx.row(item.season_id) : itemQuery.get(item.season_id);
       const seriesBackdrop = series && backdropOf(series);
       Object.assign(base, {
         SeriesName: series?.name,
@@ -208,17 +249,17 @@ export function itemDto(item, userId, fields = '') {
       });
     }
   } else if (item.type === 'Series' || item.type === 'Season') {
-    const c = childCounts(userId, item);
+    const c = childCounts(userId, item, ctx);
     Object.assign(base, {
       Type: item.type,
       IsFolder: true,
-      ChildCount: item.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(item.id).n : c.total,
+      ChildCount: item.type === 'Series' ? (ctx ? ctx.counts().seasons.get(item.id) || 0 : db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(item.id).n) : c.total,
       RecursiveItemCount: c.total,
       ImageTags: posterOf(item) ? { Primary: tag } : {},
       UserData: userData(userId, item.id, { UnplayedItemCount: c.unplayed, Played: c.total > 0 && c.unplayed === 0 }),
     });
     if (item.type === 'Season') {
-      const series = db.prepare('SELECT name FROM items WHERE id = ?').get(item.series_id);
+      const series = ctx ? ctx.row(item.series_id) : itemQuery.get(item.series_id);
       Object.assign(base, { SeriesName: series?.name, SeriesId: item.series_id, IndexNumber: item.season });
     }
   }

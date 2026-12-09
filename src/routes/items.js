@@ -2,7 +2,7 @@ import { cfg, md5, normId, TICKS } from '../config.js';
 import { db, itemById } from '../db.js';
 import { libraries, requestScan } from '../scanner.js';
 import { introOf } from '../intro.js';
-import { itemDto, libraryDto, nameItemDto, findLibrary, posterOf } from '../dto.js';
+import { itemDto, listContext, libraryDto, nameItemDto, findLibrary, posterOf } from '../dto.js';
 import { index as peopleIndex, namesOfIds } from '../people.js';
 import { allStreams, subtitleBuffer } from '../subs.js';
 import { route, send, num } from '../http.js';
@@ -140,7 +140,8 @@ function listItems(user, q, extra = {}) {
   const rows = db
     .prepare(`SELECT i.* ${from} ${whereSql} ORDER BY ${orderBy}, i.id LIMIT ? OFFSET ?`)
     .all(...args, limit, start);
-  return { Items: rows.map((r) => itemDto(r, user.id, q.fields)), TotalRecordCount: total, StartIndex: start };
+  const ctx = listContext(user.id);
+  return { Items: rows.map((r) => itemDto(r, user.id, q.fields, ctx)), TotalRecordCount: total, StartIndex: start };
 }
 
 // Collecties: de weergave "Collecties" en een BoxSet zijn zelf geen rijen in de database

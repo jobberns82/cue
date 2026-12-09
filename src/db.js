@@ -202,9 +202,10 @@ const itemQuery = db.prepare('SELECT * FROM items WHERE id = ?');
 // Eén item op id (met of zonder streepjes), of undefined
 export const itemById = (id) => itemQuery.get(normId(id));
 
+const userDataQuery = db.prepare('SELECT * FROM userdata WHERE user_id = ? AND item_id = ?');
 export function getUserData(userId, itemId) {
   return (
-    db.prepare('SELECT * FROM userdata WHERE user_id = ? AND item_id = ?').get(userId, itemId) || {
+    userDataQuery.get(userId, itemId) || {
       position: 0, played: 0, play_count: 0, favorite: 0, last_played: null,
     }
   );
