@@ -1,6 +1,6 @@
 // De keuze welke titel, samenvatting en genres we tonen.
 import { db, getSetting } from './db.js';
-import { libraries, scanHooks, sortName } from './scanner.js';
+import { libraries, afterScan, sortName } from './scanner.js';
 
 export const getTitleMode = () => {
   const m = getSetting('titleMode');
@@ -55,7 +55,7 @@ export function applyMeta() {
   }
 }
 
-scanHooks.push(() => {
+afterScan(0, () => {
   try {
     applyMeta();
   } catch (e) {

@@ -2,7 +2,7 @@
 // en zoekt het langste stuk dat (bijna) identiek klinkt. Hoofdstukken met "intro" gaan voor.
 import { execFile, spawn } from 'node:child_process';
 import { db } from './db.js';
-import { scanHooks } from './scanner.js';
+import { afterScan } from './scanner.js';
 import { getSetting } from './db.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS segments (
@@ -215,6 +215,6 @@ export function introCounts() {
   };
 }
 
-scanHooks.push(() => {
+afterScan(2, () => {
   if (getSetting('introAuto', '1') === '1') return detectIntros().catch((e) => console.error('[intro]', e));
 });

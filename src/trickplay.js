@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { db, getSetting } from './db.js';
 import { cfg } from './config.js';
-import { scanHooks } from './scanner.js';
+import { afterScan } from './scanner.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS trickplay (
   item_id TEXT PRIMARY KEY, width INTEGER, height INTEGER, tile INTEGER, count INTEGER, interval_ms INTEGER, bandwidth INTEGER, mtime INTEGER
@@ -125,6 +125,6 @@ export function trickplaySheet(itemId, index) {
   return fs.existsSync(file) ? file : null;
 }
 
-scanHooks.push(() => {
+afterScan(3, () => {
   if (getSetting('introAuto', '1') === '1') return buildTrickplay().catch((e) => console.error('[trickplay]', e));
 });

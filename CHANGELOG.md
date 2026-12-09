@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.2.6
+
+- Taken na een scan draaien in een vaste volgorde: eerst info en posters ophalen, dan intro's, dan voorvertoningen. Eerder konden de posters achter de zware voorvertoningen blijven wachten
+
 ## 1.2.5
 
 - Scannen: omslagplaatjes die in het videobestand zijn ingesloten worden niet meer uitgepakt. ffmpeg leest daarvoor het hele bestand, bij een film van tientallen GB minuten lang. De poster komt van TMDB of uit een afbeelding naast de film (poster.jpg, folder.jpg of dezelfde naam als de film)

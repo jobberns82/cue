@@ -43,7 +43,10 @@ export function seedLibraries() {
   loadLibraries();
 }
 
+// Taken die na een scan draaien, één voor één en in vaste volgorde (laag nummer eerst): eerst het lichte werk
+// dat je meteen ziet (info en posters), daarna het zware werk op de schijf
 export const scanHooks = [];
+export const afterScan = (order, run) => { scanHooks.push({ order, run }); scanHooks.sort((a, b) => a.order - b.order); };
 
 export const scanState = {
   running: false, startedAt: null, finishedAt: null, library: null, done: 0, total: 0, stats: null,
@@ -286,7 +289,7 @@ export async function scanAll() {
     // Taken na een scan (info ophalen, voorvertoningen, intro's) één voor één, zodat ze de schijf niet samen belasten
     (async () => {
       for (const hook of scanHooks) {
-        try { await hook(); } catch (e) { console.error('[scan] hook', e); }
+        try { await hook.run(); } catch (e) { console.error('[scan] hook', e); }
       }
     })();
     if (pending) {
