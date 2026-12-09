@@ -124,18 +124,13 @@ function hashPassword(password, salt) {
   return crypto.scryptSync(password, salt, 32).toString('hex');
 }
 
-export function createUser(name, password, admin = false) {
+function createUser(name, password, admin = false) {
   const salt = crypto.randomBytes(16).toString('hex');
   const id = md5('user:' + name.toLowerCase());
   db.prepare('INSERT INTO users (id,name,salt,hash,admin) VALUES (?,?,?,?,?)').run(
     id, name, salt, hashPassword(password, salt), admin ? 1 : 0,
   );
   return id;
-}
-
-export function setPassword(id, password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  db.prepare('UPDATE users SET salt = ?, hash = ? WHERE id = ?').run(salt, hashPassword(password, salt), id);
 }
 
 export function checkLogin(name, password) {

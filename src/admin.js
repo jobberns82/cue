@@ -4,7 +4,7 @@ import { buildTrickplay, trickplayState, trickplayCounts } from './trickplay.js'
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, md5, normId, TICKS } from './config.js';
-import { db, createUser, setPassword, setSetting, getSetting } from './db.js';
+import { db, setSetting, getSetting } from './db.js';
 import { detectIntros, introState, introCounts, introOf } from './intro.js';
 import { libraries, useTmdb, loadLibraries, requestScan, scanState, setScanInterval } from './scanner.js';
 import { logLines } from './log.js';
