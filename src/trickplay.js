@@ -3,9 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { db, getSetting } from './db.js';
+import { db } from './db.js';
 import { cfg } from './config.js';
-import { afterScan } from './scanner.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS trickplay (
   item_id TEXT PRIMARY KEY, width INTEGER, height INTEGER, tile INTEGER, count INTEGER, interval_ms INTEGER, bandwidth INTEGER, mtime INTEGER
@@ -124,7 +123,3 @@ export function trickplaySheet(itemId, index) {
   const file = path.join(dir(itemId), `${index}.jpg`);
   return fs.existsSync(file) ? file : null;
 }
-
-afterScan(3, () => {
-  if (getSetting('introAuto', '1') === '1') return buildTrickplay().catch((e) => console.error('[trickplay]', e));
-});
