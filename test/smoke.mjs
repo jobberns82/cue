@@ -649,6 +649,12 @@ try {
   ok('voorkeur voor audio en ondertitels: taal, modi en bescherming tegen onbekende waarden');
   }
 
+  // ongeldige invoer geeft geen serverfout
+  assert.equal((await api('/Items?Limit=abc&StartIndex=xyz&Recursive=true')).status, 200);
+  assert.equal((await api('/Items?Limit=&MinCommunityRating=geen&ParentIndexNumber=x')).status, 200);
+  assert.equal((await api('/Items/%E0%A4%A')).status, 400);
+  ok('ongeldige getallen en adressen geven geen serverfout');
+
   // uitloggen trekt het token in
   const loggedOut = (await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim123' } })).AccessToken;
   const asLogged = { headers: { 'X-Emby-Token': loggedOut, 'X-Emby-Authorization': AUTH } };

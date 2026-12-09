@@ -2,7 +2,7 @@ import { md5, normId } from '../config.js';
 import { db } from '../db.js';
 import { libraries } from '../scanner.js';
 import { getUserData } from '../db.js';
-import { send } from '../http.js';
+import { send, num } from '../http.js';
 import { A, rowOut } from './common.js';
 
 const SORT = { name: 'i.sort_name', year: 'i.year', added: 'i.added', duration: 'i.runtime_ticks', size: 'i.size', episode: 'i.season, i.episode' };
@@ -36,7 +36,7 @@ A('GET', /^\/cue\/api\/items$/, (c) => {
     where.push('i.genres LIKE ?');
     args.push(`%${JSON.stringify(String(c.q.genre))}%`);
   }
-  const decade = Number(c.q.decade);
+  const decade = num(c.q.decade);
   if (decade >= 1900 && decade < 2100) {
     where.push('i.year BETWEEN ? AND ?');
     args.push(decade, decade + 9);
@@ -58,8 +58,8 @@ A('GET', /^\/cue\/api\/items$/, (c) => {
   const col = SORT[c.q.sort] || SORT.name;
   const dir = /desc/i.test(c.q.order || '') ? 'DESC' : 'ASC';
   const orderSql = col.split(',').map((x) => `${x.trim()} ${dir}`).join(', ');
-  const limit = Math.min(Number(c.q.limit || 50), 100000);
-  const offset = Number(c.q.offset || 0);
+  const limit = Math.min(num(c.q.limit, 50), 100000);
+  const offset = Math.max(0, num(c.q.offset));
   const total = db.prepare(`SELECT COUNT(*) AS n FROM items i ${whereSql}`).get(...args).n;
   const rows = db
     .prepare(
@@ -167,7 +167,7 @@ A('GET', /^\/cue\/api\/facets$/, (c) => {
 
 // Titels uit je bibliotheek waarin een acteur speelt
 A('GET', /^\/cue\/api\/person$/, (c) => {
-  const id = Number(c.q.id) || null;
+  const id = num(c.q.id) || null;
   const name = String(c.q.name || '');
   let photo = null;
   let found = name;

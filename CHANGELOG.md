@@ -2,6 +2,12 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.12
+
+- Ongeldige getallen in een aanvraag (bijvoorbeeld Limit=abc) en een kapot adres (een losse %) geven geen serverfout meer: getallen vallen terug op de standaardwaarde, een kapot adres geeft 400.
+- De lijst van een collectie bouwt zijn query met parameters in plaats van id's als tekst.
+- Het herhalen na een TMDB-melding "te druk" (429) is begrensd tot drie keer.
+
 ## 1.6.11
 
 - Uitloggen (web en apps) trekt het token ook op de server in. Daarvoor bleef het token geldig.

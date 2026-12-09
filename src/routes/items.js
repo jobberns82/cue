@@ -5,7 +5,7 @@ import { introOf } from '../intro.js';
 import { itemDto, libraryDto, nameItemDto, findLibrary, posterOf } from '../dto.js';
 import { index as peopleIndex, namesOfIds } from '../people.js';
 import { allStreams, subtitleBuffer } from '../subs.js';
-import { route, send } from '../http.js';
+import { route, send, num } from '../http.js';
 import { BOXSETS_VIEW, boxsets, boxsetById, boxsetsViewDto, boxsetDto, boxsetList } from '../collections.js';
 
 // ---------- Bibliotheken en items ----------
@@ -74,7 +74,7 @@ function listItems(user, q, extra = {}) {
   }
   if (q.parentindexnumber) {
     where.push('i.season = ?');
-    args.push(Number(q.parentindexnumber));
+    args.push(num(q.parentindexnumber));
   }
   const term = q.searchterm || q.namestartswith;
   if (term) {
@@ -97,7 +97,7 @@ function listItems(user, q, extra = {}) {
   if (q.isplayed === 'false') where.push('(u.played IS NULL OR u.played = 0)');
   if (q.mincommunityrating) {
     where.push('i.rating >= ?');
-    args.push(Number(q.mincommunityrating));
+    args.push(num(q.mincommunityrating));
   }
   const anyOf = (list, sql) => {
     if (!list.length) return;
@@ -115,8 +115,9 @@ function listItems(user, q, extra = {}) {
       OR EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(i.extra, '$.directors'), '[]')) WHERE value IN (${ph})))`);
     args.push(...people, ...people);
   }
-  if (extra.where) {
-    where.push(extra.where);
+  if (extra.ids) {
+    where.push(`i.id IN (${extra.ids.map(() => '?').join(',') || 'NULL'})`);
+    args.push(...extra.ids);
   }
 
   const sortKeys = (q.sortby || 'SortName').split(',').map((s) => s.toLowerCase());
@@ -134,8 +135,8 @@ function listItems(user, q, extra = {}) {
   const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const from = 'FROM items i LEFT JOIN userdata u ON u.item_id = i.id AND u.user_id = ?';
   const total = db.prepare(`SELECT COUNT(*) AS n ${from} ${whereSql}`).get(...args).n;
-  const start = Number(q.startindex || 0);
-  const limit = q.limit ? Number(q.limit) : 100000;
+  const start = Math.max(0, num(q.startindex));
+  const limit = num(q.limit, 100000);
   const rows = db
     .prepare(`SELECT i.* ${from} ${whereSql} ORDER BY ${orderBy}, i.id LIMIT ? OFFSET ?`)
     .all(...args, limit, start);
@@ -149,8 +150,7 @@ function listAny(user, q) {
   if (parent === BOXSETS_VIEW || (!parent && types.length && types.every((t) => t === 'BoxSet'))) return boxsetList(q);
   const box = parent && boxsetById(parent);
   if (box) {
-    const ids = box.movies.map((m) => `'${m.id}'`).join(',');
-    return listItems(user, { ...q, parentid: '', sortby: q.sortby || 'ProductionYear,SortName' }, { where: `i.id IN (${ids})` });
+    return listItems(user, { ...q, parentid: '', sortby: q.sortby || 'ProductionYear,SortName' }, { ids: box.movies.map((m) => m.id) });
   }
   return listItems(user, q);
 }
@@ -220,8 +220,8 @@ function nameList(c, kind) {
   const term = (c.q.searchterm || c.q.namestartswith || '').toLowerCase();
   if (term) list = list.filter((e) => (c.q.namestartswith ? e.name.toLowerCase().startsWith(term) : e.name.toLowerCase().includes(term)));
   list.sort((a, b) => a.name.localeCompare(b.name, 'nl'));
-  const start = Number(c.q.startindex || 0);
-  const page = list.slice(start, c.q.limit ? start + Number(c.q.limit) : undefined);
+  const start = Math.max(0, num(c.q.startindex));
+  const page = list.slice(start, c.q.limit ? start + num(c.q.limit, list.length) : undefined);
   send(c.res, 200, { Items: page.map((e) => nameItemDto(e, type, c.user.id)), TotalRecordCount: list.length, StartIndex: start });
 }
 for (const kind of Object.keys(NAME_KINDS)) {
@@ -265,7 +265,7 @@ route('GET', /^\/items\/[0-9a-f-]+\/ancestors$/, (c) => send(c.res, 200, []));
 route('GET', /^\/search\/hints$/, (c) => {
   const term = (c.q.searchterm || '').trim();
   if (!term) return send(c.res, 200, { SearchHints: [], TotalRecordCount: 0 });
-  const limit = Math.min(100, Number(c.q.limit || 20));
+  const limit = Math.min(100, num(c.q.limit, 20));
   const types = (c.q.includeitemtypes || '').split(',').filter(Boolean);
   const wantsItems = !types.length || types.some((t) => ['Movie', 'Series', 'Episode'].includes(t));
   const wantsPeople = (!types.length || types.includes('Person')) && !/video/i.test(c.q.mediatypes || '');

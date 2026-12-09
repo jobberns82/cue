@@ -17,7 +17,7 @@ export const metaState = { running: false, done: 0, total: 0, found: 0, missing:
 
 export const getKey = () => (getSetting('tmdbKey') || process.env.TMDB_API_KEY || '').trim();
 
-async function tmdb(pathname, params = {}) {
+async function tmdb(pathname, params = {}, retries = 3) {
   const key = getKey();
   const url = new URL(API + pathname);
   const headers = { Accept: 'application/json' };
@@ -27,9 +27,9 @@ async function tmdb(pathname, params = {}) {
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
   if (res.status === 401) throw new Error('TMDB wijst de sleutel af. Controleer of je hem goed hebt gekopieerd.');
-  if (res.status === 429) {
+  if (res.status === 429 && retries > 0) {
     await new Promise((r) => setTimeout(r, 2000));
-    return tmdb(pathname, params);
+    return tmdb(pathname, params, retries - 1);
   }
   if (!res.ok) throw new Error(`TMDB gaf fout ${res.status}`);
   return res.json();

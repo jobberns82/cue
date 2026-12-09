@@ -10,7 +10,7 @@ import { cachedImage, getKey, refreshMetadata, refreshEpisodes, tmdbSearch, iden
 import { getUserData } from '../db.js';
 import { backdropOf } from '../dto.js';
 import { applyMeta } from '../titles.js';
-import { send } from '../http.js';
+import { send, num } from '../http.js';
 import { A, fail, IMAGE_KINDS, userState, rowOut, collectionOf } from './common.js';
 
 // Verwante titels uit je eigen bibliotheek: TMDB-aanbevelingen, gedeelde regisseur, acteurs en genres
@@ -92,7 +92,7 @@ A('GET', /^\/cue\/api\/tmdb-search$/, async (c) => {
   const q = String(c.q.q || '').trim();
   if (!q) return fail(c, 'Typ een titel om te zoeken');
   try {
-    send(c.res, 200, { results: await tmdbSearch(c.q.type, q, Number(c.q.year) || null) });
+    send(c.res, 200, { results: await tmdbSearch(c.q.type, q, num(c.q.year) || null) });
   } catch (e) {
     fail(c, e.message, 502);
   }
@@ -143,7 +143,7 @@ A('PUT', /^\/cue\/api\/item\/([0-9a-f]+)\/image\/(poster|backdrop|logo)$/, (c) =
 }));
 A('GET', /^\/cue\/api\/tmdb-images$/, async (c) => {
   if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
-  const id = Number(c.q.id);
+  const id = num(c.q.id);
   if (!Number.isInteger(id) || id < 1) return fail(c, 'Onbekende titel');
   try {
     send(c.res, 200, await tmdbImages(c.q.type, id));

@@ -49,6 +49,12 @@ async function readBody(req) {
   }
 }
 
+// Een getal uit een aanvraag; geen getal (leeg, "abc") geeft de standaardwaarde in plaats van NaN in de query
+export const num = (v, fallback = 0) => {
+  const n = v === undefined || v === '' || v === null ? NaN : Number(v);
+  return Number.isFinite(n) ? n : fallback;
+};
+
 export function send(res, status, body, headers = {}) {
   const isObj = body !== undefined && body !== null && typeof body === 'object' && !Buffer.isBuffer(body);
   const payload = isObj ? JSON.stringify(body) : body ?? '';
@@ -69,7 +75,12 @@ export async function handle(req, res) {
       });
     }
     const url = new URL(req.url, 'http://localhost');
-    let pathname = decodeURIComponent(url.pathname).replace(/\/+$/, '') || '/';
+    let pathname;
+    try {
+      pathname = decodeURIComponent(url.pathname).replace(/\/+$/, '') || '/';
+    } catch {
+      return send(res, 400, { Message: 'Ongeldig adres' });
+    }
     pathname = pathname.replace(/^\/emby(?=\/)/i, '');
     const lower = pathname.toLowerCase();
     const q = {};

@@ -1,13 +1,13 @@
 import { normId } from '../config.js';
 import { db } from '../db.js';
 import { itemDto, findLibrary } from '../dto.js';
-import { route, send } from '../http.js';
+import { route, send, num } from '../http.js';
 
 // ---------- Home-schermen ----------
 
 function latest(c) {
   const parent = normId(c.q.parentid);
-  const limit = Number(c.q.limit || 16);
+  const limit = num(c.q.limit, 16);
   const lib = findLibrary(parent);
   let rows;
   if (lib && lib.kind === 'tvshows') {
@@ -28,7 +28,7 @@ route('GET', /^\/items\/latest$/, latest);
 route('GET', /^\/users\/[0-9a-f-]+\/items\/latest$/, latest);
 
 function resume(c) {
-  const limit = Number(c.q.limit || 12);
+  const limit = num(c.q.limit, 12);
   const parent = normId(c.q.parentid);
   const args = [c.user.id];
   let extra = '';
@@ -49,7 +49,7 @@ route('GET', /^\/useritems\/resume$/, resume);
 route('GET', /^\/users\/[0-9a-f-]+\/items\/resume$/, resume);
 
 function nextUp(c) {
-  const limit = Number(c.q.limit || 12);
+  const limit = num(c.q.limit, 12);
   const seriesFilter = c.q.seriesid ? normId(c.q.seriesid) : null;
   const seriesRows = db
     .prepare(
@@ -90,7 +90,7 @@ route('GET', /^\/shows\/([0-9a-f-]+)\/episodes$/, (c) => {
     args.push(normId(c.q.seasonid));
   } else if (c.q.season != null && c.q.season !== '') {
     extra = 'AND season = ?';
-    args.push(Number(c.q.season));
+    args.push(num(c.q.season));
   }
   const rows = db.prepare(`SELECT * FROM items WHERE type='Episode' AND series_id = ? ${extra} ORDER BY season, episode`).all(...args);
   send(c.res, 200, { Items: rows.map((r) => itemDto(r, c.user.id)), TotalRecordCount: rows.length, StartIndex: 0 });

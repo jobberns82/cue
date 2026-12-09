@@ -1,6 +1,7 @@
 import { cfg, md5 } from './config.js';
 import { db } from './db.js';
 import { posterOf } from './dto.js';
+import { num } from './http.js';
 
 // ---------- Collecties (BoxSets) ----------
 // Net als Jellyfin: films die bij dezelfde TMDB-collectie horen vormen samen een BoxSet, zodra je er minimaal twee hebt.
@@ -59,7 +60,7 @@ export function boxsetList(q) {
   const term = (q.searchterm || '').toLowerCase();
   if (term) list = list.filter((b) => b.name.toLowerCase().includes(term));
   if (/desc/i.test(q.sortorder || '')) list.reverse();
-  const start = Number(q.startindex || 0);
-  const limit = q.limit ? Number(q.limit) : list.length;
+  const start = Math.max(0, num(q.startindex));
+  const limit = num(q.limit, list.length);
   return { Items: list.slice(start, start + limit).map(boxsetDto), TotalRecordCount: list.length, StartIndex: start };
 }
