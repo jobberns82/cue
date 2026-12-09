@@ -7,7 +7,7 @@ import { refreshStatus, render } from './router.js';
 
 export async function pageCleanup() {
   const d = await api('/cue/api/maintenance');
-  const wrap = h('div', {}, pageHead('Opruimen', 'Alleen kijken: er wordt hier niets verwijderd'));
+  const wrap = h('div', {}, pageHead('Opruimen', ''));
   const link = (r) => h('a', { href: `#/title/${r.id}` }, r.year ? `${r.name} (${r.year})` : r.name);
   const dup = h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Dubbele titels'), h('span', { class: 'pill' }, d.duplicates.length)),
     d.duplicates.length
@@ -93,13 +93,13 @@ export async function pageSettings() {
     h('button', { type: 'button', class: titleMode === k ? 'on' : '', onclick: () => { titleMode = k; drawTitle(); } }, label)));
   drawTitle();
   const addr = `${location.hostname}:${location.port || (location.protocol === 'https:' ? 443 : 80)}`;
-  const wrap = h('div', {}, pageHead('Instellingen', 'Algemene instellingen van de server'));
+  const wrap = h('div', {}, pageHead('Instellingen'));
   wrap.append(h('div', { class: 'content' },
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Algemeen')),
       h('div', { class: 'pad', style: 'max-width:520px' },
-        h('div', { class: 'field' }, h('label', {}, 'Servernaam'), name, h('div', { class: 'hint' }, 'Deze naam zie je in Infuse, Swiftfin en andere apps.')),
-        h('div', { class: 'field' }, h('label', {}, 'Standaard titelvoorkeur voor nieuwe bibliotheken'), titleSeg, h('div', { class: 'hint' }, 'Dit is alleen het beginpunt voor een nieuwe bibliotheek. Per bibliotheek kies je de voorkeur zelf bij Bibliotheken.')),
-        h('div', { class: 'field' }, h('label', {}, 'Automatisch scannen (minuten)'), mins, h('div', { class: 'hint' }, 'Hoe vaak CUE op nieuwe bestanden controleert. 0 zet het uit.')),
+        h('div', { class: 'field' }, h('label', {}, 'Servernaam'), name),
+        h('div', { class: 'field' }, h('label', {}, 'Standaard titelvoorkeur voor nieuwe bibliotheken'), titleSeg),
+        h('div', { class: 'field' }, h('label', {}, 'Automatisch scannen (minuten)'), mins, h('div', { class: 'hint' }, '0 zet het uit.')),
         h('button', { class: 'btn primary', onclick: async () => {
           try {
             await api('/cue/api/settings', { method: 'PUT', body: { serverName: name.value, scanMinutes: Number(mins.value), titleMode } });
@@ -159,7 +159,7 @@ export async function pageSettings() {
 export async function pageLog() {
   const st = (listState.log ||= { level: '' });
   const lines = await api('/cue/api/log' + (st.level ? `?level=${st.level}` : ''));
-  const wrap = h('div', {}, pageHead('Logboek', 'Laatste meldingen van de server', h('button', { class: 'btn', onclick: () => render(true) }, icon('refresh'), 'Vernieuwen')));
+  const wrap = h('div', {}, pageHead('Logboek', '', h('button', { class: 'btn', onclick: () => render(true) }, icon('refresh'), 'Vernieuwen')));
   const box = h('div', { class: 'logbox' }, lines.length
     ? lines.map((l) => h('div', { class: l.level }, h('span', { class: 't' }, new Date(l.t).toLocaleTimeString('nl-NL')), l.text))
     : h('div', {}, 'Nog geen meldingen'));

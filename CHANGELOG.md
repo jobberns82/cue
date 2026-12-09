@@ -4,7 +4,7 @@ Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, e
 
 ## 1.5.2
 
-- Ondertitels in het menu van de webspeler tonen geen toevoeging meer achter de naam
+- Overbodige uitleg weggehaald: haakjes in het kwaliteitsmenu en bij ondertitels, tekstregels onder paginatitels en hints onder velden in Instellingen en bij bibliotheken. Alleen hints die iets doen blijven staan
 
 ## 1.5.1
 

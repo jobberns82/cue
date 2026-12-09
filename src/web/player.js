@@ -174,8 +174,8 @@ export async function openPlayer(id) {
         audio.length ? h('h4', {}, 'Audio') : null,
         ...audio.map((a, i) => item(`${LANGS(a.Language)} ${String(a.Codec || '').toUpperCase()} ${a.ChannelLayout || ''}`.trim(), aIdx === i, () => { aIdx = i; if (mode === 'direct') mode = 'remux'; load(cur()); })),
         h('h4', {}, 'Kwaliteit'),
-        item(direct ? 'Origineel (direct)' : 'Origineel (video ongewijzigd)', mode !== 'transcode', () => { const t = cur(); mode = direct ? 'direct' : 'remux'; load(t); }),
-        item('Omzetten naar H.264 (meest compatibel)', mode === 'transcode', () => { const t = cur(); mode = 'transcode'; load(t); }));
+        item('Origineel', mode !== 'transcode', () => { const t = cur(); mode = direct ? 'direct' : 'remux'; load(t); }),
+        item('Omzetten', mode === 'transcode', () => { const t = cur(); mode = 'transcode'; load(t); }));
     }
     menu.classList.remove('hidden');
   }

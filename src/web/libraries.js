@@ -7,7 +7,7 @@ import { refreshStatus, render } from './router.js';
 
 export async function pageLibraries() {
   const libs = state.status.libraries;
-  const wrap = h('div', {}, pageHead('Bibliotheken', 'Mappen met films en series die CUE beheert', h('button', { class: 'btn primary', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
+  const wrap = h('div', {}, pageHead('Bibliotheken', '', h('button', { class: 'btn primary', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
   wrap.append(h('div', { class: 'content' }, h('div', { class: 'card' },
     libs.length
       ? dataTable([
@@ -82,13 +82,10 @@ export function libraryDialog(existing) {
     title: existing ? 'Bibliotheek wijzigen' : 'Bibliotheek toevoegen',
     body: h('div', {}, err,
       h('div', { class: 'field' }, h('label', {}, 'Naam'), nameInput),
-      h('div', { class: 'field' }, h('label', {}, 'Soort'), kindSeg,
-        h('div', { class: 'hint' }, 'Films: elke video is een film. Series: de eerste map is de serie, daarbinnen seizoenen en afleveringen.')),
+      h('div', { class: 'field' }, h('label', {}, 'Soort'), kindSeg),
       h('div', { class: 'field' }, h('label', {}, 'Informatie'), metaSeg, metaHint),
-      h('div', { class: 'field' }, h('label', {}, 'Voorkeur voor titels'), titleSegL,
-        h('div', { class: 'hint' }, 'Lukt het niet in die taal, dan nemen we de titel zoals die in de map staat. Afleveringen houden hun bestandsnaam.')),
-      h('div', { class: 'field' }, h('label', {}, 'Mappen'), folders,
-        h('div', { class: 'hint' }, 'Je kunt meerdere mappen van verschillende schijven combineren in één bibliotheek.'))),
+      h('div', { class: 'field' }, h('label', {}, 'Voorkeur voor titels'), titleSegL),
+      h('div', { class: 'field' }, h('label', {}, 'Mappen'), folders)),
     footer: [
       h('button', { class: 'btn', onclick: () => m.close() }, 'Annuleren'),
       h('button', { class: 'btn primary', onclick: async () => {
