@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { itemById } from './db.js';
-import { allStreams, subtitleBuffer, ensureSubs } from './subs.js';
+import { allStreams, subtitleBuffer } from './subs.js';
 import { killProc, track, untrack, waitUntil } from './sessions.js';
 
 const hasZscale = (() => {
@@ -119,7 +119,6 @@ export function registerPlay({ route, send }) {
   route('POST', /^\/cue\/play\/([0-9a-f]+)\/hls$/, async (c) => {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
-    ensureSubs(row);
     const mode = c.body.mode === 'transcode' ? 'transcode' : 'remux';
     const opts = { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true, hevc: !!c.body.hevc };
     const sid = crypto.randomBytes(16).toString('hex');
@@ -212,12 +211,12 @@ export function registerPlay({ route, send }) {
     c.req.on('aborted', stop);
   });
 
-  // Ondertitel als WebVTT (tekstondertitels uit het bestand of ernaast)
+  // Ondertitel als WebVTT (bestand naast de film)
   route('GET', /^\/cue\/play\/([0-9a-f]+)\/sub\/(\d+)$/, async (c) => {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const sub = allStreams(row).filter((s) => s.Type === 'Subtitle')[Number(c.m[2])];
-    const buf = await subtitleBuffer(row, sub, 'vtt');
+    const buf = await subtitleBuffer(sub, 'vtt');
     if (!buf) return send(c.res, 404, { Message: 'Deze ondertitel kan niet in de browser worden getoond' });
     c.res.writeHead(200, { 'Content-Type': 'text/vtt; charset=utf-8', 'Cache-Control': 'private, max-age=3600' });
     c.res.end(buf);

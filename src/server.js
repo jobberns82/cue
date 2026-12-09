@@ -508,7 +508,7 @@ route('GET', /^\/videos\/([0-9a-f-]+)\/[0-9a-f-]+\/subtitles\/(\d+)(?:\/\d+)?\/s
   if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
   const sub = allStreams(row).find((x) => x.Type === 'Subtitle' && x.Index === Number(c.m[2]));
   const ext = c.m[3] || 'vtt';
-  const buf = await subtitleBuffer(row, sub, ext);
+  const buf = await subtitleBuffer(sub, ext);
   if (!buf) return send(c.res, 404, { Message: 'Ondertitel niet beschikbaar' });
   c.res.writeHead(200, { 'Content-Type': ext === 'vtt' ? 'text/vtt; charset=utf-8' : 'text/plain; charset=utf-8', 'Cache-Control': 'private, max-age=3600', 'Access-Control-Allow-Origin': '*' });
   c.res.end(buf);

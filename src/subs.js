@@ -2,7 +2,6 @@
 // De lijst wordt bij elk verzoek uit de map gelezen en kort onthouden, zodat een nieuw bestand snel verschijnt.
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
-import { cfg } from './config.js';
 import path from 'node:path';
 
 const EXT = { '.srt': 'srt', '.ass': 'ass', '.ssa': 'ssa', '.vtt': 'webvtt' };
@@ -101,44 +100,6 @@ export function allStreams(row) {
 }
 
 const FORMAT = { vtt: 'webvtt', webvtt: 'webvtt', srt: 'srt', subrip: 'srt', ass: 'ass', ssa: 'ass' };
-const TEXT = new Set(['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text']);
-export const isTextSub = (s) => s.IsExternal || TEXT.has(s.Codec);
-
-// Tekstondertitels uit een mkv/mp4 halen betekent het hele bestand doorlezen. Dat doen we één keer voor alle
-// ondertitels tegelijk, op lage prioriteit, en bewaren het resultaat als WebVTT in de datamap.
-const jobs = new Map();
-const subDir = (row) => path.join(cfg.dataDir, 'subs', row.id);
-
-export function ensureSubs(row) {
-  const texts = embeddedStreams(row).filter((s) => s.Type === 'Subtitle');
-  const wanted = texts.map((s, n) => (TEXT.has(s.Codec) ? n : -1)).filter((n) => n >= 0);
-  if (!wanted.length) return Promise.resolve();
-  const dir = subDir(row);
-  const marker = path.join(dir, 'klaar');
-  const stamp = String(row.mtime);
-  try {
-    if (fs.readFileSync(marker, 'utf8') === stamp) return Promise.resolve();
-  } catch {
-    // Nog geen markering: de ondertitels moeten nog uit het bestand worden gehaald
-  }
-  if (jobs.has(row.id)) return jobs.get(row.id);
-  const job = new Promise((resolve) => {
-    fs.rmSync(dir, { recursive: true, force: true });
-    fs.mkdirSync(dir, { recursive: true });
-    const args = ['-n', '15', 'ffmpeg', '-v', 'error', '-nostdin', '-i', row.path];
-    for (const n of wanted) args.push('-map', `0:s:${n}`, '-f', 'webvtt', path.join(dir, `${n}.vtt`));
-    const ff = spawn('nice', args, { stdio: ['ignore', 'ignore', 'ignore'] });
-    const timer = setTimeout(() => ff.kill('SIGKILL'), 30 * 60_000);
-    ff.on('close', () => {
-      clearTimeout(timer);
-      fs.writeFileSync(marker, stamp);
-      resolve();
-    });
-    ff.on('error', () => { clearTimeout(timer); resolve(); });
-  }).finally(() => jobs.delete(row.id));
-  jobs.set(row.id, job);
-  return job;
-}
 
 const run = (args) => new Promise((resolve) => {
   const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'ignore'] });
@@ -148,16 +109,10 @@ const run = (args) => new Promise((resolve) => {
   ff.on('close', () => { clearTimeout(timer); const b = Buffer.concat(chunks); resolve(b.length ? b : null); });
 });
 
-// Zet een ondertitel (uit het bestand of ernaast) om naar WebVTT, SRT of ASS; null als dat niet kan
-export async function subtitleBuffer(row, sub, ext = 'vtt') {
-  if (!sub || !isTextSub(sub)) return null;
+// Zet een ondertitelbestand naast de film om naar WebVTT, SRT of ASS; null als dat niet kan.
+// Ondertitels die in het videobestand zelf zitten worden niet uitgepakt: dat betekent het hele bestand doorlezen.
+export async function subtitleBuffer(sub, ext = 'vtt') {
+  if (!sub?.IsExternal) return null;
   const fmt = FORMAT[String(ext).toLowerCase()] || 'webvtt';
-  if (sub.IsExternal) return run(['-v', 'error', '-nostdin', '-i', sub.Path, '-map', '0:s:0', '-f', fmt, '-']);
-  const n = embeddedStreams(row).filter((x) => x.Type === 'Subtitle').findIndex((x) => x.Index === sub.Index);
-  if (n < 0) return null;
-  await ensureSubs(row);
-  const file = path.join(subDir(row), `${n}.vtt`);
-  if (!fs.existsSync(file)) return null;
-  if (fmt === 'webvtt') return fs.readFileSync(file);
-  return run(['-v', 'error', '-nostdin', '-i', file, '-f', fmt, '-']);
+  return run(['-v', 'error', '-nostdin', '-i', sub.Path, '-map', '0:s:0', '-f', fmt, '-']);
 }

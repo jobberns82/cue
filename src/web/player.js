@@ -158,7 +158,7 @@ export async function openPlayer(id) {
     const item = (text, on, fn) => h('button', { class: `pl-mi${on ? ' on' : ''}`, onclick: () => { fn(); menu.classList.add('hidden'); } }, on ? icon('check') : h('i', {}), text);
     if (kind === 'sub') {
       menu.replaceChildren(h('h4', {}, 'Ondertitels'), item('Uit', subIdx < 0, () => pickSub(-1)),
-        ...subs.map((s, i) => item(`${LANGS(s.Language)}${s.Title ? ' · ' + s.Title : ''}${s.IsForced ? ' (geforceerd)' : ''}${['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt'].includes(s.Codec) ? '' : ' (niet beschikbaar)'}`, subIdx === i, () => pickSub(i))));
+        ...subs.map((s, i) => item(`${LANGS(s.Language)}${s.Title ? ' · ' + s.Title : ''}${s.IsForced ? ' (geforceerd)' : ''}${s.IsExternal ? '' : ' (niet beschikbaar)'}`, subIdx === i, () => pickSub(i))));
     } else {
       menu.replaceChildren(
         audio.length ? h('h4', {}, 'Audio') : null,
@@ -227,6 +227,6 @@ export async function openPlayer(id) {
     }).catch(() => {});
   }
   // Nederlandse of standaard ondertitel automatisch? Alleen geforceerde.
-  const forced = subs.findIndex((s) => s.IsForced);
+  const forced = subs.findIndex((s) => s.IsForced && s.IsExternal);
   if (forced >= 0) pickSub(forced);
 }
