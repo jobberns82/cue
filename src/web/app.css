@@ -76,7 +76,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .sidebar::before { content: ""; height: 3px; background: var(--grad-h); flex: none; }
 
 .brand { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px; }
-.brand .wordmark { display: block; height: 30px; width: auto; }
+.brand .wordmark { display: block; height: 46px; width: auto; }
 .brand .ver { margin-top: 4px; font-size: 0.75rem; color: var(--muted); }
 .login .brand .wordmark { height: 44px; }
 
