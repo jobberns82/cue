@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.3.4
+
+- Taken na een scan (info, intro's, voorvertoningen) lopen ook na meerdere scans vlak na elkaar om de beurt, niet naast elkaar
+
 ## 1.3.3
 
 - Rijen met posters tonen geen scrollbalk meer onder de titels; scrollen werkt nog gewoon

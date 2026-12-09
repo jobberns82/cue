@@ -46,6 +46,7 @@ export function seedLibraries() {
 // Taken die na een scan draaien, één voor één en in vaste volgorde (laag nummer eerst): eerst het lichte werk
 // dat je meteen ziet (info en posters), daarna het zware werk op de schijf
 export const scanHooks = [];
+let afterScanQueue = Promise.resolve();
 export const afterScan = (order, run) => { scanHooks.push({ order, run }); scanHooks.sort((a, b) => a.order - b.order); };
 
 export const scanState = {
@@ -297,11 +298,12 @@ export async function scanAll() {
     scanState.stats = stats;
     scanState.library = null;
     // Taken na een scan (info ophalen, voorvertoningen, intro's) één voor één, zodat ze de schijf niet samen belasten
-    (async () => {
+    // Ook na meerdere scans vlak na elkaar: de volgende ronde wacht tot de vorige klaar is
+    afterScanQueue = afterScanQueue.then(async () => {
       for (const hook of scanHooks) {
         try { await hook.run(); } catch (e) { console.error('[scan] hook', e); }
       }
-    })();
+    });
     if (pending) {
       pending = false;
       setImmediate(() => scanAll().catch((e) => console.error('[scan] fout', e)));
