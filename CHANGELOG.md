@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.5.3
+
+- Op de mobiele weergave staat het CUE-logo bovenin elke pagina (tikken brengt je naar Start)
+
 ## 1.5.2
 
 - Overbodige uitleg weggehaald: haakjes in het kwaliteitsmenu en bij ondertitels, tekstregels onder paginatitels en hints onder velden in Instellingen en bij bibliotheken. Alleen hints die iets doen blijven staan
