@@ -343,6 +343,8 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 .dv-info { position: relative; z-index: 2; display: flex; gap: 28px; padding: 96px 40px 32px; width: 100%; }
 .dv-text { max-width: 760px; min-width: 0; }
 .dv-poster { flex: none; width: 220px; }
+.dv-still { flex: none; width: 360px; align-self: flex-end; }
+.dv-still img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); display: block; }
 .dv-poster img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); display: block; }
 .dv-text h1 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); line-height: 1.08; letter-spacing: -0.01em; margin: 0 0 8px; }
 .dv-logo { display: block; max-width: min(100%, 460px); max-height: 150px; margin: 0 0 16px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.55)); }
@@ -375,6 +377,7 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
   .dv-top { min-height: 0; }
   .dv-info { flex-direction: column; padding: 64px 16px 16px; gap: 14px; }
   .dv-poster { width: 140px; }
+  .dv-still { width: 100%; max-width: 360px; }
   .dv-close { left: 16px; }
   .dv-hero::after { background: linear-gradient(to bottom, transparent 10%, var(--surf) 90%); }
   .dv-sec { padding: 8px 16px 24px; }

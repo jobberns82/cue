@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.5
+
+- De aflevering-pagina toont de afbeelding van de aflevering zelf naast de titel en omschrijving, bovenop de wallpaper van de serie.
+
 ## 1.6.4
 
 - Het Logboek meldt elke start van een video: titel, of het direct, omgezet of met ingebrande ondertitel gaat, het apparaat, de gekozen ondertitel en bij beeldondertitels de formaten die de app meldt.
