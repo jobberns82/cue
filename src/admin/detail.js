@@ -1,4 +1,4 @@
-import { allStreams } from '../subs.js';
+import { allStreams, isTextSub } from '../subs.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, normId, TICKS } from '../config.js';
@@ -41,7 +41,7 @@ A('GET', /^\/cue\/api\/item\/([0-9a-f]+)$/, (c) => {
   const extra = r.extra ? JSON.parse(r.extra) : {};
   send(c.res, 200, {
     ...rowOut(r, c.user.id),
-    container: r.container, bitrate: r.bitrate, streams: allStreams(r),
+    container: r.container, bitrate: r.bitrate, streams: allStreams(r).map((x) => (x.Type === 'Subtitle' ? { ...x, IsText: isTextSub(x) } : x)),
     custom: { poster: !!r.custom_poster, backdrop: !!r.custom_backdrop, logo: !!r.custom_logo }, tmdbLocked: !!r.tmdb_lock, tmdbId: r.tmdb_id || null, intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
     seasons: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(r.id).n : null,
     episodes: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Episode' AND series_id = ?").get(r.id).n : null,

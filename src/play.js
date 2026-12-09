@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { itemById } from './db.js';
-import { allStreams, subtitleBuffer } from './subs.js';
+import { allStreams, isTextSub, subtitleBuffer } from './subs.js';
 import { killProc, track, untrack, waitUntil } from './sessions.js';
 
 const hasZscale = (() => {
@@ -61,7 +61,11 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   if (start > 0) args.push('-ss', String(start), ...(vod ? ['-copyts'] : []));
   if (useGpu && !copy) args.push(...(gpuDecode ? ['-hwaccel', 'vaapi', '-hwaccel_device', GPU, '-hwaccel_output_format', 'vaapi'] : ['-vaapi_device', GPU]));
   args.push('-i', row.path);
-  if (burning) args.push('-filter_complex', `[0:V:0][0:s:${burn}]overlay=eof_action=pass[burned]`, '-map', '[burned]');
+  // Inbranden: eerst HDR omrekenen, dan de ondertitel over het beeld, dan verkleinen. Alles in één filtergraaf, want -vf mag niet op een filter_complex-uitvoer.
+  if (burning) {
+    const tone = hdr && hasZscale;
+    args.push('-filter_complex', `[0:V:0]${tone ? TONEMAP : 'null'}[v];[v][0:s:${burn}]overlay=eof_action=pass,scale='min(1920,iw)':-2,format=yuv420p[burned]`, '-map', '[burned]');
+  }
   else args.push('-map', '0:V:0');
   if (a) args.push('-map', `0:a:${Math.max(0, auds.indexOf(a))}`);
   args.push('-sn', '-dn');
@@ -80,7 +84,7 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
     const filters = [];
     if (hdr && hasZscale) filters.push(TONEMAP);
     filters.push("scale='min(1920,iw)':-2", 'format=yuv420p');
-    args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-vf', filters.join(','));
+    args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', ...(burning ? [] : ['-vf', filters.join(',')]));
   }
   if (a) {
     if (a.Codec === 'aac' && (a.Channels || 2) <= 2) args.push('-c:a', 'copy');
@@ -120,12 +124,19 @@ function stopSession(sid) {
   fs.rm(ss.dir, { recursive: true, force: true }, () => {});
 }
 
+// Gekozen beeldondertitel (stream-index): het nummer onder de ondertitels in het bestand, zoals ffmpeg ze telt. -1 voor tekst of niets.
+function burnOrdinal(row, index) {
+  if (index === undefined || index === null || index === '') return -1;
+  const embedded = (row.streams ? JSON.parse(row.streams) : []).filter((s) => s.Type === 'Subtitle' && !s.IsExternal);
+  return embedded.findIndex((s) => String(s.Index) === String(index) && !isTextSub(s));
+}
+
 export function registerPlay({ route, send }) {
   route('POST', /^\/cue\/play\/([0-9a-f]+)\/hls$/, async (c) => {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.body.mode === 'transcode' ? 'transcode' : 'remux';
-    const opts = { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true, hevc: !!c.body.hevc };
+    const opts = { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true, hevc: !!c.body.hevc, burn: burnOrdinal(row, c.body.sub) };
     const sid = crypto.randomBytes(16).toString('hex');
     const dir = path.join(HLS_ROOT, sid);
     fs.mkdirSync(dir, { recursive: true });
@@ -182,7 +193,7 @@ export function registerPlay({ route, send }) {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.q.mode === 'transcode' ? 'transcode' : 'remux';
-    const opts = { mode, start: Math.max(0, Number(c.q.start) || 0), audio: Number(c.q.audio) || 0, hevc: c.q.hevc === '1' };
+    const opts = { mode, start: Math.max(0, Number(c.q.start) || 0), audio: Number(c.q.audio) || 0, hevc: c.q.hevc === '1', burn: burnOrdinal(row, c.q.sub) };
     let ff = null;
     const run = (useGpu) => {
       const args = buildArgs(row, { ...opts, useGpu });

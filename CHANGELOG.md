@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.5.1
+
+- Beeldondertitels (PGS, VobSub) inbranden werkte niet: ffmpeg weigerde het commando. Dat gold ook voor apps sinds 1.3.2. Nu gerepareerd en getest met een echt bestand met beeldondertitel
+- De webspeler kan beeldondertitels nu ook kiezen (ze staan in het menu als "wordt ingebrand") en start de film dan opnieuw met de ondertitel in het beeld
+
 ## 1.5.0
 
 - Knoppen "Bibliotheek wijzigen" en "Selecteren" hebben dezelfde neutrale vorm als de Filters-knop (geen roze rand meer, zelfde hoogte)

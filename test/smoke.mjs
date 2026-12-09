@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cue-test-'));
@@ -558,6 +559,50 @@ try {
   assert.equal(first.status, 200);
   assert.ok((await first.arrayBuffer()).byteLength > 1000);
   ok('omzetten voor apps die het bestand niet aankunnen');
+
+  // beeldondertitel (VobSub) inbranden: zonder is het beeld zwart, met ondertitel staat er een witte balk
+  const bmpDir = path.join(media, 'bitmap');
+  fs.mkdirSync(bmpDir, { recursive: true });
+  const fx = (n) => fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url));
+  fs.copyFileSync(fx('vobsub.idx'), path.join(root, 'vobsub.idx'));
+  fs.copyFileSync(fx('vobsub.sub'), path.join(root, 'vobsub.sub'));
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=640x360:d=3:r=25', '-f', 'lavfi', '-i', 'sine=d=3', '-i', path.join(root, 'vobsub.idx'),
+    '-map', '0:v', '-map', '1:a', '-map', '2:s', '-c:v', 'libx264', '-c:a', 'aac', '-c:s', 'copy', '-t', '3', path.join(bmpDir, 'Bitmap.Test.2021.mkv')]);
+  assert.equal((await api('/cue/api/libraries', { method: 'POST', body: { name: 'Beeld', kind: 'movies', paths: [bmpDir] } })).status, 201);
+  await sleep(2500);
+  const bm = (await json('/Items?IncludeItemTypes=Movie&Recursive=true&SearchTerm=Bitmap')).Items[0];
+  const bmSub = (await json(`/Items/${bm.Id}`)).MediaStreams.find((x) => x.Type === 'Subtitle');
+  assert.equal(bmSub.Codec, 'dvd_subtitle');
+  const whiteAt = (file) => {
+    const px = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'select=eq(n\\,10),crop=20:10:300:310,format=gray', '-frames:v', '1', '-f', 'rawvideo', '-']);
+    return px.reduce((a, b) => a + b, 0) / px.length;
+  };
+  const grab = async (url, name) => {
+    const res = await api(url);
+    assert.equal(res.status, 200);
+    const f = path.join(root, name);
+    fs.writeFileSync(f, Buffer.from(await res.arrayBuffer()));
+    return f;
+  };
+  const plain = await grab(`/cue/play/${bm.Id}/stream?mode=remux&start=0&audio=0&hevc=1`, 'plain.mp4');
+  const burned = await grab(`/cue/play/${bm.Id}/stream?mode=remux&start=0&audio=0&hevc=1&sub=${bmSub.Index}`, 'burned.mp4');
+  assert.ok(whiteAt(plain) < 10, 'zonder ondertitel is het beeld zwart');
+  assert.ok(whiteAt(burned) > 200, 'met ondertitel staat de witte balk in het beeld');
+  ok('beeldondertitel wordt ingebrand (webspeler)');
+
+  // zelfde voor apps: PlaybackInfo met gekozen beeldondertitel geeft een omgezette HLS-stroom met ondertitel in het beeld
+  const bmInfo = await json(`/Items/${bm.Id}/PlaybackInfo?SubtitleStreamIndex=${bmSub.Index}`, { method: 'POST', body: { DeviceProfile: { DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv', VideoCodec: 'h264' }] } } });
+  const bmSrc = bmInfo.MediaSources[0];
+  assert.equal(bmSrc.SupportsDirectPlay, false);
+  assert.ok(bmSrc.TranscodingUrl.includes(`SubtitleStreamIndex=${bmSub.Index}`) || bmSrc.TranscodingUrl.toLowerCase().includes('subtitlestreamindex'));
+  const bmMaster = await (await api(bmSrc.TranscodingUrl)).text();
+  const bmMain = await (await api(`/Videos/${bm.Id}/${bmMaster.split('\n').find((l) => l.startsWith('main.m3u8'))}`)).text();
+  const initBuf = Buffer.from(await (await api(`/Videos/${bm.Id}/${bmMain.match(/URI="([^"]+)"/)[1]}`)).arrayBuffer());
+  const segBuf = Buffer.from(await (await api(`/Videos/${bm.Id}/${bmMain.split('\n').find((l) => l.startsWith('hls1/main/0.mp4'))}`)).arrayBuffer());
+  const appFile = path.join(root, 'app.mp4');
+  fs.writeFileSync(appFile, Buffer.concat([initBuf, segBuf]));
+  assert.ok(whiteAt(appFile) > 200, 'ook bij apps staat de ondertitel in het beeld');
+  ok('beeldondertitel wordt ingebrand (apps)');
   }
 
   console.log(`\n${passed} controles geslaagd`);

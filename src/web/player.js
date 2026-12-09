@@ -52,6 +52,7 @@ export async function openPlayer(id) {
   let base = 0;
   let cues = [];
   let subIdx = -1;
+  let burnIdx = null; // stream-index van een beeldondertitel die in de video wordt ingebrand
   let seeking = false;
   let lastSent = 0;
   let nextId = null;
@@ -83,7 +84,7 @@ export async function openPlayer(id) {
     menu);
 
   const cur = () => base + (video.currentTime || 0);
-  const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/cue/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&hevc=${hevcOk ? 1 : 0}&api_key=${tok}`);
+  const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/cue/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&hevc=${hevcOk ? 1 : 0}${burnIdx !== null ? `&sub=${burnIdx}` : ''}&api_key=${tok}`);
   // HLS alleen waar het nodig is (Safari en iOS). Chrome en Edge spelen de gewone stream.
   const useHls = !!video.canPlayType('application/vnd.apple.mpegurl') && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   let sid = null;
@@ -96,7 +97,7 @@ export async function openPlayer(id) {
       spinner.classList.remove('hidden');
       stopHls();
       try {
-        const d = await api(`/cue/play/${r.id}/hls`, { method: 'POST', body: { mode, start: Math.floor(start), audio: aIdx, hevc: hevcOk } });
+        const d = await api(`/cue/play/${r.id}/hls`, { method: 'POST', body: { mode, start: Math.floor(start), audio: aIdx, hevc: hevcOk, sub: burnIdx } });
         if (tok2 !== loadTok) return api(`/cue/play/hls/${d.sid}/stop`, { method: 'POST', body: {} }).catch(() => {});
         sid = d.sid;
         video.src = d.url;
@@ -139,9 +140,18 @@ export async function openPlayer(id) {
     if (!keepSession) render();
   }
   async function pickSub(i) {
+    const wasBurned = burnIdx !== null;
     subIdx = i;
     cues = [];
     subBox.textContent = '';
+    burnIdx = null;
+    // Beeldondertitel (PGS, VobSub): kan niet als tekst, dus de server brandt hem in de video in
+    if (i >= 0 && !subs[i].IsText) {
+      burnIdx = subs[i].Index;
+      if (mode === 'direct') mode = 'remux';
+      return load(cur());
+    }
+    if (wasBurned) load(cur());
     if (i < 0) return;
     try {
       const res = await fetch(`/cue/play/${r.id}/sub/${i}?api_key=${tok}`);
@@ -158,7 +168,7 @@ export async function openPlayer(id) {
     const item = (text, on, fn) => h('button', { class: `pl-mi${on ? ' on' : ''}`, onclick: () => { fn(); menu.classList.add('hidden'); } }, on ? icon('check') : h('i', {}), text);
     if (kind === 'sub') {
       menu.replaceChildren(h('h4', {}, 'Ondertitels'), item('Uit', subIdx < 0, () => pickSub(-1)),
-        ...subs.map((s, i) => item(`${LANGS(s.Language)}${s.Title ? ' · ' + s.Title : ''}${s.IsForced ? ' (geforceerd)' : ''}${['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt'].includes(s.Codec) ? '' : ' (niet beschikbaar)'}`, subIdx === i, () => pickSub(i))));
+        ...subs.map((s, i) => item(`${LANGS(s.Language)}${s.Title ? ' · ' + s.Title : ''}${s.IsForced ? ' (geforceerd)' : ''}${s.IsText ? '' : ' (wordt ingebrand)'}`, subIdx === i, () => pickSub(i))));
     } else {
       menu.replaceChildren(
         audio.length ? h('h4', {}, 'Audio') : null,
