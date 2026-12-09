@@ -3,7 +3,6 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
 import { pipeline } from 'node:stream';
 import { cfg, md5, normId, TICKS } from './config.js';
 import { db, itemById, ensureAdmin, checkLogin, createToken, userByToken, setUserData, getUserData, getSetting } from './db.js';
