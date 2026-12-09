@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.4.0
+
+- Voorvertoningen (tijdbalkbeeldjes) zijn uit CUE gehaald: ze lazen alle bestanden volledig door en hielden de schijf dagenlang bezig. Spoelen werkt gewoon, zonder beeldje. Bestaande voorvertoningen worden bij de eerste start opgeruimd
+
 ## 1.3.5
 
 - Voorvertoningen (tijdbalkbeeldjes) worden niet meer automatisch gemaakt na een scan, zoals bij Jellyfin; je start ze zelf via Taken. Ze lezen alle bestanden door en belasten de schijf zwaar

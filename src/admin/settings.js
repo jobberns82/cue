@@ -1,4 +1,3 @@
-import { buildTrickplay, trickplayState, trickplayCounts } from '../trickplay.js';
 import { cfg } from '../config.js';
 import { setSetting, getSetting } from '../db.js';
 import { detectIntros, introState, introCounts } from '../intro.js';
@@ -23,19 +22,17 @@ A('GET', /^\/cue\/api\/tasks$/, (c) => {
     tasks: [
       { id: 'scan', name: 'Bibliotheken scannen', text: 'Zoekt nieuwe, gewijzigde en verwijderde bestanden.', running: scanState.running, progress: scanState.total ? scanState.done / scanState.total : null, last: scanState.finishedAt, info: scanState.running ? `${scanState.done} van ${scanState.total} bestanden${scanState.library ? ' in ' + scanState.library : ''}` : scanState.stats ? `${scanState.stats.added} nieuw, ${scanState.stats.removed} verwijderd` : '' },
       { id: 'meta', name: 'Informatie en posters ophalen', text: 'Haalt omschrijvingen, acteurs en posters op bij TMDB.', running: !!m.running, progress: m.total ? m.done / m.total : null, last: m.finishedAt || null, info: getKey() ? `${m.found || 0} gevonden, ${m.missing || 0} niet gevonden` : 'TMDB-sleutel ontbreekt', disabled: !getKey() },
-      { id: 'trickplay', name: 'Voorvertoning maken', text: 'Maakt kleine beeldjes voor op de tijdbalk als je spoelt in Infuse en andere apps.', running: trickplayState.running, progress: trickplayState.total ? trickplayState.done / trickplayState.total : null, last: trickplayState.finishedAt, info: `${trickplayCounts().ready} van ${trickplayCounts().videos} titels hebben voorvertoning` },
       { id: 'intro', name: 'Intro\'s zoeken', text: 'Vergelijkt afleveringen van een seizoen en markeert de intro, zodat je apps Intro overslaan tonen.', running: introState.running, progress: introState.total ? introState.done / introState.total : null, last: introState.finishedAt, info: `${ic.withIntro} van ${ic.episodes} afleveringen hebben een intro` },
     ],
   });
 });
-A('POST', /^\/cue\/api\/tasks\/(scan|meta|intro|trickplay)\/run$/, (c) => {
+A('POST', /^\/cue\/api\/tasks\/(scan|meta|intro)\/run$/, (c) => {
   const id = c.m[1];
   if (id === 'scan') requestScan();
   else if (id === 'meta') {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
     refreshMetadata({ force: !!c.body.force }).then(() => refreshEpisodes({ force: !!c.body.force })).catch((e) => console.error('[meta]', e));
-  } else if (id === 'trickplay') buildTrickplay().catch((e) => console.error('[trickplay]', e));
-  else detectIntros({ all: !!c.body.all }).catch((e) => console.error('[intro]', e));
+  } else detectIntros({ all: !!c.body.all }).catch((e) => console.error('[intro]', e));
   send(c.res, 200, { started: true });
 });
 

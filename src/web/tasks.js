@@ -12,7 +12,7 @@ export function stopTasksTimer() {
 }
 
 export async function pageTasks() {
-  const wrap = h('div', {}, pageHead('Taken', 'Achtergrondwerk van de server: scannen, informatie ophalen, intro\'s zoeken en voorvertoning maken'));
+  const wrap = h('div', {}, pageHead('Taken', 'Achtergrondwerk van de server: scannen, informatie ophalen, intro\'s zoeken'));
   const content = h('div', { class: 'content' });
   wrap.append(content);
   const draw = async () => {

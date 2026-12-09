@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { trickplayOf } from './trickplay.js';
 import { cfg, md5, TICKS } from './config.js';
 import { db, getUserData } from './db.js';
 import { libraries, useTmdb } from './scanner.js';
@@ -181,7 +180,6 @@ export function itemDto(item, userId, fields = '') {
       Path: item.path,
       ImageTags: posterOf(item) || (item.type === 'Episode' && (episodeStill(item) || seriesArt(item))) ? { Primary: tag } : {},
       MediaSources: [src],
-      Trickplay: trickplayOf(item.id),
       MediaStreams: src.MediaStreams,
       UserData: userData(userId, item.id),
       HasSubtitles: src.MediaStreams.some((s) => s.Type === 'Subtitle'),

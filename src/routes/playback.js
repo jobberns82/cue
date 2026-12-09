@@ -1,9 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream';
-import { normId } from '../config.js';
 import { itemById } from '../db.js';
-import { trickplayPlaylist, trickplaySheet } from '../trickplay.js';
 import { playbackSource } from '../transcode.js';
 import { route, send, MIME } from '../http.js';
 
@@ -66,16 +64,3 @@ function streamItem(c) {
 }
 route('GET', /^\/videos\/([0-9a-f-]+)\/(?:stream|original)(?:\.\w+)?$/, streamItem);
 route('GET', /^\/items\/([0-9a-f-]+)\/download$/, streamItem);
-
-// Voorvertoning bij spoelen (Jellyfin 10.9+)
-route('GET', /^\/videos\/([0-9a-f-]+)\/trickplay\/\d+\/tiles\.m3u8$/, (c) => {
-  const list = trickplayPlaylist(normId(c.m[1]));
-  if (!list) return send(c.res, 404, { Message: 'Geen voorvertoning' });
-  c.res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'max-age=3600' });
-  c.res.end(list);
-});
-route('GET', /^\/videos\/([0-9a-f-]+)\/trickplay\/\d+\/(\d+)\.jpg$/, (c) => {
-  const file = trickplaySheet(normId(c.m[1]), Number(c.m[2]));
-  if (!file) return send(c.res, 404, { Message: 'Geen voorvertoning' });
-  serveFile(c, file, 'image/jpeg');
-});

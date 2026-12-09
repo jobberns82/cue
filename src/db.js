@@ -12,6 +12,10 @@ if (!fs.existsSync(dbFile) && fs.existsSync(legacy)) {
 }
 export const db = new DatabaseSync(dbFile);
 
+// Oude voorvertoningen (tijdbalkbeeldjes) zijn uit CUE gehaald: tabel en bestanden opruimen
+db.exec('DROP TABLE IF EXISTS trickplay');
+fs.rmSync(path.join(cfg.dataDir, 'trickplay'), { recursive: true, force: true });
+
 db.exec(`
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
