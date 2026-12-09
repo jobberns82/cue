@@ -684,66 +684,6 @@ export function registerAdmin({ route, send }) {
     c.res.end(fs.readFileSync(file));
   });
 
-  // ---------- Gebruikers ----------
-
-  A('GET', /^\/cue\/api\/users$/, (c) => {
-    const rows = db
-      .prepare(
-        `SELECT u.id, u.name, u.admin, (SELECT COUNT(*) FROM tokens t WHERE t.user_id = u.id AND t.device <> '') AS devices,
-           (SELECT MAX(last_seen) FROM tokens t WHERE t.user_id = u.id) AS last_seen,
-           (SELECT COUNT(*) FROM userdata d JOIN items i ON i.id = d.item_id WHERE d.user_id = u.id AND d.played = 1 AND i.type = 'Movie') AS movies,
-           (SELECT COUNT(*) FROM userdata d JOIN items i ON i.id = d.item_id WHERE d.user_id = u.id AND d.played = 1 AND i.type = 'Episode') AS episodes FROM users u ORDER BY u.name`,
-      )
-      .all();
-    send(c.res, 200, rows.map((r) => ({ id: r.id, name: r.name, admin: !!r.admin, devices: r.devices, lastSeen: r.last_seen, movies: r.movies, episodes: r.episodes, you: r.id === c.user.id })));
-  });
-
-  // Kijkgeschiedenis van een gebruiker wissen (favorieten blijven)
-  A('DELETE', /^\/cue\/api\/users\/([0-9a-f]+)\/history$/, (c) => {
-    const id = normId(c.m[1]);
-    if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return fail(c, 'Gebruiker niet gevonden', 404);
-    db.prepare('UPDATE userdata SET played = 0, position = 0, play_count = 0, last_played = NULL WHERE user_id = ?').run(id);
-    send(c.res, 204, '');
-  });
-
-  A('POST', /^\/cue\/api\/users$/, (c) => {
-    const name = String(c.body.name || '').trim();
-    const password = String(c.body.password || '');
-    if (!name || name.length > 40) return fail(c, 'Geef een gebruikersnaam van maximaal 40 tekens');
-    if (password.length < 6) return fail(c, 'Het wachtwoord moet minstens 6 tekens zijn');
-    if (db.prepare('SELECT 1 FROM users WHERE name = ?').get(name)) return fail(c, 'Deze gebruikersnaam bestaat al', 409);
-    const id = createUser(name, password, !!c.body.admin);
-    send(c.res, 201, { id });
-  });
-
-  A('PUT', /^\/cue\/api\/users\/([0-9a-f]+)$/, (c) => {
-    const id = normId(c.m[1]);
-    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
-    if (!u) return fail(c, 'Gebruiker niet gevonden', 404);
-    if (c.body.password !== undefined && c.body.password !== '') {
-      if (String(c.body.password).length < 6) return fail(c, 'Het wachtwoord moet minstens 6 tekens zijn');
-      setPassword(id, String(c.body.password));
-      db.prepare('DELETE FROM tokens WHERE user_id = ? AND user_id <> ?').run(id, c.user.id);
-    }
-    if (c.body.admin !== undefined) {
-      const admins = db.prepare('SELECT COUNT(*) AS n FROM users WHERE admin = 1').get().n;
-      if (!c.body.admin && u.admin && admins <= 1) return fail(c, 'Er moet minstens één beheerder blijven');
-      db.prepare('UPDATE users SET admin = ? WHERE id = ?').run(c.body.admin ? 1 : 0, id);
-    }
-    send(c.res, 200, { id });
-  });
-
-  A('DELETE', /^\/cue\/api\/users\/([0-9a-f]+)$/, (c) => {
-    const id = normId(c.m[1]);
-    if (id === c.user.id) return fail(c, 'Je kunt jezelf niet verwijderen');
-    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
-    if (!u) return fail(c, 'Gebruiker niet gevonden', 404);
-    db.prepare('DELETE FROM tokens WHERE user_id = ?').run(id);
-    db.prepare('DELETE FROM userdata WHERE user_id = ?').run(id);
-    db.prepare('DELETE FROM users WHERE id = ?').run(id);
-    send(c.res, 204, '');
-  });
-
   // ---------- Instellingen ----------
 
   A('GET', /^\/cue\/api\/settings$/, (c) =>

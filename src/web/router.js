@@ -9,7 +9,6 @@ import { pageOverview } from './overview.js';
 import { pageCleanup, pageLog, pageSettings } from './settings.js';
 import { pageTasks, stopTasksTimer } from './tasks.js';
 import { pagePerson, pageTitle } from './title.js';
-import { pageUsers } from './users.js';
 
 // ---------- Start en routing ----------
 
@@ -38,7 +37,6 @@ export async function render(keepScroll) {
     else if (parts[0] === 'overview') page = await pageOverview();
     else if (parts[0] === 'libraries') page = await pageLibraries();
     else if (parts[0] === 'lib') page = await pageLibrary(parts[1], parts[2] === 'series' ? parts[3] : null);
-    else if (parts[0] === 'users') page = await pageUsers();
     else if (parts[0] === 'title') page = await pageTitle(parts[1]);
     else if (parts[0] === 'person') page = await pagePerson(parts[1], decodeURIComponent(parts[2] || ''));
     else if (parts[0] === 'cleanup') page = await pageCleanup();

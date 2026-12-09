@@ -306,13 +306,9 @@ try {
   assert.ok(Array.isArray(maint.duplicates) && Array.isArray(maint.never));
   const person = await json('/cue/api/person?id=0&name=Niemand');
   assert.equal(person.items.length, 0);
-  const meId = (await json('/cue/api/users')).find((u) => u.you).id;
-  const seenBefore = (await json('/cue/api/users')).find((u) => u.you).movies;
-  await api(`/UserPlayedItems/${detail.id}`, { method: 'POST' });
-  assert.equal((await json('/cue/api/users')).find((u) => u.you).movies, seenBefore + 1);
-  assert.equal((await api(`/cue/api/users/${meId}/history`, { method: 'DELETE' })).status, 204);
-  assert.equal((await json('/cue/api/users')).find((u) => u.you).movies, 0);
-  ok('favorieten, filters, opruimen en kijkgeschiedenis');
+  assert.equal((await api(`/UserPlayedItems/${detail.id}`, { method: 'POST' })).status, 200);
+  assert.equal((await api(`/UserPlayedItems/${detail.id}`, { method: 'DELETE' })).status, 200);
+  ok('favorieten, filters, opruimen en gezien-markering');
 
   // zoeken en back-up
   const found = await json(`/cue/api/search?q=${encodeURIComponent(detail.name.slice(0, 4))}`);
@@ -378,24 +374,9 @@ try {
   assert.equal((await json('/Items?IncludeItemTypes=Movie&Recursive=true')).TotalRecordCount, 3);
   ok('bibliotheek aanmaken, wijzigen en verwijderen (andere bibliotheken blijven)');
 
-  // gebruikers
-  const me = await json('/Users/Me');
-  assert.equal((await api('/cue/api/users', { method: 'POST', body: { name: 'kim', password: 'kort' } })).status, 400);
-  assert.equal((await api('/cue/api/users', { method: 'POST', body: { name: 'kim', password: 'kim12345' } })).status, 201);
-  assert.equal((await api('/cue/api/users', { method: 'POST', body: { name: 'KIM', password: 'kim12345' } })).status, 409);
-  const kimAuth = await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'kim', Pw: 'kim12345' } });
-  assert.equal(kimAuth.User.Policy.IsAdministrator, false);
-  const adminToken = token;
-  token = kimAuth.AccessToken;
-  assert.equal((await api('/cue/api/status')).status, 403);
-  assert.equal((await api('/UserViews')).status, 200);
-  token = adminToken;
-  assert.equal((await api(`/cue/api/users/${kimAuth.User.Id}`, { method: 'PUT', body: { password: 'nieuw1234' } })).status, 200);
-  assert.equal((await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'kim', Pw: 'kim12345' } })).status, 401);
-  assert.equal((await api(`/cue/api/users/${me.Id}`, { method: 'DELETE' })).status, 400);
-  assert.equal((await api(`/cue/api/users/${me.Id}`, { method: 'PUT', body: { admin: false } })).status, 400);
-  assert.equal((await api(`/cue/api/users/${kimAuth.User.Id}`, { method: 'DELETE' })).status, 204);
-  ok('gebruikers: aanmaken, rechten, wachtwoord wijzigen, verwijderen');
+  // inloggen
+  assert.equal((await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'admin', Pw: 'fout' } })).status, 401);
+  ok('inloggen met verkeerd wachtwoord wordt geweigerd');
 
   // instellingen
   assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { serverName: 'Thuis', scanMinutes: 15 } })).status, 200);
