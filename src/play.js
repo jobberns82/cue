@@ -216,7 +216,7 @@ export function registerPlay({ route, send }) {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const sub = allStreams(row).filter((s) => s.Type === 'Subtitle')[Number(c.m[2])];
-    const buf = await subtitleBuffer(sub, 'vtt');
+    const buf = await subtitleBuffer(row, sub, 'vtt');
     if (!buf) return send(c.res, 404, { Message: 'Deze ondertitel kan niet in de browser worden getoond' });
     c.res.writeHead(200, { 'Content-Type': 'text/vtt; charset=utf-8', 'Cache-Control': 'private, max-age=3600' });
     c.res.end(buf);

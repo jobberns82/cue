@@ -12,6 +12,7 @@ import { itemById } from './db.js';
 import { TICKS } from './config.js';
 import { buildArgs, gpu } from './play.js';
 import { mediaSource } from './dto.js';
+import { isTextSub } from './subs.js';
 import { killProc, track, untrack, waitUntil } from './sessions.js';
 
 const SEG = 6;
@@ -101,10 +102,16 @@ export function playbackSource(row, c) {
   });
   if (audioIdx !== undefined && audioIdx !== null && audioIdx !== '') params.set('AudioStreamIndex', String(audioIdx));
   if (ask.MaxStreamingBitrate) params.set('MaxStreamingBitrate', String(ask.MaxStreamingBitrate));
+  // Tekstondertitels gaan los mee als bestand
+  const MediaStreams = src.MediaStreams.map((s) =>
+    s.Type === 'Subtitle' && !s.IsExternal && isTextSub(s)
+      ? { ...s, IsTextSubtitleStream: true, SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: `/Videos/${row.id}/${row.id}/Subtitles/${s.Index}/0/Stream.vtt` }
+      : s,
+  );
   return {
     playSession,
     src: {
-      ...src, SupportsDirectPlay: false, SupportsDirectStream: false, SupportsTranscoding: true,
+      ...src, MediaStreams, SupportsDirectPlay: false, SupportsDirectStream: false, SupportsTranscoding: true,
       TranscodingUrl: `/Videos/${row.id}/master.m3u8?${params}`, TranscodingSubProtocol: 'hls', TranscodingContainer: 'mp4',
     },
   };
