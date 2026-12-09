@@ -107,10 +107,10 @@ export function playbackSource(row, c) {
   const bitmap = src.MediaStreams.find((s) => s.Type === 'Subtitle' && !s.IsExternal && !isTextSub(s) && String(s.Index) === String(subIdx));
   const shownByApp = !!bitmap && clientShowsBitmap(ask.DeviceProfile, bitmap);
   const burnSub = !!bitmap && !(shownByApp && !needsTranscode(row, ask));
-  if (burnSub) {
-    const reported = (ask.DeviceProfile?.SubtitleProfiles || []).map((p) => `${p.Format}:${p.Method}`).join(' ') || 'geen';
-    console.log(`[play] ondertitel ingebrand: ${row.name || row.id}, ${bitmap.Codec}, apparaat ${c.info.device || c.info.client || '?'}, gemeld: ${reported}`);
-  }
+  const mode = burnSub ? 'ondertitel ingebrand' : needsTranscode(row, ask) ? 'omgezet' : shownByApp ? 'direct, ondertitel door de app' : 'direct';
+  const chosen = src.MediaStreams.find((x) => x.Type === 'Subtitle' && String(x.Index) === String(subIdx));
+  const reported = (ask.DeviceProfile?.SubtitleProfiles || []).map((p) => `${p.Format}:${p.Method}`).join(' ') || 'geen';
+  console.log(`[play] ${row.name || row.id}: ${mode}, apparaat ${c.info.device || c.info.client || '?'}, ondertitel ${chosen ? `${chosen.Codec}${bitmap ? ' (beeld)' : ''}` : 'geen'}${bitmap ? `, gemeld: ${reported}` : ''}`);
   if (!burnSub && !needsTranscode(row, ask)) {
     if (!shownByApp) return { src, playSession };
     return { src: { ...src, MediaStreams: src.MediaStreams.map((s) => (s === bitmap ? { ...s, DeliveryMethod: 'Embed' } : s)) }, playSession };

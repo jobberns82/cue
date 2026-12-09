@@ -4,11 +4,13 @@ Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, e
 
 ## 1.6.4
 
+- Het Logboek meldt elke start van een video: titel, of het direct, omgezet of met ingebrande ondertitel gaat, het apparaat, de gekozen ondertitel en bij beeldondertitels de formaten die de app meldt.
 - Een aflevering aanklikken opent een eigen pagina zoals bij een film: wallpaper, logo en acteurs van de serie, met de titel, omschrijving, kijkstatus en bestandsgegevens van de aflevering en daaronder de lijst met afleveringen. Het kleine paneel uit 1.6.3 is hiermee vervangen.
 
 ## 1.6.3
 
 - Een aflevering aanklikken opent eerst het infopaneel met bestandsgegevens, sporen en een Afspelen-knop. De speelknop op de thumbnail start direct. De aparte info-knop is vervallen; het kaartje met sporen verschijnt bij muis erboven op de hele regel.
+
 - Het Logboek meldt wanneer een ondertitel wordt ingebrand: titel, codec, apparaat en de ondertitelformaten die de app meldt.
 
 ## 1.6.2
