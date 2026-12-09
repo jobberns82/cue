@@ -73,7 +73,7 @@ export async function openPlayer(id) {
   const label = r.type === 'Episode' ? `${r.seriesName || ''}  ${r.season}x${String(r.episode ?? '').padStart(2, '0')}` : '';
   const root = h('div', { class: 'pl' },
     video, subBox, spinner,
-    h('div', { class: 'pl-top' }, h('button', { class: 'btn', onclick: () => close() }, '← Terug'), h('div', { class: 'pl-title' }, h('b', {}, r.name), label ? h('span', {}, label) : null)),
+    h('div', { class: 'pl-top' }, h('button', { class: 'pl-btn', title: 'Sluiten (Esc)', 'aria-label': 'Sluiten', onclick: () => close() }, icon('x')), h('div', { class: 'pl-title' }, h('b', {}, r.name), label ? h('span', {}, label) : null)),
     skip, nextBtn,
     h('div', { class: 'pl-bar' },
       seekBar,
