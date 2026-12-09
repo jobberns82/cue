@@ -318,7 +318,7 @@ route('GET', /^\/livetv\/(info|programs|channels|recordings|timers|seriestimers|
 );
 route('GET', /^\/(syncplay\/list|devices|sessions\/.*|auth\/keys|packages|notifications\/summary|system\/activitylog\/entries|startup\/configuration|environment\/.*)$/, (c) => send(c.res, 200, c.m[1] === 'devices' || c.m[1].startsWith('syncplay') ? { Items: [], TotalRecordCount: 0, StartIndex: 0 } : []));
 route('GET', /^\/(socket|embywebsocket)$/, (c) => send(c.res, 501, { Message: 'WebSocket wordt niet ondersteund; de app valt terug op periodiek verversen' }));
-route('POST', /^\/(sessions\/logout|users\/[0-9a-f-]+\/(configuration|policy)|users\/configuration|sessions\/viewing)$/, (c) => send(c.res, 204, ''));
+route('POST', /^\/(users\/[0-9a-f-]+\/(configuration|policy)|users\/configuration|sessions\/viewing)$/, (c) => send(c.res, 204, ''));
 route('GET', /^\/(shows\/upcoming|movies\/recommendations|items\/suggestions|suggestions)$/, (c) =>
   c.m[1] === 'movies/recommendations' ? send(c.res, 200, []) : send(c.res, 200, { Items: [], TotalRecordCount: 0, StartIndex: 0 }),
 );

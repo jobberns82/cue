@@ -135,6 +135,8 @@ export function toast(msg, ms = 3000) {
 }
 
 export function logout() {
+  // Het token ook op de server intrekken; lukt dat niet (bijvoorbeeld al verlopen), dan is uitloggen in de browser genoeg
+  if (state.token) api('/Sessions/Logout', { method: 'POST' }).catch(() => {});
   state.token = '';
   state.user = null;
   localStorage.removeItem('cue_token');

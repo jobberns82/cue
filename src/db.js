@@ -177,12 +177,22 @@ export function createToken(userId, info) {
   return token;
 }
 
+// Uitloggen: het token is daarna ongeldig
+export function revokeToken(token) {
+  db.prepare('DELETE FROM tokens WHERE token = ?').run(token || '');
+}
+
+// Tokens die een jaar niet gebruikt zijn, worden bij het opstarten opgeruimd
+db.prepare('DELETE FROM tokens WHERE last_seen < ?').run(Date.now() - 365 * 86_400_000);
+
+// Bijhouden wanneer een apparaat voor het laatst gezien is hoeft niet bij elk verzoek (een pagina met posters doet er honderden): eens per minuut is genoeg
+const SEEN_EVERY_MS = 60_000;
+const tokenQuery = db.prepare('SELECT u.*, t.device_id, t.device, t.client, t.version AS app_version, t.last_seen FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token = ?');
+const touchToken = db.prepare('UPDATE tokens SET last_seen = ? WHERE token = ?');
 export function userByToken(token) {
   if (!token) return null;
-  const row = db
-    .prepare('SELECT u.*, t.device_id, t.device, t.client, t.version AS app_version FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token = ?')
-    .get(token);
-  if (row) db.prepare('UPDATE tokens SET last_seen = ? WHERE token = ?').run(Date.now(), token);
+  const row = tokenQuery.get(token);
+  if (row && Date.now() - row.last_seen > SEEN_EVERY_MS) touchToken.run(Date.now(), token);
   return row || null;
 }
 

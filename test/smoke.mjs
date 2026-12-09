@@ -649,6 +649,14 @@ try {
   ok('voorkeur voor audio en ondertitels: taal, modi en bescherming tegen onbekende waarden');
   }
 
+  // uitloggen trekt het token in
+  const loggedOut = (await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim123' } })).AccessToken;
+  const asLogged = { headers: { 'X-Emby-Token': loggedOut, 'X-Emby-Authorization': AUTH } };
+  assert.equal((await api('/Users/Me', asLogged)).status, 200);
+  assert.equal((await api('/Sessions/Logout', { method: 'POST', ...asLogged })).status, 204);
+  assert.equal((await api('/Users/Me', asLogged)).status, 401);
+  ok('uitloggen trekt het token in');
+
   // browser-HLS: een segment dat verdwijnt (sessie gestopt) geeft een 404 en de server blijft gewoon werken
   const hlsStart = await json(`/cue/play/${film.Id}/hls`, { method: 'POST', body: { mode: 'transcode', start: 0, audio: 0, hevc: false, sub: null } });
   assert.match(hlsStart.sid, /^[0-9a-f]{32}$/);

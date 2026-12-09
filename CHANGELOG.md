@@ -2,6 +2,12 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.11
+
+- Uitloggen (web en apps) trekt het token ook op de server in. Daarvoor bleef het token geldig.
+- Het "laatst gezien" van een apparaat wordt hoogstens eens per minuut bijgewerkt in plaats van bij elk verzoek, zodat een pagina met veel posters niet honderden schrijfacties geeft.
+- Tokens die een jaar niet zijn gebruikt, worden bij het opstarten opgeruimd.
+
 ## 1.6.10
 
 - Een HLS-segment dat verdwijnt terwijl een app het ophaalt (speler gesloten, oud segment opgeruimd) gaf een onopgevangen fout waardoor de server stopte. Nu volgt een gewone 404.

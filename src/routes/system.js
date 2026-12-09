@@ -1,7 +1,7 @@
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { cfg, md5 } from '../config.js';
-import { checkLogin, createToken } from '../db.js';
+import { checkLogin, createToken, revokeToken } from '../db.js';
 import { userDto } from '../dto.js';
 import { route, send } from '../http.js';
 
@@ -75,6 +75,11 @@ route('POST', /^\/users\/authenticatebyname$/, (c) => {
 }, { auth: false });
 
 // ---------- Systeem en gebruikers ----------
+
+route('POST', /^\/sessions\/logout$/, (c) => {
+  revokeToken(c.info.token);
+  send(c.res, 204, '');
+});
 
 // Bandbreedtetest van de app: willekeurige bytes (maximaal 100 MB)
 route('GET', /^\/playback\/bitratetest$/, (c) => {
