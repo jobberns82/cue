@@ -2,6 +2,12 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.10
+
+- Een HLS-segment dat verdwijnt terwijl een app het ophaalt (speler gesloten, oud segment opgeruimd) gaf een onopgevangen fout waardoor de server stopte. Nu volgt een gewone 404.
+- Eén mislukte omzetting met de GPU schakelt de GPU niet meer uit voor de hele looptijd. Die ene poging gebruikt de processor; pas na drie mislukkingen achter elkaar zonder geslaagde poging ertussen volgt de processor voortaan. Een geslaagde poging zet de teller terug.
+- Ook de gewone browserstream telt mee voor het maximum aan gelijktijdige omzettingen (4), zonder wachttijd voor gepauzeerde films.
+
 ## 1.6.9
 
 - Speler: de knop "Terug" is een kruisje geworden. Esc sluit de speler nog steeds.

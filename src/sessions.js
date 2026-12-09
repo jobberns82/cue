@@ -22,7 +22,7 @@ export const untrack = (ss) => live.delete(ss);
 export const stopAll = () => { for (const ss of [...live]) ss.stop(); };
 
 setInterval(() => {
-  for (const ss of [...live]) if (Date.now() - ss.seen > IDLE_MS) ss.stop();
+  for (const ss of [...live]) if (!ss.noIdle && Date.now() - ss.seen > IDLE_MS) ss.stop();
 }, 30_000).unref();
 
 // Wacht tot `ready()` waar is: bij elke wijziging in de map, of als ffmpeg meldt dat het misging (ss.failed + ss.wake()).

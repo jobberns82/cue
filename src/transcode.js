@@ -177,10 +177,10 @@ function start(ss, n) {
       if (ss.ff !== ff) return;
       // Lukte omzetten met de GPU niet, dan voortaan de processor (zoals bij afspelen in de browser)
       if (code && ff.signalCode == null && ss.args.usesGpu && head(ss) < n) {
-        gpu.ok = false;
-        console.warn(`[transcode] omzetten met de GPU lukte niet, we gebruiken voortaan de processor: ${err.trim().split('\n').pop()}`);
+        gpu.failed(err.trim().split('\n').pop());
         return run(false);
       }
+      if (code === 0 && ss.args?.usesGpu) gpu.worked();
       if (code && code !== 255 && code !== null && ff.signalCode == null) {
         ss.failed = err.trim().split('\n').pop() || 'onbekende fout';
         console.warn(`[transcode] ffmpeg faalde voor ${ss.row.name}: ${ss.failed}`);
@@ -237,8 +237,8 @@ async function ensure(ss, n) {
     }
     if (!(await waitUntil(ss.dir, ready, ss, 90_000))) return null;
   }
-  const buf = await fsp.readFile(file);
-  if (n < 0) ss.init = buf;
+  const buf = await fsp.readFile(file).catch(() => null); // kan intussen zijn opgeruimd
+  if (n < 0 && buf) ss.init = buf;
   return buf;
 }
 

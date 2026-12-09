@@ -649,6 +649,18 @@ try {
   ok('voorkeur voor audio en ondertitels: taal, modi en bescherming tegen onbekende waarden');
   }
 
+  // browser-HLS: een segment dat verdwijnt (sessie gestopt) geeft een 404 en de server blijft gewoon werken
+  const hlsStart = await json(`/cue/play/${film.Id}/hls`, { method: 'POST', body: { mode: 'transcode', start: 0, audio: 0, hevc: false, sub: null } });
+  assert.match(hlsStart.sid, /^[0-9a-f]{32}$/);
+  const hlsList = await (await api(hlsStart.url)).text();
+  const hlsSeg = hlsList.split('\n').find((l) => /^seg\d+\.m4s/.test(l));
+  assert.ok(hlsSeg, 'de afspeellijst bevat een segment');
+  assert.equal((await api(`/cue/play/hls/${hlsStart.sid}/${hlsSeg}`)).status, 200);
+  await api(`/cue/play/hls/${hlsStart.sid}/stop`, { method: 'POST', body: {} });
+  assert.equal((await api(`/cue/play/hls/${hlsStart.sid}/${hlsSeg}`)).status, 404);
+  assert.equal((await api('/System/Info/Public')).status, 200);
+  ok('HLS-segment van een gestopte sessie geeft 404 en de server blijft werken');
+
   console.log(`\n${passed} controles geslaagd`);
 } catch (e) {
   console.error('\nMISLUKT:', e.message);

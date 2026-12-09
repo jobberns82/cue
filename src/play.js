@@ -33,8 +33,22 @@ const hasGpu = (() => {
     return false;
   }
 })();
-// Mislukt het omzetten met de GPU, dan valt de server terug op de processor en probeert de GPU niet opnieuw
-export const gpu = { ok: hasGpu };
+// Mislukt het omzetten met de GPU, dan gebruikt die ene afspeelpoging de processor. Pas na meerdere mislukkingen achter elkaar
+// zonder één geslaagde poging ertussen gaan we ervan uit dat de GPU stuk is. Eén vreemd bestand schakelt de GPU dus niet uit.
+const GPU_MAX_FAILS = 3;
+export const gpu = {
+  ok: hasGpu,
+  fails: 0,
+  failed(reason) {
+    this.fails++;
+    console.warn(`[play] omzetten met de GPU lukte niet (${this.fails}/${GPU_MAX_FAILS}), nu met de processor: ${reason}`);
+    if (this.fails >= GPU_MAX_FAILS && this.ok) {
+      this.ok = false;
+      console.warn('[play] de GPU faalt steeds, we gebruiken voortaan de processor');
+    }
+  },
+  worked() { this.fails = 0; },
+};
 console.log(`[play] GPU-versnelling: ${hasGpu ? 'aan (VAAPI)' : 'niet beschikbaar, de processor wordt gebruikt'}`);
 
 const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv';
@@ -161,13 +175,13 @@ export function registerPlay({ route, send }) {
     };
     let ss = await launch(gpu.ok);
     if (!(await ready()) && ss.usesGpu) {
-      gpu.ok = false;
-      console.warn(`[play] omzetten met de GPU lukte niet, we gebruiken voortaan de processor: ${ss.err()}`);
+      gpu.failed(ss.err());
       killProc(ss.ff);
       untrack(ss);
       for (const f of await fsp.readdir(dir)) await fsp.rm(path.join(dir, f), { force: true });
       ss = await launch(false);
     }
+    if (ss.usesGpu && (await ready())) gpu.worked();
     if (!(await ready())) {
       console.warn(`[play] hls ffmpeg faalde voor ${row.name}: ${ss.err()}`);
       stopSession(sid);
@@ -182,11 +196,13 @@ export function registerPlay({ route, send }) {
     if (!ss) return send(c.res, 404, { Message: 'Sessie verlopen' });
     ss.seen = Date.now();
     const file = path.join(ss.dir, c.m[2]);
-    if (!file.startsWith(ss.dir) || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Niet gevonden' });
+    if (!file.startsWith(ss.dir + path.sep) || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Niet gevonden' });
     const type = file.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4';
-    const st = fs.statSync(file);
-    c.res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': 'no-store' });
-    fs.createReadStream(file).pipe(c.res);
+    // Een segment kan tussen controleren en lezen verdwijnen (sessie gestopt, oud segment opgeruimd): dan een nette 404 in plaats van een fout
+    fsp.readFile(file).then((buf) => {
+      c.res.writeHead(200, { 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': 'no-store' });
+      c.res.end(buf);
+    }, () => send(c.res, 404, { Message: 'Niet gevonden' }));
   }, { auth: false });
 
   route('GET', /^\/cue\/play\/([0-9a-f]+)\/stream$/, (c) => {
@@ -195,6 +211,9 @@ export function registerPlay({ route, send }) {
     const mode = c.q.mode === 'transcode' ? 'transcode' : 'remux';
     const opts = { mode, start: Math.max(0, Number(c.q.start) || 0), audio: Number(c.q.audio) || 0, hevc: c.q.hevc === '1', burn: burnOrdinal(row, c.q.sub) };
     let ff = null;
+    // Ook de gewone stream telt mee voor het maximum aan gelijktijdige ffmpeg-sessies; zonder wachttijd, want een gepauzeerde film blijft staan
+    const ss = { seen: Date.now(), noIdle: true, stop: () => killProc(ff) };
+    track(ss);
     const run = (useGpu) => {
       const args = buildArgs(row, { ...opts, useGpu });
       ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -203,8 +222,10 @@ export function registerPlay({ route, send }) {
       let err = '';
       proc.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
       // Pas antwoorden als er beeld is, zodat een mislukte start nog kan terugvallen op de processor
+      proc.stdout.on('data', () => { ss.seen = Date.now(); });
       proc.stdout.once('data', (first) => {
         started = true;
+        if (args.usesGpu) gpu.worked();
         c.res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
         c.res.write(first);
         proc.stdout.pipe(c.res);
@@ -213,8 +234,7 @@ export function registerPlay({ route, send }) {
         if (started) return c.res.end();
         const reason = err.trim().split('\n').pop();
         if (args.usesGpu) {
-          gpu.ok = false;
-          console.warn(`[play] omzetten met de GPU lukte niet, we gebruiken voortaan de processor: ${reason}`);
+          gpu.failed(reason);
           return run(false);
         }
         console.warn(`[play] ffmpeg faalde voor ${row.name}: ${reason}`);
@@ -222,7 +242,7 @@ export function registerPlay({ route, send }) {
       });
     };
     run(gpu.ok);
-    const stop = () => killProc(ff);
+    const stop = () => { untrack(ss); killProc(ff); };
     c.res.on('close', stop);
     c.req.on('aborted', stop);
   });
