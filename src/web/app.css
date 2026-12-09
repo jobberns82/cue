@@ -572,3 +572,7 @@ tr.picked td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .selbar[hidden] { display: none; }
 .selbar b { margin-right: 4px; font-weight: 600; }
 .ep-tabs .btn { border-bottom: 2px solid transparent; }
+
+/* Rijen met posters scrollen zonder zichtbare balk (muis, trackpad en aanraking blijven werken) */
+.dv-strip, .libcards { scrollbar-width: none; }
+.dv-strip::-webkit-scrollbar, .libcards::-webkit-scrollbar { display: none; }
