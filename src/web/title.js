@@ -186,13 +186,10 @@ export function ambientTint(el, url) {
 
 export async function pageTitle(id) {
   const r = await api(`/cue/api/item/${id}`);
-  const isEp = r.type === 'Episode';
-  // Een aflevering toont de beeld- en castgegevens van de serie, met haar eigen titel, omschrijving en bestand
-  const base = isEp ? await api(`/cue/api/item/${r.seriesId}`) : r;
-  const epData = r.type === 'Series' || isEp ? await api(`/cue/api/series/${base.id}/episodes`).catch(() => null) : null;
-  const x = base.extra || {};
+  const epData = r.type === 'Series' ? await api(`/cue/api/series/${r.id}/episodes`).catch(() => null) : null;
+  const x = r.extra || {};
   const panel = h('div', { class: 'dv' });
-  ambientTint(panel, imgUrl(base.id, 'Primary', 60));
+  ambientTint(panel, imgUrl(r.id, 'Primary', 60));
   const isSeries = r.type === 'Series';
   const meta = [];
   if (r.year) meta.push(h('span', { class: 'jr' }, r.year));
@@ -211,13 +208,12 @@ export async function pageTitle(id) {
     if (text) meta.push(h('span', { title: `${vs.Width}x${vs.Height}` }, h('b', {}, text)));
   }
   if (isSeries && r.seasons) meta.push(h('span', {}, `${r.seasons} ${r.seasons === 1 ? 'seizoen' : 'seizoenen'}${r.episodes ? `, ${r.episodes} afleveringen` : ''}`));
-  if (base.genres?.length) meta.push(h('span', {}, base.genres.join(', ')));
+  if (r.genres?.length) meta.push(h('span', {}, r.genres.join(', ')));
 
-  const title = h('h1', {}, isEp ? base.name : r.name);
-  const logoSrc = base.custom.logo ? imgUrl(base.id, 'Logo', 500) : x.logo ? tmdbUrl(x.logo, 'w500') : null;
-  const logo = logoSrc ? h('img', { class: 'dv-logo', alt: base.name, src: logoSrc }) : null;
-  if (logo) logo.addEventListener('error', () => logo.replaceWith(h('h1', {}, base.name)));
-  const epLine = isEp ? h('h2', { class: 'dv-ep' }, `${r.season ?? ''}×${String(r.episode ?? '').padStart(2, '0')} · ${r.name}`) : null;
+  const title = h('h1', {}, r.name);
+  const logoSrc = r.custom.logo ? imgUrl(r.id, 'Logo', 500) : x.logo ? tmdbUrl(x.logo, 'w500') : null;
+  const logo = logoSrc ? h('img', { class: 'dv-logo', alt: r.name, src: logoSrc }) : null;
+  if (logo) logo.addEventListener('error', () => logo.replaceWith(h('h1', {}, r.name)));
 
   const overview = h('p', { class: 'dv-overview' }, r.overview || 'Er is nog geen uitleg beschikbaar.');
   const moreBtn = h('button', { class: 'dv-more', type: 'button', hidden: true, onclick: () => {
@@ -236,8 +232,8 @@ export async function pageTitle(id) {
       }
       return h('button', { class: 'btn primary', onclick: () => openPlayer(r.id) }, icon('play'), r.resume?.position > 30 && !r.resume.played ? `Verder kijken ${fmtClock(r.resume.position)}` : 'Afspelen');
     })(),
-    x.trailer && !isEp ? h('a', { class: 'btn line', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, icon('trailer'), 'Trailer') : null,
-    r.type === 'Movie' || r.type === 'Series' || isEp ? h('button', { class: `btn icon${r.resume?.played ? ' on' : ''}`, type: 'button', title: r.resume?.played ? 'Markeer als niet gezien' : 'Markeer als gezien', 'aria-label': 'Gezien', onclick: async () => {
+    x.trailer ? h('a', { class: 'btn line', target: '_blank', rel: 'noopener noreferrer', href: `https://www.youtube.com/watch?v=${encodeURIComponent(x.trailer)}` }, icon('trailer'), 'Trailer') : null,
+    r.type === 'Movie' || r.type === 'Series' ? h('button', { class: `btn icon${r.resume?.played ? ' on' : ''}`, type: 'button', title: r.resume?.played ? 'Markeer als niet gezien' : 'Markeer als gezien', 'aria-label': 'Gezien', onclick: async () => {
       await api(`/UserPlayedItems/${r.id}`, { method: r.resume?.played ? 'DELETE' : 'POST' });
       render();
     } }, icon(r.resume?.played ? 'seen' : 'unseen')) : null,
@@ -264,28 +260,26 @@ export async function pageTitle(id) {
         h('div', { class: 'img' }, h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(o.id, 'Primary', 300) })),
         h('div', { class: 't' }, o.name),
         h('div', { class: 's' }, o.year || ''))))));
-  const series = !isEp && r.collection ? strip(r.collection.name, r.collection.items) : null;
-  const rel = !isEp && r.related?.length ? strip('Gerelateerd', r.related) : null;
+  const series = r.collection ? strip(r.collection.name, r.collection.items) : null;
+  const rel = r.related?.length ? strip('Gerelateerd', r.related) : null;
 
   panel.replaceChildren(
     h('button', { class: 'btn dv-close', onclick: () => history.back() }, '← Terug'),
     h('div', { class: 'dv-screen' },
     h('div', { class: 'dv-top' },
-      base.hasBackdrop ? h('div', { class: 'dv-hero', style: `background-image:url(${imgUrl(base.id, 'Backdrop', 1920)})` }) : null,
+      r.hasBackdrop ? h('div', { class: 'dv-hero', style: `background-image:url(${imgUrl(r.id, 'Backdrop', 1920)})` }) : null,
       h('div', { class: 'dv-info' },
-        isEp ? h('div', { class: 'dv-still' }, h('img', { alt: '', onerror: (e) => e.target.parentNode.remove(), src: imgUrl(r.id, 'Primary', 720) })) : null,
-        !isEp && !base.hasBackdrop ? h('div', { class: 'dv-poster' }, h('img', { alt: '', onerror: (e) => e.target.remove(), src: imgUrl(base.id, 'Primary', 400) })) : null,
+        !r.hasBackdrop ? h('div', { class: 'dv-poster' }, h('img', { alt: '', onerror: (e) => e.target.remove(), src: imgUrl(r.id, 'Primary', 400) })) : null,
         h('div', { class: 'dv-text' },
           logo || title,
-          epLine,
           r.originalTitle && r.originalTitle !== r.name ? h('div', { class: 'dv-orig' }, `Originele titel: ${r.originalTitle}`) : null,
           x.tagline ? h('div', { class: 'dv-tag' }, x.tagline) : null,
           h('div', { class: 'dv-meta' }, meta),
           overview, moreBtn,
-          x.directors?.length && !isEp ? h('div', { class: 'dv-fact' }, h('span', {}, isSeries ? 'Bedenker: ' : 'Regie: '), x.directors.join(', ')) : null,
+          x.directors?.length ? h('div', { class: 'dv-fact' }, h('span', {}, isSeries ? 'Bedenker: ' : 'Regie: '), x.directors.join(', ')) : null,
           actions))),
     people),
-    ...[epData ? episodesSection(isEp ? base : r, epData, isEp ? r.id : null) : null, series, rel].filter(Boolean));
+    ...[epData ? episodesSection(r, epData) : null, series, rel].filter(Boolean));
   const wrap = h('div', { class: 'dvpage' }, panel);
   requestAnimationFrame(() => { if (overview.scrollHeight > overview.clientHeight + 2) moreBtn.hidden = false; });
   return wrap;
@@ -304,45 +298,10 @@ export async function pagePerson(id, name) {
 }
 
 // Afleveringen van een serie: seizoenkeuze en rijen met beeld, titel, omschrijving en voortgang
-// Info bij een aflevering: bij muis erboven de sporen van het bestand, opgehaald zodra ze nodig zijn
-const tipCache = new Map();
-let tip = null;
-let tipTimer = 0;
-function hideTip() {
-  clearTimeout(tipTimer);
-  tip?.remove();
-  tip = null;
-}
-function showTip(anchor, id) {
-  clearTimeout(tipTimer);
-  tipTimer = setTimeout(async () => {
-    let r = tipCache.get(id);
-    if (!r) {
-      try {
-        r = await api(`/cue/api/item/${id}`);
-      } catch {
-        return;
-      }
-      tipCache.set(id, r);
-    }
-    if (!anchor.isConnected || !anchor.matches(':hover')) return;
-    hideTip();
-    const head = [r.container ? r.container.toUpperCase() : '', r.size ? fmtBytes(r.size) : '', r.bitrate ? `${(r.bitrate / 1e6).toFixed(1)} Mbit/s` : ''].filter(Boolean).join(' · ');
-    tip = h('div', { class: 'tip' }, head ? h('div', { class: 'tip-head' }, head) : null,
-      ...streamLines(r).map(([k, v]) => h('div', { class: 'tip-row' }, h('span', {}, k), h('b', {}, v))));
-    document.body.append(tip);
-    const a = anchor.getBoundingClientRect();
-    const t = tip.getBoundingClientRect();
-    const top = a.bottom + 8 + t.height > innerHeight ? a.top - 8 - t.height : a.bottom + 8;
-    tip.style.top = `${Math.max(8, top)}px`;
-    tip.style.left = `${Math.max(8, Math.min(innerWidth - t.width - 8, a.right - t.width))}px`;
-  }, 250);
-}
-
-export function episodesSection(r, data, currentId) {
+export function episodesSection(r, data) {
   const seasons = data.seasons;
   if (!seasons.length) return null;
-  let active = (seasons.find((s) => s.episodes.some((e) => e.id === (currentId || data.next))) || seasons.find((s) => s.season > 0) || seasons[0]).season;
+  let active = (seasons.find((s) => s.episodes.some((e) => e.id === data.next)) || seasons.find((s) => s.season > 0) || seasons[0]).season;
   const tabs = h('div', { class: 'ep-tabs' });
   const list = h('div', { class: 'ep-list' });
   const sel = selector(() => list, (ids, played) => {
@@ -361,14 +320,13 @@ export function episodesSection(r, data, currentId) {
         } }, icon(all ? 'seen' : 'unseen'));
       })(), sel.toggle);
     const eps = seasons.find((s) => s.season === active).episodes;
-    hideTip();
     list.replaceChildren(...eps.map((e) => {
       const pct = e.seconds && e.position ? Math.min(100, Math.round((e.position / e.seconds) * 100)) : 0;
       const img = h('img', { loading: 'lazy', alt: '', onerror: (ev) => ev.target.remove(), src: imgUrl(e.id, 'Primary', 400) });
       const q = e.range ? [e.range.h >= 2000 ? '4K' : e.range.h >= 1000 ? '1080p' : e.range.h >= 700 ? '720p' : '', /DOVI/.test(e.range.r || '') ? 'Dolby Vision' : /HDR|HLG/.test(e.range.r || '') ? 'HDR' : ''].filter(Boolean).join(' ') : '';
       const isNext = e.id === data.next;
-      return h('div', { class: `ep${e.played ? ' seen' : ''}${isNext ? ' next' : ''}`, 'data-id': e.id, onmouseenter: (ev) => showTip(ev.currentTarget, e.id), onmouseleave: hideTip, onclick: (ev) => sel.click(ev, () => { hideTip(); showTitle(e.id); }) },
-        h('div', { class: 'ep-img' }, img, h('div', { class: 'ep-play', title: 'Afspelen', onclick: (ev) => { ev.stopPropagation(); hideTip(); openPlayer(e.id); } }, icon('play')), pct ? h('div', { class: 'bar' }, h('div', { style: `width:${pct}%` })) : null),
+      return h('div', { class: `ep${e.played ? ' seen' : ''}${isNext ? ' next' : ''}`, 'data-id': e.id, onclick: (ev) => sel.click(ev, () => openPlayer(e.id)) },
+        h('div', { class: 'ep-img' }, img, h('div', { class: 'ep-play' }, icon('play')), pct ? h('div', { class: 'bar' }, h('div', { style: `width:${pct}%` })) : null),
         h('div', { class: 'ep-body' },
           h('div', { class: 'ep-head' },
             h('b', {}, e.episode != null ? `${e.episode}. ` : '', e.name, isNext ? h('span', { class: 'pill accent' }, e.position > 30 ? 'Verder kijken' : 'Volgende') : null),

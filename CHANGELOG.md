@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.6
+
+- De aflevering-pagina, de afbeelding daarop, het sporenkaartje en de info-knop zijn teruggedraaid: een aflevering aanklikken start weer direct. Het Logboek bij elke start blijft.
+
 ## 1.6.5
 
 - De aflevering-pagina toont de afbeelding van de aflevering zelf naast de titel en omschrijving, bovenop de wallpaper van de serie.
