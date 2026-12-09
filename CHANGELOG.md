@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.3
+
+- Een aflevering aanklikken opent eerst het infopaneel met bestandsgegevens, sporen en een Afspelen-knop. De speelknop op de thumbnail start direct. De aparte info-knop is vervallen; het kaartje met sporen verschijnt bij muis erboven op de hele regel.
+- Het Logboek meldt wanneer een ondertitel wordt ingebrand: titel, codec, apparaat en de ondertitelformaten die de app meldt.
+
 ## 1.6.2
 
 - Per aflevering een info-knop op de seriepagina. Met de muis erboven zie je direct de sporen van het bestand (video, audio, ondertitel met codec en of het tekst of beeld is). Klikken opent het volledige paneel met bestandsgegevens.

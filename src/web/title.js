@@ -361,14 +361,13 @@ export function episodesSection(r, data) {
       const img = h('img', { loading: 'lazy', alt: '', onerror: (ev) => ev.target.remove(), src: imgUrl(e.id, 'Primary', 400) });
       const q = e.range ? [e.range.h >= 2000 ? '4K' : e.range.h >= 1000 ? '1080p' : e.range.h >= 700 ? '720p' : '', /DOVI/.test(e.range.r || '') ? 'Dolby Vision' : /HDR|HLG/.test(e.range.r || '') ? 'HDR' : ''].filter(Boolean).join(' ') : '';
       const isNext = e.id === data.next;
-      return h('div', { class: `ep${e.played ? ' seen' : ''}${isNext ? ' next' : ''}`, 'data-id': e.id, onclick: (ev) => sel.click(ev, () => openPlayer(e.id)) },
-        h('div', { class: 'ep-img' }, img, h('div', { class: 'ep-play' }, icon('play')), pct ? h('div', { class: 'bar' }, h('div', { style: `width:${pct}%` })) : null),
+      return h('div', { class: `ep${e.played ? ' seen' : ''}${isNext ? ' next' : ''}`, 'data-id': e.id, onmouseenter: (ev) => showTip(ev.currentTarget, e.id), onmouseleave: hideTip, onclick: (ev) => sel.click(ev, () => { hideTip(); itemPanel(e.id); }) },
+        h('div', { class: 'ep-img' }, img, h('div', { class: 'ep-play', title: 'Afspelen', onclick: (ev) => { ev.stopPropagation(); hideTip(); openPlayer(e.id); } }, icon('play')), pct ? h('div', { class: 'bar' }, h('div', { style: `width:${pct}%` })) : null),
         h('div', { class: 'ep-body' },
           h('div', { class: 'ep-head' },
             h('b', {}, e.episode != null ? `${e.episode}. ` : '', e.name, isNext ? h('span', { class: 'pill accent' }, e.position > 30 ? 'Verder kijken' : 'Volgende') : null),
             h('span', { class: 'ep-meta' }, [e.seconds ? `${Math.round(e.seconds / 60)} min` : '', q, e.intro ? 'intro' : ''].filter(Boolean).join(' · '))),
           e.overview ? h('p', {}, e.overview) : null),
-        h('button', { class: 'ep-seen ep-info', 'aria-label': 'Bestandsgegevens en sporen', onmouseenter: (ev) => showTip(ev.currentTarget, e.id), onmouseleave: hideTip, onclick: (ev) => { ev.stopPropagation(); hideTip(); itemPanel(e.id); } }, icon('info')),
         h('button', { class: `ep-seen${e.played ? ' on' : ''}`, title: e.played ? 'Markeer als niet gezien' : 'Markeer als gezien', onclick: async (ev) => {
           ev.stopPropagation();
           await api(`/UserPlayedItems/${e.id}`, { method: e.played ? 'DELETE' : 'POST' });
