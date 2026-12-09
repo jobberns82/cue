@@ -131,6 +131,7 @@ export function toast(msg, ms = 3000) {
   const t = h('div', { class: 'toast', title: 'Klik om te sluiten', onclick: () => t.remove() }, msg);
   document.body.append(t);
   setTimeout(() => t.remove(), ms);
+  return t;
 }
 
 export function logout() {

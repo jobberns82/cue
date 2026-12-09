@@ -57,6 +57,7 @@ export async function openPlayer(id) {
   let seeking = false;
   let lastSent = 0;
   let nextId = null;
+  let failToast = null;
 
   const video = h('video', { playsinline: true, autoplay: true });
   const subBox = h('div', { class: 'pl-sub' });
@@ -198,13 +199,14 @@ export async function openPlayer(id) {
   video.addEventListener('ended', () => { if (nextId) { close(true); openPlayer(nextId); } else close(); });
   video.addEventListener('error', () => {
     const why = video.error ? ` (${video.error.message || 'fout ' + video.error.code})` : '';
-    // Lukt het bestand niet rechtstreeks, dan laat de server het omzetten voor de browser
-    if (mode === 'direct') {
-      mode = 'remux';
+    // Lukt het bestand niet rechtstreeks, dan laat de server het eerst anders verpakken en daarna omzetten voor de browser
+    if (mode === 'direct' || mode === 'remux') {
+      mode = mode === 'direct' ? 'remux' : 'transcode';
       return load(cur());
     }
-    toast(`Afspelen lukt niet${why}`, 20000);
+    failToast = toast(`Afspelen lukt niet${why}`, 20000);
   });
+  video.addEventListener('playing', () => { failToast?.remove(); failToast = null; });
   seekBar.addEventListener('input', () => { seeking = true; timeEl.textContent = `${fmtClock(Number(seekBar.value))} / ${fmtClock(total)}`; });
   seekBar.addEventListener('change', () => { seeking = false; seek(Number(seekBar.value)); });
   video.addEventListener('click', () => { menu.classList.add('hidden'); togglePlay(); });

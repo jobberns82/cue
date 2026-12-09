@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.7
+
+- Webspeler: lukt het afspelen niet met de verpakte stream (remux), dan schakelt hij automatisch over op omzetten, zoals hij al van direct naar remux deed. De foutmelding verdwijnt zodra de video wel speelt.
+
 ## 1.6.6
 
 - De aflevering-pagina, de afbeelding daarop, het sporenkaartje en de info-knop zijn teruggedraaid: een aflevering aanklikken start weer direct. Het Logboek bij elke start blijft.
