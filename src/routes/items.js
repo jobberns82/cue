@@ -6,11 +6,13 @@ import { itemDto, libraryDto, nameItemDto, findLibrary, posterOf } from '../dto.
 import { index as peopleIndex, namesOfIds } from '../people.js';
 import { allStreams, subtitleBuffer } from '../subs.js';
 import { route, send } from '../http.js';
+import { BOXSETS_VIEW, boxsets, boxsetById, boxsetsViewDto, boxsetDto, boxsetList } from '../collections.js';
 
 // ---------- Bibliotheken en items ----------
 
 const viewsList = (c) => {
   const Items = libraries.map(libraryDto);
+  if (boxsets().length) Items.push(boxsetsViewDto());
   send(c.res, 200, { Items, TotalRecordCount: Items.length, StartIndex: 0 });
 };
 route('GET', /^\/userviews$/, viewsList);
@@ -140,8 +142,20 @@ function listItems(user, q, extra = {}) {
   return { Items: rows.map((r) => itemDto(r, user.id, q.fields)), TotalRecordCount: total, StartIndex: start };
 }
 
-route('GET', /^\/items$/, (c) => send(c.res, 200, listItems(c.user, c.q)));
-route('GET', /^\/users\/[0-9a-f-]+\/items$/, (c) => send(c.res, 200, listItems(c.user, c.q)));
+// Collecties: de weergave "Collecties" en een BoxSet zijn zelf geen rijen in de database
+function listAny(user, q) {
+  const parent = normId(q.parentid);
+  const types = (q.includeitemtypes || '').split(',').filter(Boolean);
+  if (parent === BOXSETS_VIEW || (!parent && types.length && types.every((t) => t === 'BoxSet'))) return boxsetList(q);
+  const box = parent && boxsetById(parent);
+  if (box) {
+    const ids = box.movies.map((m) => `'${m.id}'`).join(',');
+    return listItems(user, { ...q, parentid: '', sortby: q.sortby || 'ProductionYear,SortName' }, { where: `i.id IN (${ids})` });
+  }
+  return listItems(user, q);
+}
+route('GET', /^\/items$/, (c) => send(c.res, 200, listAny(c.user, c.q)));
+route('GET', /^\/users\/[0-9a-f-]+\/items$/, (c) => send(c.res, 200, listAny(c.user, c.q)));
 
 const rootDto = () => ({
   Name: 'Media', ServerId: cfg.serverId, Id: md5('root'), Type: 'UserRootFolder', IsFolder: true, ParentId: '',
@@ -153,6 +167,9 @@ function getItem(c, id) {
   if (id === md5('root')) return send(c.res, 200, rootDto());
   const lib = findLibrary(id);
   if (lib) return send(c.res, 200, libraryDto(lib));
+  if (id === BOXSETS_VIEW) return send(c.res, 200, boxsetsViewDto());
+  const box = boxsetById(id);
+  if (box) return send(c.res, 200, boxsetDto(box));
   const row = itemById(id);
   if (!row) {
     const e = nameEntry(id);

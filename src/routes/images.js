@@ -8,6 +8,7 @@ import { cachedImage } from '../meta.js';
 import { route, send, MIME } from '../http.js';
 import { serveFile } from './playback.js';
 import { nameEntry } from './items.js';
+import { boxsetById, boxsetPoster } from '../collections.js';
 
 // ---------- Afbeeldingen ----------
 
@@ -41,7 +42,9 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
   let file = null;
   if (!row) {
     const lib = findLibrary(id);
-    if (lib && (type === 'primary' || type === 'thumb')) file = await libraryImage(lib);
+    const box = boxsetById(id);
+    if (box && (type === 'primary' || type === 'thumb')) file = boxsetPoster(box);
+    else if (lib && (type === 'primary' || type === 'thumb')) file = await libraryImage(lib);
     else {
       const e = nameEntry(id);
       if (e?.entry.photo && type === 'primary') return personImage(c, e.entry.photo);

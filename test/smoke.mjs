@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cue-test-'));
 const media = path.join(root, 'media');
@@ -433,6 +434,29 @@ try {
   assert.equal(show.Overview, 'Een testserie.');
   assert.ok(show.ImageTags.Primary);
   ok('metadata en poster zichtbaar in de Jellyfin-API');
+
+  // collecties (BoxSets): films met dezelfde TMDB-collectie, afgeleid uit de films zelf
+  assert.equal((await json('/UserViews')).Items.some((v) => v.CollectionType === 'boxsets'), false);
+  const tdb = new DatabaseSync(path.join(data, 'cue.db'));
+  const saved = tdb.prepare("SELECT id, extra FROM items WHERE type = 'Movie'").all();
+  for (const r of saved) tdb.prepare('UPDATE items SET extra = ? WHERE id = ?').run(JSON.stringify({ ...JSON.parse(r.extra || '{}'), collection: { id: 555, name: 'Test Collectie' } }), r.id);
+  const viewsNow = (await json('/UserViews')).Items;
+  const boxView = viewsNow.find((v) => v.CollectionType === 'boxsets');
+  assert.ok(boxView);
+  const boxes = await json(`/Items?ParentId=${boxView.Id}`);
+  assert.equal(boxes.TotalRecordCount, 1);
+  assert.equal(boxes.Items[0].Type, 'BoxSet');
+  assert.equal(boxes.Items[0].ChildCount, saved.length);
+  assert.equal((await json('/Items?IncludeItemTypes=BoxSet&Recursive=true')).TotalRecordCount, 1);
+  const kids = await json(`/Items?ParentId=${boxes.Items[0].Id}`);
+  assert.equal(kids.TotalRecordCount, saved.length);
+  assert.ok(kids.Items.every((i) => i.Type === 'Movie'));
+  assert.equal((await json(`/Items/${boxes.Items[0].Id}`)).Name, 'Test Collectie');
+  assert.equal((await api(`/Items/${boxes.Items[0].Id}/Images/Primary`)).status, 200);
+  for (const r of saved) tdb.prepare('UPDATE items SET extra = ? WHERE id = ?').run(r.extra, r.id);
+  tdb.close();
+  assert.equal((await json('/UserViews')).Items.some((v) => v.CollectionType === 'boxsets'), false);
+  ok('collecties: eigen weergave, BoxSets met films, poster, verdwijnt zonder reeks');
 
   const before = tmdbCalls.length;
   await api('/cue/api/scan', { method: 'POST' });

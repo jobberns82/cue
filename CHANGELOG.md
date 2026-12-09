@@ -9,6 +9,7 @@ Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, e
 - Inlogvenster staat optisch gecentreerd, met ronde hoeken en een zachte schaduw
 - Pijltjes links en rechts bij rijen die zijdelings scrollen (Start, acteurs, reeks)
 - Titels zonder poster tonen een rustig filmicoon in plaats van een lege tegel
+- Collecties zoals in Jellyfin: films uit dezelfde TMDB-reeks (minimaal twee) vormen een BoxSet in een eigen weergave "Collecties" voor apps. Er wordt niets extra opgeslagen; de groepen volgen uit de films zelf
 - Wachtwoord wijzigen in Instellingen (huidig wachtwoord vereist, minimaal 8 tekens, andere apparaten worden afgemeld)
 
 ## 1.4.0
