@@ -604,3 +604,4 @@ tr.picked td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .tip-row span { color: var(--muted); }
 .tip-row b { font-weight: 500; overflow-wrap: anywhere; }
 @media (hover: none) { .tip { display: none; } }
+.dv-ep { margin: 6px 0 6px; font-size: 1.25rem; font-weight: 600; }
