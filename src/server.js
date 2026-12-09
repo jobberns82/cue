@@ -3,7 +3,7 @@ import http from 'node:http';
 import { cfg } from './config.js';
 import { db, ensureAdmin, getSetting } from './db.js';
 import { libraries, seedLibraries, startScheduler } from './scanner.js';
-import { registerAdmin } from './admin.js';
+import './admin.js';
 import { registerPlay } from './play.js';
 import { registerTranscode } from './transcode.js';
 import { route, send, handle } from './http.js';
@@ -21,7 +21,6 @@ seedLibraries();
 cfg.serverName = getSetting('serverName', cfg.serverName);
 cfg.scanMinutes = Number(getSetting('scanMinutes', cfg.scanMinutes));
 
-registerAdmin({ route, send });
 registerPlay({ route, send });
 registerTranscode({ route, send });
 
