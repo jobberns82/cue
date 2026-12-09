@@ -6,7 +6,7 @@ Hij draait zonder externe pakketten (alleen Node 22 en ffmpeg) en is bedoeld voo
 
 ## Wat het doet
 
-- Inloggen met gebruikersnaam en wachtwoord, meerdere gebruikers met eigen kijkvoortgang
+- Inloggen met gebruikersnaam en wachtwoord (één beheerder), met kijkvoortgang en favorieten
 - Bibliotheken met films en series, gescand uit je mappen, met seizoenen en afleveringen
 - Technische gegevens via ffprobe (duur, video, audio, ondertitels, HDR en Dolby Vision)
 - Informatie van TMDB in het Nederlands: titel, omschrijving, acteurs, genres, beoordeling, poster, wallpaper en logo. Per bibliotheek aan of uit, met een eigen titelvoorkeur
@@ -72,4 +72,4 @@ Een bestand krijgt zijn id van het pad. Hernoem of verplaats je een bestand, dan
 
 ## Beheerscherm
 
-Open `http://<ip van je server>:7097` in je browser en log in als beheerder. Links staat alles: overzicht, bibliotheken, gebruikers, instellingen en logboek. Bibliotheken maak je daar zelf aan door mappen te kiezen. `LIBRARIES` wordt alleen bij de allereerste start gebruikt.
+Open `http://<ip van je server>:7097` in je browser en log in als beheerder. Links staat alles: overzicht, bibliotheken, taken, instellingen en logboek. Bibliotheken maak je daar zelf aan door mappen te kiezen. `LIBRARIES` wordt alleen bij de allereerste start gebruikt.
