@@ -675,6 +675,46 @@ try {
   assert.equal((await api('/System/Info/Public')).status, 200);
   ok('HLS-segment van een gestopte sessie geeft 404 en de server blijft werken');
 
+  // hernoemde en verplaatste bestanden houden hun kijkgegevens, ook als de serie-map een andere naam krijgt
+  const rescan = async () => {
+    const t0 = Date.now();
+    assert.equal((await api('/cue/api/scan', { method: 'POST' })).status, 200);
+    for (let i = 0; i < 150; i++) {
+      const sc = (await json('/cue/api/status')).scan;
+      if (!sc.running && sc.finishedAt >= t0) return;
+      await sleep(200);
+    }
+    assert.fail('scan klaar');
+  };
+  const movieNamed = async (term) => (await json(`/Items?IncludeItemTypes=Movie&Recursive=true&SearchTerm=${term}`)).Items[0];
+  const oldMovie = await movieNamed('another');
+  await api(`/UserPlayedItems/${oldMovie.Id}`, { method: 'POST' });
+  fs.renameSync(path.join(media, 'films', 'Another.Movie.2018.1080p.BluRay.x264.mkv'), path.join(media, 'films', 'Another Movie (2018).mkv'));
+  await rescan();
+  const newMovie = await movieNamed('another');
+  assert.notEqual(newMovie.Id, oldMovie.Id);
+  assert.equal(newMovie.UserData.Played, true);
+  ok('hernoemd bestand houdt zijn kijkstatus');
+
+  // de testafleveringen zijn identiek; één krijgt extra bytes zodat grootte en duur elk bestand eenduidig maken (bij echte bestanden is dat vanzelf zo)
+  fs.appendFileSync(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S01E02 - Tweede.mp4'), Buffer.alloc(64));
+  await rescan();
+  const oldShow = (await json('/Items?IncludeItemTypes=Series&Recursive=true')).Items.find((x) => x.Name === 'Test Show');
+  await api(`/UserFavoriteItems/${oldShow.Id}`, { method: 'POST' });
+  const firstEp = (await json(`/Shows/${oldShow.Id}/Episodes`)).Items[0];
+  await api(`/UserPlayedItems/${firstEp.Id}`, { method: 'POST' });
+  const oldEps = (await json(`/Shows/${oldShow.Id}/Episodes`)).Items;
+  assert.ok(oldEps.some((e) => e.UserData.Played), 'er is een bekeken aflevering');
+  fs.renameSync(path.join(media, 'series', 'Test Show (2019)'), path.join(media, 'series', 'Test Show Nieuw (2019)'));
+  await rescan();
+  const newShow = (await json('/Items?IncludeItemTypes=Series&Recursive=true')).Items.find((x) => x.Id !== oldShow.Id && /Test Show/.test(x.Name));
+  assert.ok(newShow, 'de serie bestaat onder de nieuwe naam');
+  assert.equal(newShow.UserData.IsFavorite, true);
+  const newEps = (await json(`/Shows/${newShow.Id}/Episodes`)).Items;
+  assert.equal(newEps.length, oldEps.length);
+  assert.deepEqual(newEps.map((e) => e.UserData.Played), oldEps.map((e) => e.UserData.Played));
+  ok('hernoemde serie-map houdt favoriet en gekeken afleveringen');
+
   console.log(`\n${passed} controles geslaagd`);
 } catch (e) {
   console.error('\nMISLUKT:', e.message);

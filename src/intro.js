@@ -3,12 +3,19 @@
 import { execFile, spawn } from 'node:child_process';
 import { db } from './db.js';
 import { afterScan } from './scanner.js';
+import { onRename } from './renames.js';
 import { getSetting } from './db.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS segments (
   item_id TEXT, kind TEXT, start_s REAL, end_s REAL, source TEXT, PRIMARY KEY (item_id, kind)
 );
 CREATE TABLE IF NOT EXISTS intro_done (item_id TEXT PRIMARY KEY, at INTEGER)`);
+
+// Een hernoemd bestand houdt zijn intro
+onRename((from, to) => {
+  db.prepare('UPDATE OR IGNORE segments SET item_id = ? WHERE item_id = ?').run(to, from);
+  db.prepare('UPDATE OR IGNORE intro_done SET item_id = ? WHERE item_id = ?').run(to, from);
+});
 
 export const introState = { running: false, done: 0, total: 0, found: 0, finishedAt: null, startedAt: null };
 

@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.7.0
+
+- Een hernoemd of verplaatst bestand (of een hernoemde serie-map, bijvoorbeeld door Medit) houdt zijn kijkstatus, afspeelpositie, favoriet, eigen afbeeldingen, gekozen TMDB-match en intro. Daarvoor kreeg zo'n bestand een nieuw id en verdween alles. CUE koppelt na een scan een verdwenen bestand aan een nieuw bestand met dezelfde grootte en speelduur, ook tussen bibliotheken, en alleen als die koppeling eenduidig is. Een serie en seizoen volgen hun afleveringen.
+
 ## 1.6.13
 
 - Lijsten met series en seizoenen zijn veel sneller: de aantallen afleveringen (gezien en totaal) en de opzoekingen van serie en seizoen worden per lijst één keer opgehaald in plaats van per item. Bij 200 series ging een lijst van 0,43 naar 0,02 seconden, bij 600 seizoenen van 0,9 naar 0,02. De uitvoer is byte voor byte gelijk gebleven.

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { cfg, md5, TICKS } from './config.js';
 import { db } from './db.js';
+import { carryOver } from './renames.js';
 
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
 const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -269,6 +270,7 @@ export async function scanAll() {
   const stats = { added: 0, updated: 0, removed: 0 };
   try {
     const runId = started;
+    const cleanable = []; // bibliotheken waarvan de verdwenen items na de scan worden verwijderd
     for (const lib of [...libraries]) {
       scanState.library = lib.name;
       let reachable = 0;
@@ -288,7 +290,13 @@ export async function scanAll() {
         console.warn(`[scan] ${lib.name}: ${unreadable} map(pen) niet leesbaar, er wordt niets verwijderd`);
         continue;
       }
-      const res = db.prepare('DELETE FROM items WHERE library_id = ? AND seen <> ?').run(lib.id, runId);
+      cleanable.push(lib.id);
+    }
+    // Hernoemde en verplaatste bestanden nemen hun gegevens mee, ook tussen bibliotheken, voordat het oude item verdwijnt
+    const carried = carryOver(runId, started, cleanable);
+    if (carried) console.log(`[scan] ${carried} hernoemde of verplaatste bestanden hebben hun kijkgegevens en keuzes behouden`);
+    for (const id of cleanable) {
+      const res = db.prepare('DELETE FROM items WHERE library_id = ? AND seen <> ?').run(id, runId);
       stats.removed += Number(res.changes);
     }
     console.log(`[scan] klaar in ${((Date.now() - started) / 1000).toFixed(1)}s, ${stats.added} nieuw, ${stats.removed} verwijderd`);
