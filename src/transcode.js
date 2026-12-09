@@ -72,6 +72,13 @@ function codecProfilesFit(profile, type, stream, codecKey) {
     .every((p) => (p.Conditions || []).every((cond) => conditionHolds(cond, stream)));
 }
 
+// Beeldondertitels in het bestand kan een app zelf tonen als zijn apparaatprofiel ze met Method Embed noemt
+const BITMAP_FORMAT = { hdmv_pgs_subtitle: 'pgssub', pgssub: 'pgssub', pgs: 'pgssub', dvd_subtitle: 'dvdsub', dvdsub: 'dvdsub', vobsub: 'dvdsub', dvb_subtitle: 'dvbsub', dvbsub: 'dvbsub' };
+function clientShowsBitmap(profile, stream) {
+  const format = BITMAP_FORMAT[String(stream.Codec || '').toLowerCase()];
+  return !!format && (profile?.SubtitleProfiles || []).some((p) => p.Method === 'Embed' && BITMAP_FORMAT[String(p.Format || '').toLowerCase()] === format);
+}
+
 // Moet dit bestand omgezet worden voor deze app?
 export function needsTranscode(row, req) {
   if (req.EnableTranscoding === false) return false;
@@ -96,9 +103,14 @@ export function playbackSource(row, c) {
   const playSession = crypto.randomBytes(8).toString('hex');
   const src = mediaSource(row);
   const subIdx = req.SubtitleStreamIndex ?? req.subtitlestreamindex;
-  // Een gekozen beeldondertitel moet in de video worden gebrand, dus dan altijd omzetten
-  const burnSub = src.MediaStreams.some((s) => s.Type === 'Subtitle' && !s.IsExternal && !isTextSub(s) && String(s.Index) === String(subIdx));
-  if (!burnSub && !needsTranscode(row, ask)) return { src, playSession };
+  // Een gekozen beeldondertitel moet in de video worden gebrand, tenzij de app hem zelf kan tonen (SubtitleProfiles) en het bestand direct kan worden afgespeeld
+  const bitmap = src.MediaStreams.find((s) => s.Type === 'Subtitle' && !s.IsExternal && !isTextSub(s) && String(s.Index) === String(subIdx));
+  const shownByApp = !!bitmap && clientShowsBitmap(ask.DeviceProfile, bitmap);
+  const burnSub = !!bitmap && !(shownByApp && !needsTranscode(row, ask));
+  if (!burnSub && !needsTranscode(row, ask)) {
+    if (!shownByApp) return { src, playSession };
+    return { src: { ...src, MediaStreams: src.MediaStreams.map((s) => (s === bitmap ? { ...s, DeliveryMethod: 'Embed' } : s)) }, playSession };
+  }
   const audioIdx = req.AudioStreamIndex ?? req.audiostreamindex;
   const params = new URLSearchParams({
     MediaSourceId: row.id, DeviceId: c.info.deviceid || '', PlaySessionId: playSession, api_key: c.info.token,

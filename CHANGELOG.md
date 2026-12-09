@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.1
+
+- Een beeldondertitel (PGS, VobSub) wordt niet meer ingebrand als de app hem zelf kan tonen. CUE leest nu de SubtitleProfiles uit het apparaatprofiel van de app, zoals Jellyfin. Apps die het niet aankunnen krijgen hem nog steeds ingebrand
+
 ## 1.6.0
 
 - Voorkeur voor audio en ondertitels in Instellingen, zoals Jellyfin: audiotaal, ondertiteltaal en ondertitelmodus (standaard, slim, alleen geforceerd, altijd, uit). Is er geen passend spoor, dan geldt het standaardspoor van het bestand. De voorkeur geldt in de webspeler en wordt ook aan apps doorgegeven (standaardspoor en gebruikersinstellingen)

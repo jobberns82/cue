@@ -604,6 +604,13 @@ try {
   assert.ok(whiteAt(appFile) > 200, 'ook bij apps staat de ondertitel in het beeld');
   ok('beeldondertitel wordt ingebrand (apps)');
 
+  // een app die de beeldondertitel zelf kan tonen (SubtitleProfiles, Method Embed) krijgt hem niet ingebrand
+  const bmNative = (await json(`/Items/${bm.Id}/PlaybackInfo?SubtitleStreamIndex=${bmSub.Index}`, { method: 'POST', body: { DeviceProfile: { DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv', VideoCodec: 'h264' }], SubtitleProfiles: [{ Format: 'dvdsub', Method: 'Embed' }] } } })).MediaSources[0];
+  assert.equal(bmNative.SupportsDirectPlay, true);
+  assert.equal(bmNative.TranscodingUrl, undefined);
+  assert.equal(bmNative.MediaStreams.find((x) => x.Index === bmSub.Index).DeliveryMethod, 'Embed');
+  ok('beeldondertitel niet ingebrand als de app hem zelf kan tonen');
+
   // voorkeur voor audio en ondertitels (zoals Jellyfin)
   const langDir = path.join(media, 'talen');
   fs.mkdirSync(langDir, { recursive: true });
