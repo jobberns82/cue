@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.8
+
+- Webspeler: de controle of het apparaat HEVC kan afspelen kijkt nu naar het profiel en niveau van het bestand zelf (bijvoorbeeld Main 10 op 4K) in plaats van één vast profiel. Kan het apparaat dat niet, dan zet de server meteen om, zonder eerst een mislukte poging.
+
 ## 1.6.7
 
 - Webspeler: lukt het afspelen niet met de verpakte stream (remux), dan schakelt hij automatisch over op omzetten, zoals hij al van direct naar remux deed. De foutmelding verdwijnt zodra de video wel speelt.

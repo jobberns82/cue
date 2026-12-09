@@ -45,7 +45,9 @@ export async function openPlayer(id) {
   const subs = (r.streams || []).filter((s) => s.Type === 'Subtitle');
   const vs = (r.streams || []).find((s) => s.Type === 'Video');
   const tok = encodeURIComponent(state.token);
-  const hevcOk = !!document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L120.B0"');
+  // Kan dit apparaat dit HEVC-profiel en niveau (bijvoorbeeld Main 10 op 4K) afspelen? Dat staat niet vast per apparaat maar per bestand.
+  const hevcCodec = vs?.Codec === 'hevc' && vs.Profile && vs.Level ? `hvc1.${/10/.test(vs.Profile) ? '2.4' : '1.6'}.L${vs.Level}.B0` : 'hvc1.1.6.L120.B0';
+  const hevcOk = !!document.createElement('video').canPlayType(`video/mp4; codecs="${hevcCodec}"`);
   const direct = /mp4|mov|m4v|webm/i.test(r.container || '') && (vs?.Codec === 'h264' || (vs?.Codec === 'hevc' && hevcOk)) && audio.every((a) => ['aac', 'mp3', 'opus', 'alac'].includes(a.Codec));
   let mode = direct ? 'direct' : 'remux';
   let aIdx = Math.max(0, r.defaults?.audio ?? 0);
