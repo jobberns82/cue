@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.3.2
+
+- Beeldondertitels (PGS, VobSub) worden zoals bij Jellyfin in de video gebrand als je ze kiest; de film wordt dan omgezet op de processor
+
 ## 1.3.1
 
 - Ondertitels in het videobestand worden weer getoond en meegegeven. Ze worden alleen uitgepakt op het moment dat je een ondertitel kiest, niet meer bij het starten van een film

@@ -43,12 +43,15 @@ const GPU_DECODE = new Set(['h264', 'hevc']);
 
 // De video wordt gekopieerd als de browser hem kan afspelen (H.264, of HEVC als de browser dat meldt), anders omgezet naar H.264.
 // vod = { time, number }: HLS in vaste stukken van `time` seconden vanaf stuk `number`, voor de lijst van /Videos/{id}/main.m3u8
-export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false, hevc = false, useGpu = gpu.ok, vod = null, maxrate = 0 } = {}) {
+export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false, hevc = false, useGpu = gpu.ok, vod = null, maxrate = 0, burn = -1 } = {}) {
   const streams = itemStreams(row);
   const v = streams.find((s) => s.Type === 'Video');
   const auds = streams.filter((s) => s.Type === 'Audio');
   const a = auds[audio] || auds[0];
-  const copy = mode !== 'transcode' && v && (v.Codec === 'h264' || (v.Codec === 'hevc' && hevc));
+  // Beeldondertitels (PGS, VobSub) worden in de video gebrand: dat kan alleen met omzetten op de processor
+  const burning = burn >= 0;
+  if (burning) useGpu = false;
+  const copy = !burning && mode !== 'transcode' && v && (v.Codec === 'h264' || (v.Codec === 'hevc' && hevc));
   const hdr = !!(v && v.VideoRangeType && v.VideoRangeType !== 'SDR');
   const gpuDecode = useGpu && !copy && v && GPU_DECODE.has(v.Codec);
   const args = ['-v', 'error', '-nostdin'];
@@ -57,7 +60,9 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   args.push('-analyzeduration', '3000000', '-probesize', '10000000');
   if (start > 0) args.push('-ss', String(start), ...(vod ? ['-copyts'] : []));
   if (useGpu && !copy) args.push(...(gpuDecode ? ['-hwaccel', 'vaapi', '-hwaccel_device', GPU, '-hwaccel_output_format', 'vaapi'] : ['-vaapi_device', GPU]));
-  args.push('-i', row.path, '-map', '0:V:0');
+  args.push('-i', row.path);
+  if (burning) args.push('-filter_complex', `[0:V:0][0:s:${burn}]overlay=eof_action=pass[burned]`, '-map', '[burned]');
+  else args.push('-map', '0:V:0');
   if (a) args.push('-map', `0:a:${Math.max(0, auds.indexOf(a))}`);
   args.push('-sn', '-dn');
   if (copy) {

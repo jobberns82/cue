@@ -94,19 +94,23 @@ export function playbackSource(row, c) {
   };
   const playSession = crypto.randomBytes(8).toString('hex');
   const src = mediaSource(row);
-  if (!needsTranscode(row, ask)) return { src, playSession };
+  const subIdx = req.SubtitleStreamIndex ?? req.subtitlestreamindex;
+  // Een gekozen beeldondertitel moet in de video worden gebrand, dus dan altijd omzetten
+  const burnSub = src.MediaStreams.some((s) => s.Type === 'Subtitle' && !s.IsExternal && !isTextSub(s) && String(s.Index) === String(subIdx));
+  if (!burnSub && !needsTranscode(row, ask)) return { src, playSession };
   const audioIdx = req.AudioStreamIndex ?? req.audiostreamindex;
   const params = new URLSearchParams({
     MediaSourceId: row.id, DeviceId: c.info.deviceid || '', PlaySessionId: playSession, api_key: c.info.token,
     VideoCodec: 'h264', AudioCodec: 'aac', SegmentContainer: 'mp4', TranscodingMaxAudioChannels: '2',
   });
   if (audioIdx !== undefined && audioIdx !== null && audioIdx !== '') params.set('AudioStreamIndex', String(audioIdx));
+  if (subIdx !== undefined && subIdx !== null && subIdx !== '' && Number(subIdx) >= 0) params.set('SubtitleStreamIndex', String(subIdx));
   if (ask.MaxStreamingBitrate) params.set('MaxStreamingBitrate', String(ask.MaxStreamingBitrate));
   // Tekstondertitels gaan los mee als bestand
   const MediaStreams = src.MediaStreams.map((s) =>
     s.Type === 'Subtitle' && !s.IsExternal && isTextSub(s)
       ? { ...s, IsTextSubtitleStream: true, SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: `/Videos/${row.id}/${row.id}/Subtitles/${s.Index}/0/Stream.vtt` }
-      : s,
+      : s.Type === 'Subtitle' && String(s.Index) === String(subIdx) && !isTextSub(s) ? { ...s, DeliveryMethod: 'Encode' } : s,
   );
   return {
     playSession,
@@ -148,7 +152,7 @@ function start(ss, n) {
   killProc(ss.ff);
   for (const f of fs.readdirSync(ss.dir)) if (/^seg\d+\.m4s/.test(f)) fs.rmSync(path.join(ss.dir, f), { force: true });
   const run = (useGpu) => {
-    const args = buildArgs(ss.row, { mode: 'transcode', hls: true, start: n * SEG, audio: ss.audio, vod: { time: SEG, number: n }, maxrate: ss.maxrate, useGpu });
+    const args = buildArgs(ss.row, { mode: 'transcode', hls: true, start: n * SEG, audio: ss.audio, vod: { time: SEG, number: n }, maxrate: ss.maxrate, useGpu, burn: ss.burn });
     const ff = spawn('ffmpeg', args, { cwd: ss.dir, stdio: ['ignore', 'ignore', 'pipe'] });
     let err = '';
     ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
@@ -178,15 +182,18 @@ function start(ss, n) {
 }
 
 function session(row, q) {
-  const key = `${row.id}:${q.playsessionid || q.deviceid || 'x'}:${q.audiostreamindex ?? ''}`;
+  const key = `${row.id}:${q.playsessionid || q.deviceid || 'x'}:${q.audiostreamindex ?? ''}:${q.subtitlestreamindex ?? ''}`;
   let ss = sessions.get(key);
   if (!ss) {
     const streams = row.streams ? JSON.parse(row.streams) : [];
     const auds = streams.filter((s) => s.Type === 'Audio');
     const ordinal = q.audiostreamindex !== undefined ? auds.findIndex((s) => String(s.Index) === String(q.audiostreamindex)) : -1;
+    // Gekozen beeldondertitel: het nummer onder de ondertitels in het bestand, zoals ffmpeg ze telt
+    const subs = streams.filter((s) => s.Type === 'Subtitle' && !s.IsExternal);
+    const burn = q.subtitlestreamindex !== undefined ? subs.findIndex((s) => String(s.Index) === String(q.subtitlestreamindex) && !isTextSub(s)) : -1;
     const dir = path.join(ROOT, crypto.randomBytes(8).toString('hex'));
     fs.mkdirSync(dir, { recursive: true });
-    ss = { key, row, dir, audio: Math.max(0, ordinal), maxrate: Number(q.maxstreamingbitrate || 0) > 1_000_000 ? Math.round(Number(q.maxstreamingbitrate) * 0.9) : 0, ff: null, running: false, paused: false, seen: Date.now(), first: 0 };
+    ss = { key, row, dir, burn, audio: Math.max(0, ordinal), maxrate: Number(q.maxstreamingbitrate || 0) > 1_000_000 ? Math.round(Number(q.maxstreamingbitrate) * 0.9) : 0, ff: null, running: false, paused: false, seen: Date.now(), first: 0 };
     ss.stop = () => stop(ss);
     track(ss);
     sessions.set(key, ss);
