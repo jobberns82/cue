@@ -216,5 +216,5 @@ export function introCounts() {
 }
 
 scanHooks.push(() => {
-  if (getSetting('introAuto', '1') === '1') detectIntros().catch((e) => console.error('[intro]', e));
+  if (getSetting('introAuto', '1') === '1') return detectIntros().catch((e) => console.error('[intro]', e));
 });

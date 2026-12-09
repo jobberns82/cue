@@ -696,24 +696,6 @@ route('GET', /^\/videos\/([0-9a-f-]+)\/trickplay\/\d+\/(\d+)\.jpg$/, (c) => {
 
 // ---------- Afbeeldingen ----------
 
-const frameJobs = new Map();
-function generateFrame(row) {
-  const out = path.join(cfg.dataDir, 'cache', `${row.id}.jpg`);
-  if (fs.existsSync(out)) return Promise.resolve(out);
-  if (frameJobs.has(row.id)) return frameJobs.get(row.id);
-  const seconds = Math.max(1, Math.min(90, Math.floor((row.runtime_ticks || 0) / TICKS * 0.1)));
-  const job = new Promise((resolve) => {
-    execFile(
-      'ffmpeg',
-      ['-y', '-v', 'error', '-ss', String(seconds), '-i', row.path, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', out],
-      { timeout: 60_000 },
-      (err) => resolve(err || !fs.existsSync(out) ? null : out),
-    );
-  }).finally(() => frameJobs.delete(row.id));
-  frameJobs.set(row.id, job);
-  return job;
-}
-
 // Foto van een acteur: eenmalig bij TMDB opgehaald en bewaard
 async function personImage(c, photo) {
   const file = path.join(cfg.dataDir, 'cache', `p-${md5(photo)}.jpg`);
@@ -731,7 +713,6 @@ async function personImage(c, photo) {
 }
 
 // Beeld van een aflevering voor apps: het eigen beeld van TMDB, anders de achtergrond of poster van de serie.
-// Een momentopname uit de film blijft alleen over als er helemaal geen beeld is, want die is vaak donker of onhandig.
 async function episodeImage(row) {
   const still = episodeStill(row);
   const file = still && (await cachedImage('w780', still));
@@ -758,11 +739,9 @@ route('GET', /^\/items\/([0-9a-f-]+)\/images\/(\w+)(?:\/\d+)?$/, async (c) => {
       file = sr && posterOf(sr);
     }
     if (!file && row.type === 'Episode') file = await episodeImage(row);
-    if (!file && (row.type === 'Movie' || row.type === 'Episode')) file = await generateFrame(row);
   } else if (type === 'thumb') {
     // Liggend beeld voor tegels: een aflevering toont haar eigen beeld, een film of serie zijn achtergrond (anders de poster)
     file = row.type === 'Episode' ? posterOf(row) || (await episodeImage(row)) : backdropOf(row) || posterOf(row);
-    if (!file && (row.type === 'Movie' || row.type === 'Episode')) file = await generateFrame(row);
   } else if (type === 'backdrop' || type === 'art') {
     file = backdropOf(row);
   } else if (type === 'logo') {

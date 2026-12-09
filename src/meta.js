@@ -314,5 +314,6 @@ export async function refreshEpisodes({ force = false, only = null } = {}) {
 
 // Na elke scan nieuwe titels aanvullen
 scanHooks.push(() => {
-  if (getKey()) refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
+  if (!getKey()) return;
+  return refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
 });

@@ -167,7 +167,7 @@ export function itemDto(item, userId, fields = '') {
   }
   if (item.rating) base.CommunityRating = Math.round(item.rating * 10) / 10;
   if (item.tmdb_id) base.ProviderIds = { Tmdb: String(item.tmdb_id) };
-  const tag = md5('img' + item.id + (posterOf(item) || episodeStill(item) || (item.type === 'Episode' && seriesArt(item)) || 'gen'));
+  const tag = md5('img' + item.id + (posterOf(item) || episodeStill(item) || (item.type === 'Episode' && seriesArt(item)) || ''));
 
   if (item.type === 'Movie' || item.type === 'Episode') {
     const src = mediaSource(item);
@@ -179,7 +179,7 @@ export function itemDto(item, userId, fields = '') {
       Container: item.container,
       RunTimeTicks: item.runtime_ticks || undefined,
       Path: item.path,
-      ImageTags: { Primary: tag },
+      ImageTags: posterOf(item) || (item.type === 'Episode' && (episodeStill(item) || seriesArt(item))) ? { Primary: tag } : {},
       MediaSources: [src],
       Trickplay: trickplayOf(item.id),
       MediaStreams: src.MediaStreams,

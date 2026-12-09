@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.2.3
+
+- Een film zonder poster krijgt geen beeld meer uit de film zelf, zoals bij Jellyfin: een lege tegel tot de poster er is. Eerder startte elke tegel een eigen ffmpeg, waardoor de schijf vol zat en het scannen stilviel
+- Na een scan lopen info ophalen, voorvertoningen en intro's één voor één in plaats van tegelijk
+
 ## 1.2.2
 
 - Scannen: bestanden worden vier tegelijk uitgelezen in plaats van één voor één, zodat de schijf minder stilstaat. Het eerste scannen van een grote bibliotheek gaat daardoor een stuk sneller

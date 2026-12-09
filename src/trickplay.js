@@ -126,5 +126,5 @@ export function trickplaySheet(itemId, index) {
 }
 
 scanHooks.push(() => {
-  if (getSetting('introAuto', '1') === '1') buildTrickplay().catch((e) => console.error('[trickplay]', e));
+  if (getSetting('introAuto', '1') === '1') return buildTrickplay().catch((e) => console.error('[trickplay]', e));
 });

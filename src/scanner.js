@@ -266,9 +266,12 @@ export async function scanAll() {
     scanState.finishedAt = Date.now();
     scanState.stats = stats;
     scanState.library = null;
-    for (const hook of scanHooks) {
-      try { hook(); } catch (e) { console.error('[scan] hook', e); }
-    }
+    // Taken na een scan (info ophalen, voorvertoningen, intro's) één voor één, zodat ze de schijf niet samen belasten
+    (async () => {
+      for (const hook of scanHooks) {
+        try { await hook(); } catch (e) { console.error('[scan] hook', e); }
+      }
+    })();
     if (pending) {
       pending = false;
       setImmediate(() => scanAll().catch((e) => console.error('[scan] fout', e)));
