@@ -158,15 +158,12 @@ try {
   assert.equal(eps.Items[0].ParentIndexNumber, 1);
   ok('seizoenen en afleveringen');
 
-  // Beeld van een aflevering voor apps: altijd een afbeelding, ook zonder eigen beeld
+  // Zonder beeld claimt een aflevering geen afbeelding en geeft de server 404, zoals Jellyfin: de app toont een lege tegel
   {
-    assert.ok(eps.Items[0].ImageTags.Primary);
-    const show = await json(`/Items/${showId}`);
-    if (show.ImageTags.Primary) assert.equal(eps.Items[0].SeriesPrimaryImageTag, show.ImageTags.Primary);
+    assert.deepEqual(eps.Items[0].ImageTags, {});
     const r = await fetch(`${base}/Items/${eps.Items[0].Id}/Images/Primary`);
-    assert.equal(r.status, 200);
-    assert.match(r.headers.get('content-type'), /^image\//);
-    ok('afbeelding van een aflevering');
+    assert.equal(r.status, 404);
+    ok('aflevering zonder beeld: geen afbeelding, 404');
   }
 
   const film = movies.Items.find((m) => m.Name === 'Test Film');
@@ -192,9 +189,9 @@ try {
   ok('afspelen met Range (200, 206, laatste bytes)');
 
   const img = await fetch(`${base}/Items/${film.Id}/Images/Primary`);
-  assert.equal(img.status, 200);
-  assert.equal(img.headers.get('content-type'), 'image/jpeg');
-  ok('afbeelding (gegenereerd uit video)');
+  assert.equal(img.status, 404);
+  assert.deepEqual((await json(`/Items/${film.Id}`)).ImageTags, {});
+  ok('film zonder poster: geen afbeelding, 404');
 
   // voortgang
   await api('/Sessions/Playing/Progress', { method: 'POST', body: { ItemId: film.Id, PositionTicks: 10_000_000 } });
