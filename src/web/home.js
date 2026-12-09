@@ -1,5 +1,5 @@
 // Pagina: Start
-import { api, emptyState, h, icon, imgUrl, pageHead } from './core.js';
+import { api, emptyState, h, icon, imgUrl, pageHead, rail } from './core.js';
 import { libraryDialog } from './libraries.js';
 import { editButton } from './library.js';
 import { showTitle } from './title.js';
@@ -34,7 +34,7 @@ export async function pageHome() {
   } else {
     content.append(h('div', { class: 'card' }, emptyState('Nog geen bibliotheken. Voeg er een toe om te beginnen.')));
   }
-  content.append(...d.rows.map((r) => h('section', { class: 'homerow' }, h('h2', {}, r.title), h('div', { class: 'dv-strip' }, r.items.map((i) => homeCard(i, !!r.wide))))));
+  content.append(...d.rows.map((r) => h('section', { class: 'homerow' }, h('h2', {}, r.title), rail(h('div', { class: 'dv-strip' }, r.items.map((i) => homeCard(i, !!r.wide)))))));
   wrap.append(content);
   return wrap;
 }

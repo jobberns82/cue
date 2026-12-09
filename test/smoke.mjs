@@ -380,6 +380,18 @@ try {
   assert.equal((await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'admin', Pw: 'fout' } })).status, 401);
   ok('inloggen met verkeerd wachtwoord wordt geweigerd');
 
+  // wachtwoord wijzigen
+  const pw = (current, next) => api('/cue/api/password', { method: 'POST', body: { current, next } });
+  assert.equal((await pw('fout', 'nieuwgeheim1')).status, 400);
+  assert.equal((await pw('geheim', 'kort')).status, 400);
+  const other = (await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim' } })).AccessToken;
+  assert.equal((await pw('geheim', 'nieuwgeheim1')).status, 200);
+  assert.equal((await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim' } })).status, 401);
+  assert.ok((await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'nieuwgeheim1' } })).AccessToken);
+  assert.equal((await api('/Users/Me', { headers: { 'X-Emby-Token': other, 'X-Emby-Authorization': AUTH } })).status, 401);
+  assert.equal((await pw('nieuwgeheim1', 'geheim123')).status, 200);
+  ok('wachtwoord wijzigen: controle, melding bij fout, andere sessies afgemeld');
+
   // instellingen
   assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { serverName: 'Thuis', scanMinutes: 15 } })).status, 200);
   assert.equal((await json('/System/Info/Public')).ServerName, 'Thuis');

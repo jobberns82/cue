@@ -1,5 +1,5 @@
 // Pagina: titel, acteur en de aflevering-onderdelen
-import { CERT, api, dataTable, emptyState, fmtBytes, fmtClock, fmtDate, fmtDur, h, icon, imgUrl, langName, modal, pageHead, pickImage, state, tmdbUrl, toast } from './core.js';
+import { CERT, rail, api, dataTable, emptyState, fmtBytes, fmtClock, fmtDate, fmtDur, h, icon, imgUrl, langName, modal, pageHead, pickImage, state, tmdbUrl, toast } from './core.js';
 import { editMenu, posterGrid } from './library.js';
 import { openPlayer } from './player.js';
 import { render } from './router.js';
@@ -241,20 +241,20 @@ export async function pageTitle(id) {
 
   const people = x.cast?.length
     ? h('section', { class: 'dv-sec' }, h('h2', {}, 'Acteurs'),
-        h('div', { class: 'dv-strip' }, x.cast.map((a) => {
+        rail(h('div', { class: 'dv-strip' }, x.cast.map((a) => {
           const photo = a.photo ? h('img', { loading: 'lazy', alt: '', src: tmdbUrl(a.photo, 'w185') }) : null;
           const face = h('div', { class: 'face' }, photo, h('span', {}, a.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('')));
           if (photo) photo.addEventListener('error', () => photo.remove());
           return h('a', { class: 'dv-person', href: `#/person/${a.id || 0}/${encodeURIComponent(a.name)}` }, face, h('b', {}, a.name), a.role ? h('em', {}, a.role) : null);
-        })))
+        }))))
     : null;
 
   const strip = (title, list) => h('section', { class: 'dv-sec' }, h('h2', {}, title),
-    h('div', { class: 'dv-strip' }, list.map((o) =>
+    rail(h('div', { class: 'dv-strip' }, list.map((o) =>
       h('div', { class: 'poster', title: o.name, onclick: () => showTitle(o.id) },
         h('div', { class: 'img' }, h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(o.id, 'Primary', 300) })),
         h('div', { class: 't' }, o.name),
-        h('div', { class: 's' }, o.year || '')))));
+        h('div', { class: 's' }, o.year || ''))))));
   const series = r.collection ? strip(r.collection.name, r.collection.items) : null;
   const rel = r.related?.length ? strip('Gerelateerd', r.related) : null;
 

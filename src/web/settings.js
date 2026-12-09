@@ -61,6 +61,26 @@ export function restoreBackup() {
   input.click();
 }
 
+function passwordForm() {
+  const cur = h('input', { type: 'password', autocomplete: 'current-password' });
+  const next = h('input', { type: 'password', autocomplete: 'new-password' });
+  const again = h('input', { type: 'password', autocomplete: 'new-password' });
+  return h('div', {},
+    h('div', { class: 'field' }, h('label', {}, 'Huidig wachtwoord'), cur),
+    h('div', { class: 'field' }, h('label', {}, 'Nieuw wachtwoord'), next, h('div', { class: 'hint' }, 'Minimaal 8 tekens. Andere apparaten worden afgemeld.')),
+    h('div', { class: 'field' }, h('label', {}, 'Nieuw wachtwoord herhalen'), again),
+    h('button', { class: 'btn primary', onclick: async () => {
+      if (next.value !== again.value) return toast('De twee nieuwe wachtwoorden zijn niet gelijk');
+      try {
+        await api('/cue/api/password', { method: 'POST', body: { current: cur.value, next: next.value } });
+        cur.value = next.value = again.value = '';
+        toast('Wachtwoord gewijzigd');
+      } catch (e) {
+        toast(e.message);
+      }
+    } }, 'Wachtwoord wijzigen'));
+}
+
 export async function pageSettings() {
   const s = await api('/cue/api/settings');
   const name = h('input', { type: 'text', value: s.serverName, maxlength: 40 });
@@ -90,6 +110,8 @@ export async function pageSettings() {
             toast(e.message);
           }
         } }, 'Opslaan'))),
+    h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Wachtwoord')),
+      h('div', { class: 'pad', style: 'max-width:520px' }, passwordForm())),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Posters en informatie (TMDB)'), meta.running ? h('span', { class: 'pill accent' }, `Bezig ${meta.done}/${meta.total}`) : null),
       h('div', { class: 'pad', style: 'max-width:520px' },
         h('p', { style: 'margin-top:0;color:var(--muted)' }, 'Met een gratis TMDB-account haalt CUE posters, samenvattingen, genres en beoordelingen op. Maak een sleutel aan op themoviedb.org onder Instellingen, API, en plak de API-sleutel of het leestoken hieronder.'),

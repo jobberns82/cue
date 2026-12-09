@@ -2,6 +2,15 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.5.0
+
+- Knoppen "Bibliotheek wijzigen" en "Selecteren" hebben dezelfde neutrale vorm als de Filters-knop (geen roze rand meer, zelfde hoogte)
+- Overal iets rondere hoeken (knoppen en velden 12 px, kaarten en vensters 18 px)
+- Inlogvenster staat optisch gecentreerd, met ronde hoeken en een zachte schaduw
+- Pijltjes links en rechts bij rijen die zijdelings scrollen (Start, acteurs, reeks)
+- Titels zonder poster tonen een rustig filmicoon in plaats van een lege tegel
+- Wachtwoord wijzigen in Instellingen (huidig wachtwoord vereist, minimaal 8 tekens, andere apparaten worden afgemeld)
+
 ## 1.4.0
 
 - Voorvertoningen (tijdbalkbeeldjes) zijn uit CUE gehaald: ze lazen alle bestanden volledig door en hielden de schijf dagenlang bezig. Spoelen werkt gewoon, zonder beeldje. Bestaande voorvertoningen worden bij de eerste start opgeruimd

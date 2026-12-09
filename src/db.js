@@ -145,6 +145,15 @@ export function checkLogin(name, password) {
   return crypto.timingSafeEqual(a, b) ? u : null;
 }
 
+// Nieuw wachtwoord instellen; alle andere sessies van deze gebruiker worden afgemeld
+export function changePassword(user, current, next, keepToken) {
+  if (!checkLogin(user.name, current)) return false;
+  const salt = crypto.randomBytes(16).toString('hex');
+  db.prepare('UPDATE users SET salt = ?, hash = ? WHERE id = ?').run(salt, hashPassword(next, salt), user.id);
+  db.prepare('DELETE FROM tokens WHERE user_id = ? AND token != ?').run(user.id, keepToken);
+  return true;
+}
+
 export function ensureAdmin() {
   const count = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
   if (count > 0) return;

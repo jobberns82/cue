@@ -1,5 +1,5 @@
 import { cfg } from '../config.js';
-import { setSetting, getSetting } from '../db.js';
+import { setSetting, getSetting, changePassword } from '../db.js';
 import { detectIntros, introState, introCounts } from '../intro.js';
 import { requestScan, scanState, setScanInterval } from '../scanner.js';
 import { getKey, metaState, refreshMetadata, refreshEpisodes } from '../meta.js';
@@ -40,6 +40,13 @@ A('POST', /^\/cue\/api\/meta\/refresh$/, (c) => {
   if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
   refreshMetadata({ force: !!c.body.force }).catch((e) => console.error('[meta]', e));
   send(c.res, 200, { started: true });
+});
+
+A('POST', /^\/cue\/api\/password$/, (c) => {
+  const next = String(c.body.next || '');
+  if (next.length < 8) return fail(c, 'Kies een wachtwoord van minimaal 8 tekens');
+  if (!changePassword(c.user, String(c.body.current || ''), next, c.info.token)) return fail(c, 'Het huidige wachtwoord klopt niet');
+  send(c.res, 200, { ok: true });
 });
 
 A('PUT', /^\/cue\/api\/settings$/, (c) => {

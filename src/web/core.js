@@ -235,3 +235,16 @@ export const langName = (c) => {
   }
 };
 export const CERT = { AL: 'Alle leeftijden', 6: '6 jaar en ouder', 9: '9 jaar en ouder', 12: '12 jaar en ouder', 14: '14 jaar en ouder', 16: '16 jaar en ouder', 18: '18 jaar en ouder' };
+
+// Rij die zijdelings scrolt, met pijltjes die verschijnen als je er met de muis boven staat
+export function rail(strip) {
+  const prev = h('button', { type: 'button', class: 'rail-btn prev', 'aria-label': 'Vorige', onclick: () => strip.scrollBy({ left: -strip.clientWidth * 0.85, behavior: 'smooth' }) }, icon('chev'));
+  const next = h('button', { type: 'button', class: 'rail-btn next', 'aria-label': 'Volgende', onclick: () => strip.scrollBy({ left: strip.clientWidth * 0.85, behavior: 'smooth' }) }, icon('chev'));
+  const update = () => {
+    prev.hidden = strip.scrollLeft < 4;
+    next.hidden = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4;
+  };
+  strip.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(strip);
+  return h('div', { class: 'rail' }, prev, strip, next);
+}
