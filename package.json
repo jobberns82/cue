@@ -1,6 +1,6 @@
 {
   "name": "cue",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "description": "CUE: eigen mediaserver die de Jellyfin-API spreekt, zonder externe pakketten",
   "type": "module",
   "main": "src/server.js",

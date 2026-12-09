@@ -5,11 +5,20 @@ import { openPlayer } from './player.js';
 import { render } from './router.js';
 import { selector } from './select.js';
 
-// Bestandsgegevens en sporen, gebruikt in het detailvenster en in het paneel van afleveringen
-export function fileInfo(r) {
+// De sporen van een bestand als regels: soort en omschrijving. Ondertitels zijn tekst of beeld (beeld kan een app niet altijd zelf tonen)
+function streamLines(r) {
   const video = r.streams.filter((s) => s.Type === 'Video');
   const audio = r.streams.filter((s) => s.Type === 'Audio');
   const subs = r.streams.filter((s) => s.Type === 'Subtitle');
+  return [
+    ...video.map((s) => ['Video', `${s.Width}x${s.Height} ${String(s.Codec || '').toUpperCase()}${s.VideoRangeType && s.VideoRangeType !== 'SDR' ? ' ' + s.VideoRangeType : ''}${s.BitDepth > 8 ? ` ${s.BitDepth}-bit` : ''}`]),
+    ...audio.map((s) => ['Audio', [s.Language, String(s.Codec || '').toUpperCase(), s.ChannelLayout, s.Title].filter(Boolean).join(' ')]),
+    ...subs.map((s) => ['Ondertitel', [s.Language, String(s.Codec || '').toUpperCase(), s.IsText ? 'tekst' : 'beeld', s.IsForced ? 'geforceerd' : '', s.Title].filter(Boolean).join(' ')]),
+  ];
+}
+
+// Bestandsgegevens en sporen, gebruikt in het detailvenster en in het paneel van afleveringen
+export function fileInfo(r) {
   const kv = [
     ['Titel', r.name],
     r.seriesName ? ['Serie', r.seriesName] : null,
@@ -25,11 +34,7 @@ export function fileInfo(r) {
     ['Toegevoegd', fmtDate(r.added)],
     ['Bestand', r.path],
   ].filter(Boolean);
-  const streamRows = [
-    ...video.map((s) => ['Video', `${s.Width}x${s.Height} ${String(s.Codec || '').toUpperCase()}${s.VideoRangeType && s.VideoRangeType !== 'SDR' ? ' ' + s.VideoRangeType : ''}${s.BitDepth > 8 ? ` ${s.BitDepth}-bit` : ''}`]),
-    ...audio.map((s) => ['Audio', [s.Language, String(s.Codec || '').toUpperCase(), s.ChannelLayout, s.Title].filter(Boolean).join(' ')]),
-    ...subs.map((s) => ['Ondertitel', [s.Language, String(s.Codec || '').toUpperCase(), s.IsForced ? 'geforceerd' : '', s.Title].filter(Boolean).join(' ')]),
-  ];
+  const streamRows = streamLines(r);
   return [
     h('dl', { class: 'kv' }, kv.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     streamRows.length
@@ -293,6 +298,41 @@ export async function pagePerson(id, name) {
 }
 
 // Afleveringen van een serie: seizoenkeuze en rijen met beeld, titel, omschrijving en voortgang
+// Info bij een aflevering: bij muis erboven de sporen van het bestand, opgehaald zodra ze nodig zijn
+const tipCache = new Map();
+let tip = null;
+let tipTimer = 0;
+function hideTip() {
+  clearTimeout(tipTimer);
+  tip?.remove();
+  tip = null;
+}
+function showTip(anchor, id) {
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(async () => {
+    let r = tipCache.get(id);
+    if (!r) {
+      try {
+        r = await api(`/cue/api/item/${id}`);
+      } catch {
+        return;
+      }
+      tipCache.set(id, r);
+    }
+    if (!anchor.isConnected || !anchor.matches(':hover')) return;
+    hideTip();
+    const head = [r.container ? r.container.toUpperCase() : '', r.size ? fmtBytes(r.size) : '', r.bitrate ? `${(r.bitrate / 1e6).toFixed(1)} Mbit/s` : ''].filter(Boolean).join(' · ');
+    tip = h('div', { class: 'tip' }, head ? h('div', { class: 'tip-head' }, head) : null,
+      ...streamLines(r).map(([k, v]) => h('div', { class: 'tip-row' }, h('span', {}, k), h('b', {}, v))));
+    document.body.append(tip);
+    const a = anchor.getBoundingClientRect();
+    const t = tip.getBoundingClientRect();
+    const top = a.bottom + 8 + t.height > innerHeight ? a.top - 8 - t.height : a.bottom + 8;
+    tip.style.top = `${Math.max(8, top)}px`;
+    tip.style.left = `${Math.max(8, Math.min(innerWidth - t.width - 8, a.right - t.width))}px`;
+  }, 250);
+}
+
 export function episodesSection(r, data) {
   const seasons = data.seasons;
   if (!seasons.length) return null;
@@ -315,6 +355,7 @@ export function episodesSection(r, data) {
         } }, icon(all ? 'seen' : 'unseen'));
       })(), sel.toggle);
     const eps = seasons.find((s) => s.season === active).episodes;
+    hideTip();
     list.replaceChildren(...eps.map((e) => {
       const pct = e.seconds && e.position ? Math.min(100, Math.round((e.position / e.seconds) * 100)) : 0;
       const img = h('img', { loading: 'lazy', alt: '', onerror: (ev) => ev.target.remove(), src: imgUrl(e.id, 'Primary', 400) });
@@ -327,6 +368,7 @@ export function episodesSection(r, data) {
             h('b', {}, e.episode != null ? `${e.episode}. ` : '', e.name, isNext ? h('span', { class: 'pill accent' }, e.position > 30 ? 'Verder kijken' : 'Volgende') : null),
             h('span', { class: 'ep-meta' }, [e.seconds ? `${Math.round(e.seconds / 60)} min` : '', q, e.intro ? 'intro' : ''].filter(Boolean).join(' · '))),
           e.overview ? h('p', {}, e.overview) : null),
+        h('button', { class: 'ep-seen ep-info', 'aria-label': 'Bestandsgegevens en sporen', onmouseenter: (ev) => showTip(ev.currentTarget, e.id), onmouseleave: hideTip, onclick: (ev) => { ev.stopPropagation(); hideTip(); itemPanel(e.id); } }, icon('info')),
         h('button', { class: `ep-seen${e.played ? ' on' : ''}`, title: e.played ? 'Markeer als niet gezien' : 'Markeer als gezien', onclick: async (ev) => {
           ev.stopPropagation();
           await api(`/UserPlayedItems/${e.id}`, { method: e.played ? 'DELETE' : 'POST' });

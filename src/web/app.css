@@ -596,3 +596,11 @@ tr.picked td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .rail-btn .ico { width: 18px; height: 18px; }
 .rail-btn.prev .ico { transform: rotate(180deg); }
 @media (hover: none) { .rail-btn { display: none; } }
+
+/* Info bij een aflevering */
+.tip { position: fixed; z-index: 60; max-width: 380px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.45); font-size: 0.85rem; pointer-events: none; }
+.tip-head { color: var(--muted); margin-bottom: 8px; }
+.tip-row { display: grid; grid-template-columns: 86px 1fr; gap: 10px; padding: 2px 0; }
+.tip-row span { color: var(--muted); }
+.tip-row b { font-weight: 500; overflow-wrap: anywhere; }
+@media (hover: none) { .tip { display: none; } }

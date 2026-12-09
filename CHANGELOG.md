@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.6.2
+
+- Per aflevering een info-knop op de seriepagina. Met de muis erboven zie je direct de sporen van het bestand (video, audio, ondertitel met codec en of het tekst of beeld is). Klikken opent het volledige paneel met bestandsgegevens.
+
 ## 1.6.1
 
 - Een beeldondertitel (PGS, VobSub) wordt niet meer ingebrand als de app hem zelf kan tonen. CUE leest nu de SubtitleProfiles uit het apparaatprofiel van de app, zoals Jellyfin. Apps die het niet aankunnen krijgen hem nog steeds ingebrand
