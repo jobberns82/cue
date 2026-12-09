@@ -45,7 +45,7 @@ async function readBody(req) {
   try {
     return JSON.parse(text);
   } catch {
-    return {};
+    throw Object.assign(new Error('Ongeldige JSON'), { status: 400 });
   }
 }
 

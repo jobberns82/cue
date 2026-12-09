@@ -112,11 +112,16 @@ const seasonFromDirName = (name) => {
 
 // ---------- Hulpjes ----------
 
+// Aantal mappen dat tijdens deze scan niet te lezen was; dan is het resultaat onvolledig en verwijderen we niets
+let unreadable = 0;
+
 function walk(dir, out = []) {
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
+  } catch (err) {
+    unreadable++;
+    console.warn(`[scan] map niet leesbaar: ${dir} (${err.code || err.message})`);
     return out;
   }
   for (const e of entries) {
@@ -266,6 +271,7 @@ export async function scanAll() {
     for (const lib of [...libraries]) {
       scanState.library = lib.name;
       let reachable = 0;
+      unreadable = 0;
       for (const root of lib.paths) {
         if (!fs.existsSync(root)) {
           console.warn(`[scan] Map bestaat niet: ${root}`);
@@ -277,6 +283,10 @@ export async function scanAll() {
       }
       // Is geen enkele map bereikbaar (schijf even weg), dan verwijderen we niets
       if (!reachable) continue;
+      if (unreadable) {
+        console.warn(`[scan] ${lib.name}: ${unreadable} map(pen) niet leesbaar, er wordt niets verwijderd`);
+        continue;
+      }
       const res = db.prepare('DELETE FROM items WHERE library_id = ? AND seen <> ?').run(lib.id, runId);
       stats.removed += Number(res.changes);
     }
