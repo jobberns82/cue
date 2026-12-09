@@ -309,6 +309,27 @@ async function fileFacts(file) {
   return { id, st, mtime, added: old?.added || Date.now(), streams, chapters, runtime: dur, bitrate, container, isNew: !old, info };
 }
 
+// Leest de bestanden een paar tegelijk vooruit (ffprobe wacht vooral op de schijf), maar levert ze in volgorde af
+const PROBE_PARALLEL = 4;
+async function* factsAhead(files) {
+  const queue = [];
+  let next = 0;
+  const fill = () => {
+    while (queue.length < PROBE_PARALLEL && next < files.length) {
+      const file = files[next++];
+      const p = fileFacts(file).then((f) => [file, f]);
+      p.catch(() => {}); // de fout komt bij het afleveren alsnog naar boven
+      queue.push(p);
+    }
+  };
+  fill();
+  while (queue.length) {
+    const item = await queue.shift();
+    fill();
+    yield item;
+  }
+}
+
 // Cover die in het videobestand zelf zit (vaak bij MP4): één keer uitpakken naar de cache
 const coverDir = path.join(cfg.dataDir, 'cache', 'embedded');
 function run(cmd, args) {
@@ -340,9 +361,8 @@ async function embeddedCover(id, file, info) {
 async function scanMovies(lib, root, runId, stats) {
   const files = walk(root);
   scanState.total += files.length;
-  for (const file of files) {
+  for await (const [file, f] of factsAhead(files)) {
     scanState.done++;
-    const f = await fileFacts(file);
     const { title, year } = parseMovieName(file);
     const dir = path.dirname(file);
     const base = path.basename(file, path.extname(file));
@@ -355,13 +375,13 @@ async function scanMovies(lib, root, runId, stats) {
 }
 
 async function scanTv(lib, root, runId, stats) {
-  const files = walk(root);
+  // losse bestanden direct in de map worden overgeslagen
+  const files = walk(root).filter((file) => path.relative(root, file).split(path.sep).length >= 2);
   scanState.total += files.length;
   const seriesSeen = new Map();
-  for (const file of files) {
+  for await (const [file, f] of factsAhead(files)) {
     scanState.done++;
     const rel = path.relative(root, file).split(path.sep);
-    if (rel.length < 2) continue; // losse bestanden direct in de map worden overgeslagen
     const seriesDir = path.join(root, rel[0]);
     const { title: seriesTitle, year: seriesYear } = parseSeriesFolder(rel[0]);
     const seriesId = md5('series:' + lib.id + ':' + rel[0]);
@@ -392,7 +412,6 @@ async function scanTv(lib, root, runId, stats) {
       upsert.run(seasonId, 'Season', seriesId, lib.id, seriesId, null, name, String(seasonNum).padStart(3, '0'), null, seasonNum, null, seasonDir, null, null, null, null, null, poster, null, Date.now(), 0, runId);
     }
 
-    const f = await fileFacts(file);
     const dir = path.dirname(file);
     const base = path.basename(file, path.extname(file));
     const thumb = findImage(dir, [base + '-thumb', base]);

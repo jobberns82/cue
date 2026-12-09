@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.2.2
+
+- Scannen: bestanden worden vier tegelijk uitgelezen in plaats van één voor één, zodat de schijf minder stilstaat. Het eerste scannen van een grote bibliotheek gaat daardoor een stuk sneller
+
 ## 1.2.1
 
 - Scannen: per film wordt het bestand één keer uitgelezen in plaats van twee keer als er geen poster in de map staat
