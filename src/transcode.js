@@ -41,7 +41,33 @@ function directPlayFits(row, profile) {
     const ac = csv(p.AudioCodec).map(norm);
     if (ac.length && a && !ac.includes(norm(a.Codec))) return false;
     return true;
-  });
+  }) && codecProfilesFit(profile, 'Video', v, v?.Codec) && codecProfilesFit(profile, 'VideoAudio', a, a?.Codec);
+}
+
+// CodecProfiles uit het DeviceProfile: voorwaarden op de videostream (bitdiepte, bereik zoals HDR, afmeting, profiel, niveau)
+const PROPERTY = { VideoBitDepth: 'BitDepth', Width: 'Width', Height: 'Height', VideoLevel: 'Level', VideoProfile: 'Profile', VideoRangeType: 'VideoRangeType', AudioChannels: 'Channels' };
+
+function conditionHolds(cond, stream) {
+  const key = PROPERTY[cond.Property];
+  if (!key || !stream) return true; // een voorwaarde die we niet kennen of niet kunnen toetsen, laten we niet blokkeren
+  const value = stream[key];
+  if (value === undefined || value === null || value === '') return cond.IsRequired === false;
+  const wanted = String(cond.Value ?? '');
+  const num = (x) => (Number.isFinite(Number(x)) ? Number(x) : NaN);
+  switch (cond.Condition) {
+    case 'Equals': return String(value).toLowerCase() === wanted.toLowerCase();
+    case 'NotEquals': return String(value).toLowerCase() !== wanted.toLowerCase();
+    case 'EqualsAny': return wanted.toLowerCase().split('|').includes(String(value).toLowerCase());
+    case 'LessThanEqual': return num(value) <= num(wanted);
+    case 'GreaterThanEqual': return num(value) >= num(wanted);
+    default: return true;
+  }
+}
+
+function codecProfilesFit(profile, type, stream, codecKey) {
+  return (profile.CodecProfiles || [])
+    .filter((p) => p.Type === type && (!p.Codec || csv(p.Codec).map(norm).includes(norm(codecKey))))
+    .every((p) => (p.Conditions || []).every((cond) => conditionHolds(cond, stream)));
 }
 
 // Moet dit bestand omgezet worden voor deze app?

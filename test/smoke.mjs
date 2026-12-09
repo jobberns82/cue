@@ -500,6 +500,13 @@ try {
   const pb = (profile) => json(`/Items/${tfm.Id}/PlaybackInfo`, { method: 'POST', body: profile });
   assert.equal((await pb({})).MediaSources[0].SupportsDirectPlay, true);
   assert.equal((await pb({ DeviceProfile: { DirectPlayProfiles: [{ Type: 'Video', Container: 'mp4', VideoCodec: 'h264', AudioCodec: 'aac' }] } })).MediaSources[0].SupportsDirectPlay, true);
+  const dp = [{ Type: 'Video', Container: 'mp4', VideoCodec: 'h264', AudioCodec: 'aac' }];
+  const withCodec = (Conditions) => pb({ DeviceProfile: { DirectPlayProfiles: dp, CodecProfiles: [{ Type: 'Video', Codec: 'h264', Conditions }] } });
+  assert.equal((await withCodec([{ Condition: 'LessThanEqual', Property: 'VideoBitDepth', Value: '8', IsRequired: true }])).MediaSources[0].SupportsDirectPlay, true);
+  assert.equal((await withCodec([{ Condition: 'GreaterThanEqual', Property: 'VideoBitDepth', Value: '10', IsRequired: true }])).MediaSources[0].SupportsDirectPlay, false);
+  assert.equal((await withCodec([{ Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR|HDR10', IsRequired: false }])).MediaSources[0].SupportsDirectPlay, true);
+  assert.equal((await withCodec([{ Condition: 'Equals', Property: 'VideoRangeType', Value: 'DOVI', IsRequired: false }])).MediaSources[0].SupportsDirectPlay, false);
+  ok('CodecProfiles: bitdiepte en HDR-bereik bepalen of omgezet wordt');
   const tr = (await pb({ DeviceProfile: { DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv', VideoCodec: 'hevc' }] } })).MediaSources[0];
   assert.equal(tr.SupportsDirectPlay, false);
   const master = await (await api(tr.TranscodingUrl)).text();
