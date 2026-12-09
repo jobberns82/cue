@@ -175,6 +175,8 @@ try {
   const info = await json(`/Items/${film.Id}/PlaybackInfo`, { method: 'POST', body: {} });
   assert.equal(info.MediaSources[0].SupportsDirectPlay, true);
   ok('PlaybackInfo');
+  assert.equal((await (await api('/Playback/BitrateTest?Size=5000')).arrayBuffer()).byteLength, 5000);
+  ok('bandbreedtetest');
 
   const full = await api(`/Videos/${film.Id}/stream?static=true`);
   const fullBuf = Buffer.from(await full.arrayBuffer());

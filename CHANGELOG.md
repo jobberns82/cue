@@ -2,6 +2,16 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.3.0
+
+- Gebruikersbeheer verwijderd: CUE heeft één beheerder (de database blijft ongewijzigd)
+- Ondertitels uit het videobestand worden niet meer uitgepakt (dat las het hele bestand); ondertitelbestanden naast de film blijven werken
+- Omzetten houdt rekening met CodecProfiles van de app: bitdiepte, HDR-bereik, afmeting en profiel
+- Playback/BitrateTest toegevoegd (bandbreedtetest van apps)
+- Een scan verwijdert niets meer als een map tijdelijk niet leesbaar was
+- Ongeldige JSON in een verzoek geeft 400 in plaats van stil een leeg verzoek
+- Code opgesplitst: server.js in router en routebestanden, admin.js in bestanden per onderdeel
+
 ## 1.2.7
 
 - Opruimen: een ongebruikte import verwijderd

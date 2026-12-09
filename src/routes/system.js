@@ -1,4 +1,5 @@
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { cfg, md5 } from '../config.js';
 import { checkLogin, createToken } from '../db.js';
 import { userDto } from '../dto.js';
@@ -74,6 +75,13 @@ route('POST', /^\/users\/authenticatebyname$/, (c) => {
 }, { auth: false });
 
 // ---------- Systeem en gebruikers ----------
+
+// Bandbreedtetest van de app: willekeurige bytes (maximaal 100 MB)
+route('GET', /^\/playback\/bitratetest$/, (c) => {
+  const size = Math.min(Math.max(Number(c.q.size) || 102400, 1), 100_000_000);
+  c.res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': size, 'Cache-Control': 'no-store' });
+  c.res.end(crypto.randomBytes(size));
+});
 
 route('GET', /^\/system\/info$/, (c) =>
   send(c.res, 200, {

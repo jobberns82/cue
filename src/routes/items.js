@@ -140,13 +140,7 @@ function listItems(user, q, extra = {}) {
   return { Items: rows.map((r) => itemDto(r, user.id, q.fields)), TotalRecordCount: total, StartIndex: start };
 }
 
-route('GET', /^\/items$/, (c) => {
-  const parent = normId(c.q.parentid);
-  const lib = findLibrary(parent);
-  // Een bibliotheek zonder Recursive toont alleen de bovenste laag
-  void lib;
-  send(c.res, 200, listItems(c.user, c.q));
-});
+route('GET', /^\/items$/, (c) => send(c.res, 200, listItems(c.user, c.q)));
 route('GET', /^\/users\/[0-9a-f-]+\/items$/, (c) => send(c.res, 200, listItems(c.user, c.q)));
 
 const rootDto = () => ({
