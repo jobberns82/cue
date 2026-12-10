@@ -91,8 +91,7 @@ function stepDone() {
     }
   };
   return h('div', {},
-    h('p', {}, 'CUE is klaar voor gebruik. Voeg de server toe in Infuse of Swiftfin met het adres van deze pagina en je gebruikersnaam en wachtwoord.'),
-    h('p', { class: 'wiz-text' }, 'Intro\'s zoeken staat standaard \'s nachts om 03:00. Bij Taken kun je voor elke taak het moment aanpassen.'),
+    h('p', {}, 'CUE is klaar voor gebruik. Je kunt de server nu toevoegen in je apps met het adres van deze pagina en je gebruikersnaam en wachtwoord.'),
     nav(h('button', { class: 'btn primary', onclick: finish }, 'Naar CUE')));
 }
 

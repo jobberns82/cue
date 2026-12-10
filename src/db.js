@@ -179,7 +179,7 @@ const tokenQuery = db.prepare('SELECT u.*, t.device_id, t.device, t.client, t.ve
 const touchToken = db.prepare('UPDATE tokens SET last_seen = ? WHERE token = ?');
 
 // ---------- API-sleutels ----------
-// Een sleutel is voor andere apps (bijvoorbeeld Recomedia) en werkt als de beheerder die hem aanmaakte.
+// Een sleutel is voor andere apps en werkt als de beheerder die hem aanmaakte.
 // Alleen een hash wordt bewaard; de sleutel zelf is één keer zichtbaar.
 
 db.exec('CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY, name TEXT NOT NULL, user_id TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, last_used INTEGER)');

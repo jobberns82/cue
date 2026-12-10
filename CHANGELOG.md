@@ -2,9 +2,13 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.10.1
+
+- Wizard: de slottekst is korter en algemener. Bij API-sleutels staat geen voorbeeldnaam van een bepaalde app meer.
+
 ## 1.10.0
 
-- API-sleutels voor andere apps, zoals bij Jellyfin: bij Instellingen maak je een sleutel aan, zie je wanneer hij is gebruikt en trek je hem in. Een sleutel werkt als de beheerder die hem aanmaakte, via `X-Emby-Token` of `api_key`. CUE bewaart alleen een hash; de sleutel is één keer zichtbaar. Zo kan Recomedia met `JELLYFIN_KEY` aan CUE vragen welke films en series je hebt (gekoppeld op TMDB-id) en zet het een vinkje erbij. Getest met de echte Recomedia-code tegen CUE, ook na het intrekken van de sleutel.
+- API-sleutels voor andere apps, zoals bij Jellyfin: bij Instellingen maak je een sleutel aan, zie je wanneer hij is gebruikt en trek je hem in. Een sleutel werkt als de beheerder die hem aanmaakte, via `X-Emby-Token` of `api_key`. CUE bewaart alleen een hash; de sleutel is één keer zichtbaar. Zo kan een andere app met een Jellyfin-sleutel aan CUE vragen welke films en series je hebt (gekoppeld op TMDB-id).
 
 ## 1.9.0
 

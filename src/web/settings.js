@@ -121,7 +121,7 @@ function showKey(key) {
 
 function newKeyDialog() {
   const err = h('div', { class: 'error', hidden: true });
-  const name = h('input', { type: 'text', maxlength: 40, placeholder: 'Bijvoorbeeld Recomedia' });
+  const name = h('input', { type: 'text', maxlength: 40, placeholder: 'Naam van de app' });
   const m = modal({
     title: 'API-sleutel aanmaken',
     body: h('div', {}, err, h('div', { class: 'field' }, h('label', {}, 'Naam'), name)),
@@ -156,7 +156,7 @@ async function revokeKey(k) {
 
 function keysCard(keys) {
   return h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'API-sleutels'), h('button', { class: 'btn small', onclick: newKeyDialog }, icon('plus'), 'Sleutel aanmaken')),
-    h('div', { class: 'pad', style: 'padding-bottom:12px;color:var(--muted)' }, 'Voor andere apps, bijvoorbeeld Recomedia. Een sleutel geeft dezelfde toegang als jouw account.'),
+    h('div', { class: 'pad', style: 'padding-bottom:12px;color:var(--muted)' }, 'Voor andere apps. Een sleutel geeft dezelfde toegang als jouw account.'),
     keys.length ? dataTable([
       { label: 'Naam', render: (k) => k.name },
       { label: 'Aangemaakt', render: (k) => fmtDay(k.created) },
