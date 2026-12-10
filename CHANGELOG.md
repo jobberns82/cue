@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.7.1
+
+- Opruiming zonder verandering van gedrag: ongebruikte functies verwijderd, één gedeelde opzoeking van een item in plaats van drie eigen query's, de opties voor stream en HLS komen uit één functie, en getallen uit een aanvraag gaan overal door dezelfde controle.
+
 ## 1.7.0
 
 - Een hernoemd of verplaatst bestand (of een hernoemde serie-map, bijvoorbeeld door Medit) houdt zijn kijkstatus, afspeelpositie, favoriet, eigen afbeeldingen, gekozen TMDB-match en intro. Daarvoor kreeg zo'n bestand een nieuw id en verdween alles. CUE koppelt na een scan een verdwenen bestand aan een nieuw bestand met dezelfde grootte en speelduur, ook tussen bibliotheken, en alleen als die koppeling eenduidig is. Een serie en seizoen volgen hun afleveringen.

@@ -1,9 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, md5, TICKS } from './config.js';
-import { db, getUserData } from './db.js';
-
-const itemQuery = db.prepare('SELECT * FROM items WHERE id = ?');
+import { db, getUserData, itemById } from './db.js';
 import { libraries, useTmdb } from './scanner.js';
 import { allStreams } from './subs.js';
 import { personId, studioId } from './people.js';
@@ -102,7 +100,7 @@ export function listContext(userId) {
     },
     // Eén rij op id, onthouden voor de rest van de lijst
     row(id) {
-      if (!memo.has(id)) memo.set(id, id ? itemQuery.get(id) : undefined);
+      if (!memo.has(id)) memo.set(id, id ? itemById(id) : undefined);
       return memo.get(id);
     },
   };
@@ -232,8 +230,8 @@ export function itemDto(item, userId, fields = '', ctx = null) {
       Height: src.MediaStreams.find((s) => s.Type === 'Video')?.Height,
     });
     if (item.type === 'Episode') {
-      const series = ctx ? ctx.row(item.series_id) : itemQuery.get(item.series_id);
-      const season = ctx ? ctx.row(item.season_id) : itemQuery.get(item.season_id);
+      const series = ctx ? ctx.row(item.series_id) : itemById(item.series_id);
+      const season = ctx ? ctx.row(item.season_id) : itemById(item.season_id);
       const seriesBackdrop = series && backdropOf(series);
       Object.assign(base, {
         SeriesName: series?.name,
@@ -259,7 +257,7 @@ export function itemDto(item, userId, fields = '', ctx = null) {
       UserData: userData(userId, item.id, { UnplayedItemCount: c.unplayed, Played: c.total > 0 && c.unplayed === 0 }),
     });
     if (item.type === 'Season') {
-      const series = ctx ? ctx.row(item.series_id) : itemQuery.get(item.series_id);
+      const series = ctx ? ctx.row(item.series_id) : itemById(item.series_id);
       Object.assign(base, { SeriesName: series?.name, SeriesId: item.series_id, IndexNumber: item.season });
     }
   }
@@ -274,7 +272,7 @@ const stillQuery = db.prepare('SELECT still FROM episode_meta WHERE series_id = 
 export const episodeStill = (item) => (item.type === 'Episode' && useTmdb(item.library_id) ? stillQuery.get(item.series_id, item.season, item.episode)?.still : null) || null;
 // Achtergrond of poster van de serie waar een aflevering bij hoort, als er geen eigen beeld is
 export function seriesArt(item) {
-  const series = db.prepare('SELECT * FROM items WHERE id = ?').get(item.series_id);
+  const series = itemById(item.series_id);
   return (series && (backdropOf(series) || posterOf(series))) || null;
 }
 export const backdropOf = (item) => item.custom_backdrop || item.backdrop_path || (useTmdb(item.library_id) ? item.tmdb_backdrop : null) || null;

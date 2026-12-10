@@ -47,9 +47,5 @@ export function index() {
 }
 
 // Naam bij een id (genre, persoon of studio)
-export const nameOfId = (id) => index().byId.get(id)?.name || null;
+const nameOfId = (id) => index().byId.get(id)?.name || null;
 export const namesOfIds = (csv) => String(csv || '').split(/[,|]/).map((s) => s.trim().replace(/-/g, '').toLowerCase()).filter(Boolean).map(nameOfId).filter(Boolean);
-
-export function resetPeople() {
-  memo = null;
-}

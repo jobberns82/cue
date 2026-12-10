@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { itemById } from './db.js';
+import { num } from './http.js';
 import { allStreams, isTextSub, subtitleBuffer } from './subs.js';
 import { killProc, track, untrack, waitUntil } from './sessions.js';
 
@@ -145,12 +146,17 @@ function burnOrdinal(row, index) {
   return embedded.findIndex((s) => String(s.Index) === String(index) && !isTextSub(s));
 }
 
+// De opties die voor beide afspeelwegen (stream en HLS) hetzelfde uit de aanvraag komen
+function playOptions(row, input) {
+  return { start: Math.max(0, num(input.start)), audio: num(input.audio), burn: burnOrdinal(row, input.sub) };
+}
+
 export function registerPlay({ route, send }) {
   route('POST', /^\/cue\/play\/([0-9a-f]+)\/hls$/, async (c) => {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.body.mode === 'transcode' ? 'transcode' : 'remux';
-    const opts = { mode, start: Math.max(0, Number(c.body.start) || 0), audio: Number(c.body.audio) || 0, hls: true, hevc: !!c.body.hevc, burn: burnOrdinal(row, c.body.sub) };
+    const opts = { ...playOptions(row, c.body), mode, hls: true, hevc: !!c.body.hevc };
     const sid = crypto.randomBytes(16).toString('hex');
     const dir = path.join(HLS_ROOT, sid);
     fs.mkdirSync(dir, { recursive: true });
@@ -209,7 +215,7 @@ export function registerPlay({ route, send }) {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.q.mode === 'transcode' ? 'transcode' : 'remux';
-    const opts = { mode, start: Math.max(0, Number(c.q.start) || 0), audio: Number(c.q.audio) || 0, hevc: c.q.hevc === '1', burn: burnOrdinal(row, c.q.sub) };
+    const opts = { ...playOptions(row, c.q), mode, hevc: c.q.hevc === '1' };
     let ff = null;
     // Ook de gewone stream telt mee voor het maximum aan gelijktijdige ffmpeg-sessies; zonder wachttijd, want een gepauzeerde film blijft staan
     const ss = { seen: Date.now(), noIdle: true, stop: () => killProc(ff) };

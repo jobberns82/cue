@@ -1,6 +1,6 @@
 import { normId } from '../config.js';
 import { db, itemById, setUserData, getUserData } from '../db.js';
-import { route, send } from '../http.js';
+import { route, send, num } from '../http.js';
 
 // ---------- Kijkvoortgang ----------
 
@@ -9,7 +9,7 @@ function progress(kind) {
     const id = normId(c.body.ItemId || c.q.itemid);
     const row = id && itemById(id);
     if (!row) return send(c.res, 204, '');
-    const pos = Number(c.body.PositionTicks || 0);
+    const pos = num(c.body.PositionTicks);
     const done = row.runtime_ticks && pos >= row.runtime_ticks * 0.9;
     const cur = getUserData(c.user.id, row.id);
     if (kind === 'start') {

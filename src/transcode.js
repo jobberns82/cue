@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { itemById } from './db.js';
+import { num } from './http.js';
 import { TICKS } from './config.js';
 import { buildArgs, gpu } from './play.js';
 import { mediaSource } from './dto.js';
@@ -95,7 +96,7 @@ export function playbackSource(row, c) {
   const flag = (k) => (c.body?.[k] !== undefined ? c.body[k] : c.q[k.toLowerCase()] === undefined ? undefined : c.q[k.toLowerCase()] === 'true');
   const ask = {
     DeviceProfile: c.body?.DeviceProfile,
-    MaxStreamingBitrate: Number(c.body?.MaxStreamingBitrate || c.q.maxstreamingbitrate || 0),
+    MaxStreamingBitrate: num(c.body?.MaxStreamingBitrate ?? c.q.maxstreamingbitrate),
     EnableDirectPlay: flag('EnableDirectPlay'),
     EnableDirectStream: flag('EnableDirectStream'),
     EnableTranscoding: flag('EnableTranscoding'),
@@ -273,7 +274,7 @@ export function registerTranscode({ route, send }) {
     const v = (row.streams ? JSON.parse(row.streams) : []).find((s) => s.Type === 'Video');
     const w = v?.Width ? Math.min(1920, v.Width) : 0;
     const h = v?.Height && v?.Width ? Math.round(((v.Height * w) / v.Width) / 2) * 2 : 0;
-    const bw = Number(c.q.maxstreamingbitrate || 0) > 1_000_000 ? Number(c.q.maxstreamingbitrate) : 8_000_000;
+    const bw = num(c.q.maxstreamingbitrate) > 1_000_000 ? num(c.q.maxstreamingbitrate) : 8_000_000;
     let body;
     if (type === 'master') {
       body = `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=${bw},AVERAGE-BANDWIDTH=${Math.round(bw * 0.7)}${w ? `,RESOLUTION=${w}x${h}` : ''},CODECS="avc1.640028,mp4a.40.2"\nmain.m3u8?${qs}\n`;

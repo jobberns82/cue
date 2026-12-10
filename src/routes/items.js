@@ -280,7 +280,7 @@ route('GET', /^\/search\/hints$/, (c) => {
     if (parent) { extra = 'AND library_id = ?'; args.push(parent); }
     const rows = db.prepare(`SELECT * FROM items WHERE name LIKE ? AND type IN (${kinds.map(() => '?').join(',')}) ${extra} ORDER BY (name LIKE ?) DESC, sort_name LIMIT ?`).all(...args, `${term}%`, limit);
     for (const r of rows) {
-      const series = r.type === 'Episode' ? db.prepare('SELECT name FROM items WHERE id = ?').get(r.series_id)?.name : undefined;
+      const series = r.type === 'Episode' ? itemById(r.series_id)?.name : undefined;
       hints.push({
         ItemId: r.id, Id: r.id, Name: r.name, MatchedTerm: term, IndexNumber: r.episode || undefined, ParentIndexNumber: r.season || undefined,
         ProductionYear: r.year || undefined, PrimaryImageTag: posterOf(r) ? md5('img' + r.id + posterOf(r)) : undefined, Type: r.type,
