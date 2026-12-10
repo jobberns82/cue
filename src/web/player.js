@@ -65,6 +65,7 @@ export async function openPlayer(id) {
   const subBox = h('div', { class: 'pl-sub' });
   const spinner = h('div', { class: 'pl-spin hidden' });
   const skip = h('button', { class: 'btn primary pl-skip hidden', onclick: () => seek(r.intro.end_s) }, 'Intro overslaan');
+  const skipEnd = h('button', { class: 'btn primary pl-skip hidden', onclick: () => seek(r.outro.end_s) }, 'Aftiteling overslaan');
   const nextBtn = h('button', { class: 'btn primary pl-next hidden', onclick: () => nextId && (close(true), openPlayer(nextId)) }, 'Volgende aflevering');
   const seekBar = h('input', { type: 'range', class: 'pl-seek', min: 0, max: Math.max(1, total), step: 1, value: 0 });
   const timeEl = h('span', { class: 'pl-time' }, '0:00');
@@ -74,7 +75,7 @@ export async function openPlayer(id) {
   const root = h('div', { class: 'pl' },
     video, subBox, spinner,
     h('div', { class: 'pl-top' }, h('button', { class: 'pl-btn', title: 'Sluiten (Esc)', 'aria-label': 'Sluiten', onclick: () => close() }, icon('x')), h('div', { class: 'pl-title' }, h('b', {}, r.name), label ? h('span', {}, label) : null)),
-    skip, nextBtn,
+    skip, skipEnd, nextBtn,
     h('div', { class: 'pl-bar' },
       seekBar,
       h('div', { class: 'pl-row' },
@@ -195,7 +196,10 @@ export async function openPlayer(id) {
     subBox.textContent = c ? c.t : '';
     const inIntro = r.intro && t >= r.intro.start_s - 1 && t < r.intro.end_s - 2;
     skip.classList.toggle('hidden', !inIntro);
-    nextBtn.classList.toggle('hidden', !(nextId && total && t > total - 45));
+    // Is er een volgende aflevering, dan staat die klaar vanaf het begin van de aftiteling; anders slaan we de aftiteling over
+    const inOutro = r.outro && t >= r.outro.start_s && t < r.outro.end_s - 2;
+    skipEnd.classList.toggle('hidden', !(inOutro && !nextId));
+    nextBtn.classList.toggle('hidden', !(nextId && total && (r.outro ? t >= r.outro.start_s : t > total - 45)));
     if (Date.now() - lastSent > 10000) { lastSent = Date.now(); report('progress'); }
   });
   video.addEventListener('ended', () => { if (nextId) { close(true); openPlayer(nextId); } else close(); });

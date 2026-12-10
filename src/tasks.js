@@ -10,6 +10,7 @@ const DEFAULTS = {
   scan: { type: 'interval', minutes: 30 },
   meta: { type: 'afterScan' },
   intro: { type: 'daily', time: '03:00' },
+  credits: { type: 'daily', time: '03:30' },
 };
 
 // afterScan: of de taak na een scan mag lopen. Alleen de scan zelf niet.

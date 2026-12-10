@@ -1,20 +1,9 @@
 // Intro-detectie: vergelijkt de eerste minuten audio van afleveringen binnen een seizoen
 // en zoekt het langste stuk dat (bijna) identiek klinkt. Hoofdstukken met "intro" gaan voor.
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { db } from './db.js';
 import { defineTask } from './tasks.js';
-import { onRename } from './renames.js';
-
-db.exec(`CREATE TABLE IF NOT EXISTS segments (
-  item_id TEXT, kind TEXT, start_s REAL, end_s REAL, source TEXT, PRIMARY KEY (item_id, kind)
-);
-CREATE TABLE IF NOT EXISTS intro_done (item_id TEXT PRIMARY KEY, at INTEGER)`);
-
-// Een hernoemd bestand houdt zijn intro
-onRename((from, to) => {
-  db.prepare('UPDATE OR IGNORE segments SET item_id = ? WHERE item_id = ?').run(to, from);
-  db.prepare('UPDATE OR IGNORE intro_done SET item_id = ? WHERE item_id = ?').run(to, from);
-});
+import { chapters, countDone, countSegments, doneIds, dropOrphans, markDone, saveSegment, segmentOf } from './segments.js';
 
 export const introState = { running: false, done: 0, total: 0, found: 0, finishedAt: null, startedAt: null };
 
@@ -120,37 +109,18 @@ export function commonRun(a, b, { minS = 15, maxS = 140, maxDist = 6.3 } = {}) {
   return { a: [best.a0 / FPS, (best.a0 + best.len) / FPS], b: [best.b0 / FPS, (best.b0 + best.len) / FPS] };
 }
 
-function chapters(file) {
-  return new Promise((resolve) => {
-    execFile('ffprobe', ['-v', 'quiet', '-print_format', 'json', '-show_chapters', file], { timeout: 30_000, maxBuffer: 4 << 20 }, (err, out) => {
-      if (err) return resolve([]);
-      try { resolve(JSON.parse(out).chapters || []); } catch { resolve([]); }
-    });
-  });
-}
-
 async function fromChapters(file) {
-  const ch = await chapters(file);
-  for (const c of ch) {
-    const t = String(c.tags?.title || '');
-    if (/\b(intro|opening|titles?|title sequence|vorspann|generique|openingstune)\b/i.test(t)) {
-      const s = Number(c.start_time), e = Number(c.end_time);
-      if (e > s && e - s < 240) return [s, e];
-    }
+  for (const c of await chapters(file)) {
+    if (/\b(intro|opening|titles?|title sequence|vorspann|generique|openingstune)\b/i.test(c.title) && c.end > c.start && c.end - c.start < 240) return [c.start, c.end];
   }
   return null;
 }
 
-const save = db.prepare("INSERT OR REPLACE INTO segments (item_id, kind, start_s, end_s, source) VALUES (?, 'Intro', ?, ?, ?)");
-const mark = db.prepare('INSERT OR REPLACE INTO intro_done (item_id, at) VALUES (?, ?)');
-
-export function introOf(itemId) {
-  return db.prepare("SELECT start_s, end_s, source FROM segments WHERE item_id = ? AND kind = 'Intro'").get(itemId) || null;
-}
+export const introOf = (itemId) => segmentOf(itemId, 'Intro');
 
 export function pendingSeasons({ all = false } = {}) {
   const eps = db.prepare("SELECT id, season_id, path, series_id FROM items WHERE type = 'Episode' AND season_id IS NOT NULL ORDER BY season, episode").all();
-  const done = new Set(all ? [] : db.prepare('SELECT item_id FROM intro_done').all().map((r) => r.item_id));
+  const done = all ? new Set() : doneIds('Intro');
   const bySeason = new Map();
   for (const e of eps) {
     if (!bySeason.has(e.season_id)) bySeason.set(e.season_id, []);
@@ -194,14 +164,13 @@ export async function detectIntros({ all = false } = {}) {
       db.exec('BEGIN');
       for (const e of list) {
         const f = found.get(e.id);
-        if (f) { save.run(e.id, Math.max(0, f.s), f.e, f.src); introState.found++; }
-        mark.run(e.id, Date.now());
+        if (f) { saveSegment(e.id, 'Intro', Math.max(0, f.s), f.e, f.src); introState.found++; }
+        markDone(e.id, 'Intro');
         introState.done++;
       }
       db.exec('COMMIT');
     }
-    // opgeruimde afleveringen
-    db.exec("DELETE FROM segments WHERE item_id NOT IN (SELECT id FROM items); DELETE FROM intro_done WHERE item_id NOT IN (SELECT id FROM items)");
+    dropOrphans();
   } catch (e) {
     try { db.exec('ROLLBACK'); } catch { /* er was geen open transactie */ }
     console.error('[intro]', e);
@@ -215,9 +184,9 @@ export async function detectIntros({ all = false } = {}) {
 
 export function introCounts() {
   return {
-    withIntro: db.prepare("SELECT COUNT(*) AS n FROM segments WHERE kind = 'Intro'").get().n,
+    withIntro: countSegments('Intro'),
     episodes: db.prepare("SELECT COUNT(*) AS n FROM items WHERE type = 'Episode'").get().n,
-    checked: db.prepare('SELECT COUNT(*) AS n FROM intro_done').get().n,
+    checked: countDone('Intro'),
   };
 }
 

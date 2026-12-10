@@ -28,6 +28,7 @@ export function fileInfo(r) {
     r.originalTitle && r.originalTitle !== r.name ? ['Originele titel', r.originalTitle] : null,
     r.seconds ? ['Duur', fmtDur(r.seconds)] : null,
     r.intro ? ['Intro', `${fmtClock(r.intro.start_s)} tot ${fmtClock(r.intro.end_s)} (${r.intro.source})`] : null,
+    r.outro ? ['Aftiteling', `${fmtClock(r.outro.start_s)} tot ${fmtClock(r.outro.end_s)} (${r.outro.source})`] : null,
     r.size ? ['Grootte', fmtBytes(r.size)] : null,
     r.container ? ['Container', r.container.toUpperCase()] : null,
     r.bitrate ? ['Bitrate', `${(r.bitrate / 1e6).toFixed(1)} Mbit/s`] : null,

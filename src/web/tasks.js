@@ -67,7 +67,7 @@ export async function pageTasks() {
           scheduleControl(t, draw),
           h('div', { class: 'tact' },
             h('button', { class: 'btn primary', disabled: t.running || t.disabled, onclick: async () => { try { await api(`/cue/api/tasks/${t.id}/run`, { method: 'POST', body: {} }); toast(`${t.name} gestart`); draw(); } catch (e) { toast(e.message); } } }, 'Nu uitvoeren'),
-            t.id === 'intro' ? h('button', { class: 'btn', disabled: t.running, title: 'Alle afleveringen opnieuw bekijken', onclick: async () => { await api('/cue/api/tasks/intro/run', { method: 'POST', body: { all: true } }); toast('Alles opnieuw gestart'); draw(); } }, 'Alles opnieuw') : null)))),
+            t.id === 'intro' || t.id === 'credits' ? h('button', { class: 'btn', disabled: t.running, title: 'Alles opnieuw bekijken', onclick: async () => { await api(`/cue/api/tasks/${t.id}/run`, { method: 'POST', body: { all: true } }); toast('Alles opnieuw gestart'); draw(); } }, 'Alles opnieuw') : null)))),
       h('p', { class: 'hint', style: 'margin:12px 4px' }, `Taken lopen één voor één. Een tijdstip volgt de tijd van de server: nu ${d.serverTime.hm} (${d.serverTime.zone}). Staat dat niet goed, zet dan TZ in je compose, bijvoorbeeld Europe/Amsterdam.`));
   };
   await draw();

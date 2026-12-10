@@ -1,6 +1,7 @@
 import { cfg } from '../config.js';
 import { setSetting, changePassword } from '../db.js';
 import { detectIntros, introState, introCounts } from '../intro.js';
+import { creditsCounts, creditsState, detectCredits } from '../credits.js';
 import { requestScan, scanState } from '../scanner.js';
 import { getKey, metaState, refreshMetadata, refreshEpisodes } from '../meta.js';
 import { allowedTypes, checkSchedule, getSchedule, setSchedule, taskIds } from '../tasks.js';
@@ -17,6 +18,8 @@ A('GET', /^\/cue\/api\/settings$/, (c) =>
 // Taken: overzicht en direct starten
 A('GET', /^\/cue\/api\/tasks$/, (c) => {
   const ic = introCounts();
+  const cc = creditsCounts();
+  const cs = creditsState;
   const m = metaState;
   send(c.res, 200, {
     serverTime: { hm: new Date().toTimeString().slice(0, 5), zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
@@ -24,6 +27,7 @@ A('GET', /^\/cue\/api\/tasks$/, (c) => {
       { id: 'scan', name: 'Bibliotheken scannen', text: 'Zoekt nieuwe, gewijzigde en verwijderde bestanden.', running: scanState.running, progress: scanState.total ? scanState.done / scanState.total : null, last: scanState.finishedAt, info: scanState.running ? `${scanState.done} van ${scanState.total} bestanden${scanState.library ? ' in ' + scanState.library : ''}` : scanState.stats ? `${scanState.stats.added} nieuw, ${scanState.stats.removed} verwijderd` : '' },
       { id: 'meta', name: 'Informatie en posters ophalen', text: 'Haalt omschrijvingen, acteurs en posters op bij TMDB.', running: !!m.running, progress: m.total ? m.done / m.total : null, last: m.finishedAt || null, info: getKey() ? `${m.found || 0} gevonden, ${m.missing || 0} niet gevonden` : 'TMDB-sleutel ontbreekt', disabled: !getKey() },
       { id: 'intro', name: 'Intro\'s zoeken', text: 'Vergelijkt afleveringen van een seizoen en markeert de intro, zodat je apps Intro overslaan tonen.', running: introState.running, progress: introState.total ? introState.done / introState.total : null, last: introState.finishedAt, info: `${ic.withIntro} van ${ic.episodes} afleveringen hebben een intro` },
+      { id: 'credits', name: 'Aftiteling zoeken', text: 'Zoekt de aftiteling aan het eind van films en afleveringen, zodat je apps Aftiteling overslaan tonen.', running: cs.running, progress: cs.total ? cs.done / cs.total : null, last: cs.finishedAt, info: `${cc.withCredits} van ${cc.items} titels hebben een aftiteling` },
     ].map((t) => ({ ...t, schedule: getSchedule(t.id), types: allowedTypes(t.id) })),
   });
 });
@@ -41,7 +45,8 @@ A('POST', /^\/cue\/api\/tasks\/([a-z]+)\/run$/, (c) => {
   else if (id === 'meta') {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
     refreshMetadata({ force: !!c.body.force }).then(() => refreshEpisodes({ force: !!c.body.force })).catch((e) => console.error('[meta]', e));
-  } else detectIntros({ all: !!c.body.all }).catch((e) => console.error('[intro]', e));
+  } else if (id === 'intro') detectIntros({ all: !!c.body.all }).catch((e) => console.error('[intro]', e));
+  else detectCredits({ all: !!c.body.all }).catch((e) => console.error('[aftiteling]', e));
   send(c.res, 200, { started: true });
 });
 

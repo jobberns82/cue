@@ -31,6 +31,30 @@ clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S0
 clip(path.join(media, 'series', 'Test Show (2019)', 'Season 01', 'Test Show - S01E02 - Tweede.mp4'));
 clip(path.join(media, 'series', 'Test Show (2019)', 'Season 02', 'Test.Show.S02E01.mkv'));
 
+// Testbestanden voor intro en aftiteling (voor de start van de server, want het maken duurt even)
+const extra = path.join(media, 'extra');
+const chaptered = (file, seconds, chaps) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const meta = path.join(root, 'meta.txt');
+  fs.writeFileSync(meta, ';FFMETADATA1\n' + chaps.map(([a, b, t]) => `[CHAPTER]\nTIMEBASE=1/1000\nSTART=${a * 1000}\nEND=${b * 1000}\ntitle=${t}\n`).join(''));
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `testsrc=size=320x180:rate=25:duration=${seconds}`, '-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}`, '-i', meta, '-map_metadata', '2', '-shortest', '-c:v', 'libx264', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac', file]);
+};
+// 40 s beeld, dan 20 s zwart met witte balkjes: een aftiteling op zwart
+const blackEnd = path.join(extra, 'Films', 'Zwart Einde (2022)', 'Zwart Einde (2022).mp4');
+fs.mkdirSync(path.dirname(blackEnd), { recursive: true });
+execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=25:duration=40',
+  '-f', 'lavfi', '-i', 'color=c=black:size=320x180:rate=25:duration=20,drawbox=x=100:y=60:w=120:h=6:color=white:t=fill,drawbox=x=100:y=100:w=80:h=6:color=white:t=fill',
+  '-f', 'lavfi', '-i', 'sine=frequency=440:duration=60', '-filter_complex', '[0:v][1:v]concat=n=2:v=1:a=0[v]', '-map', '[v]', '-map', '2:a',
+  '-c:v', 'libx264', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', blackEnd]);
+// een donkere scène midden in het laatste stuk is geen aftiteling: daarna is het beeld weer normaal
+const darkMiddle = path.join(extra, 'Films', 'Donker Midden (2023)', 'Donker Midden (2023).mp4');
+fs.mkdirSync(path.dirname(darkMiddle), { recursive: true });
+execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=25:duration=30', '-f', 'lavfi', '-i', 'color=c=black:size=320x180:rate=25:duration=10',
+  '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=25:duration=20', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=60', '-filter_complex', '[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]', '-map', '[v]', '-map', '3:a',
+  '-c:v', 'libx264', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', darkMiddle]);
+chaptered(path.join(extra, 'Films', 'Met Hoofdstuk (2021)', 'Met Hoofdstuk (2021).mp4'), 60, [[0, 45, 'Film'], [45, 60, 'End Credits']]);
+chaptered(path.join(extra, 'Series', 'Extra Show (2020)', 'Season 01', 'Extra Show S01E01.mp4'), 20, [[0, 3, 'Begin'], [3, 10, 'Intro'], [10, 20, 'Verhaal']]);
+
 // Nagebootste TMDB-server
 const jpg = path.join(root, 'poster.jpg');
 execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=200x300:rate=1:duration=1', '-frames:v', '1', jpg]);
@@ -420,7 +444,7 @@ try {
   // geplande taken: standaard, wijzigen en controleren
   {
     const sched = async () => Object.fromEntries((await json('/cue/api/tasks')).tasks.map((t) => [t.id, t.schedule]));
-    assert.deepEqual(await sched(), { scan: { type: 'interval', minutes: 30 }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '03:00' } });
+    assert.deepEqual(await sched(), { scan: { type: 'interval', minutes: 30 }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '03:00' }, credits: { type: 'daily', time: '03:30' } });
     const put = (id, body) => api(`/cue/api/tasks/${id}/schedule`, { method: 'PUT', body });
     assert.equal((await put('scan', { type: 'afterScan' })).status, 400); // de scan kan niet op zichzelf wachten
     assert.equal((await put('scan', { type: 'interval', minutes: 0 })).status, 400);
@@ -430,16 +454,16 @@ try {
     assert.equal((await api('/cue/api/tasks/onbekend/run', { method: 'POST', body: {} })).status, 404);
     assert.equal((await put('intro', { type: 'daily', time: '04:30' })).status, 200);
     assert.equal((await put('scan', { type: 'off' })).status, 200);
-    assert.deepEqual(await sched(), { scan: { type: 'off' }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '04:30' } });
+    assert.deepEqual(await sched(), { scan: { type: 'off' }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '04:30' }, credits: { type: 'daily', time: '03:30' } });
     // Een oude back-up met scaninterval en intro-schakelaar wordt omgezet
     const old = await json('/cue/api/backup');
     old.settings = { scanMinutes: 45, introAuto: '0' };
     assert.equal((await api('/cue/api/restore', { method: 'POST', body: old })).status, 200);
-    assert.deepEqual(await sched(), { scan: { type: 'interval', minutes: 45 }, meta: { type: 'afterScan' }, intro: { type: 'off' } });
+    assert.deepEqual(await sched(), { scan: { type: 'interval', minutes: 45 }, meta: { type: 'afterScan' }, intro: { type: 'off' }, credits: { type: 'daily', time: '03:30' } });
     // Een back-up in het nieuwe formaat zet de moment per taak terug
     old.settings = { serverName: 'Thuis', tasks: { scan: { type: 'interval', minutes: 30 }, intro: { type: 'daily', time: '03:00' } } };
     assert.equal((await api('/cue/api/restore', { method: 'POST', body: old })).status, 200);
-    assert.deepEqual(await sched(), { scan: { type: 'interval', minutes: 30 }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '03:00' } });
+    assert.deepEqual(await sched(), { scan: { type: 'interval', minutes: 30 }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '03:00' }, credits: { type: 'daily', time: '03:30' } });
     ok('geplande taken: standaard, controle, back-up');
   }
 
@@ -751,9 +775,61 @@ try {
   assert.deepEqual(newEps.map((e) => e.UserData.Played), oldEps.map((e) => e.UserData.Played));
   ok('hernoemde serie-map houdt favoriet en gekeken afleveringen');
 
+  // Intro en aftiteling, zoals de Jellyfin-plug-ins: een hoofdstuk gaat voor, anders zwart beeld aan het eind
+  {
+    const extra = path.join(media, 'extra');
+    for (const [name, kind, dir] of [['Extra films', 'movies', 'Films'], ['Extra series', 'tvshows', 'Series']]) {
+      assert.equal((await api('/cue/api/libraries', { method: 'POST', body: { name, kind, meta: 'off', paths: [path.join(extra, dir)] } })).status, 201);
+    }
+    await rescan();
+    const runTask = async (id) => {
+      const t0 = Date.now();
+      assert.equal((await api(`/cue/api/tasks/${id}/run`, { method: 'POST', body: { all: true } })).status, 200);
+      for (let i = 0; i < 200; i++) {
+        const t = (await json('/cue/api/tasks')).tasks.find((x) => x.id === id);
+        if (!t.running && t.last >= t0) return;
+        await sleep(200);
+      }
+      assert.fail(`taak ${id} klaar`);
+    };
+    const segments = async (term) => {
+      const m = (await json(`/Items?IncludeItemTypes=Movie&Recursive=true&SearchTerm=${term}`)).Items[0];
+      return (await json(`/MediaSegments/${m.Id}`)).Items;
+    };
+
+    await runTask('credits');
+    const seconds = (ticks) => ticks / 1e7;
+    const black = await segments('Zwart');
+    assert.equal(black.length, 1);
+    assert.equal(black[0].Type, 'Outro');
+    assert.ok(Math.abs(seconds(black[0].StartTicks) - 40) <= 1.5, `begin ${seconds(black[0].StartTicks)}`);
+    assert.ok(Math.abs(seconds(black[0].EndTicks) - 60) <= 1, `eind ${seconds(black[0].EndTicks)}`);
+    const chap = await segments('Hoofdstuk');
+    assert.equal(chap.length, 1);
+    assert.equal(seconds(chap[0].StartTicks), 45);
+    // gewone testfilms (4 s, geen aftiteling) krijgen niets
+    assert.deepEqual(await segments('Another'), []);
+    assert.deepEqual(await segments('Donker'), []);
+    const blackItem = (await json('/Items?IncludeItemTypes=Movie&Recursive=true&SearchTerm=Zwart')).Items[0];
+    assert.equal((await json(`/cue/api/item/${blackItem.Id}`)).outro.source, 'zwart beeld');
+    ok('aftiteling: hoofdstuk en zwart beeld, als Outro in MediaSegments');
+
+    await runTask('intro');
+    const ep = (await json('/Items?IncludeItemTypes=Episode&Recursive=true')).Items.find((e) => e.SeriesName === 'Extra Show');
+    const intro = (await json(`/MediaSegments/${ep.Id}`)).Items;
+    assert.deepEqual(intro.map((x) => [x.Type, seconds(x.StartTicks), seconds(x.EndTicks)]), [['Intro', 3, 10]]);
+    ok('intro uit hoofdstuk in MediaSegments');
+
+    // Hernoemen houdt de aftiteling
+    fs.renameSync(blackEnd, path.join(path.dirname(blackEnd), 'Zwart Einde Nieuw (2022).mp4'));
+    await rescan();
+    assert.equal((await segments('Nieuw')).length, 1);
+    ok('hernoemd bestand houdt zijn aftiteling');
+  }
+
   console.log(`\n${passed} controles geslaagd`);
 } catch (e) {
-  console.error('\nMISLUKT:', e.message);
+  console.error('\nMISLUKT:', e.message, e.cause?.message || '');
   console.error('--- serverlog ---\n' + log);
   process.exitCode = 1;
 } finally {

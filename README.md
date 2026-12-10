@@ -68,4 +68,4 @@ Een bestand krijgt zijn id van het pad. Hernoem of verplaats je een bestand, dan
 
 Open `http://<ip van je server>:7097` in je browser en log in als beheerder. Links staat alles: overzicht, bibliotheken, taken, instellingen en logboek. Bibliotheken maak je daar zelf aan door mappen te kiezen.
 
-Bij Taken kies je voor het scannen, het ophalen van informatie en het zoeken naar intro's wanneer ze lopen: elke zoveel minuten, elke dag op een tijdstip, na elke scan, of niet automatisch. Standaard scant CUE elke 30 minuten, haalt de informatie op na elke scan en zoekt het 's nachts om 03:00 naar intro's. Taken lopen één voor één.
+Bij Taken kies je voor het scannen, het ophalen van informatie en het zoeken naar intro's wanneer ze lopen: elke zoveel minuten, elke dag op een tijdstip, na elke scan, of niet automatisch. Standaard scant CUE elke 30 minuten, haalt de informatie op na elke scan en zoekt het 's nachts om 03:00 naar intro's en om 03:30 naar aftitelingen. Taken lopen één voor één.

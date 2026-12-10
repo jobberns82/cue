@@ -2,6 +2,13 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.9.0
+
+- Aftiteling overslaan: CUE zoekt de aftiteling van films en afleveringen, zoals de Jellyfin-plug-ins. Een hoofdstuk met de naam van een aftiteling (credits, outro, ending, aftiteling) gaat voor. Anders kijkt CUE in het laatste kwartier (nooit meer dan 40% van het bestand) naar het eerste zwarte stuk vanaf waar het beeld tot het eind bijna steeds zwart is. Alleen sleutelbeelden worden bekeken, dat is snel en nauwkeurig tot ongeveer een seconde. Een donkere scène met daarna gewoon beeld telt niet mee, en een aftiteling over beeld heen (zonder zwarte achtergrond) wordt niet gevonden.
+- De aftiteling gaat als `Outro` mee in `/MediaSegments`, naast `Intro`. In de webspeler staat een knop Aftiteling overslaan; bij een volgende aflevering komt de knop Volgende aflevering vanaf het begin van de aftiteling.
+- Nieuwe taak Aftiteling zoeken bij Taken, standaard 's nachts om 03:30 (na het zoeken naar intro's). Is een bestand niet te lezen, dan wordt het de volgende keer opnieuw geprobeerd.
+- Intro's en aftitelingen delen nu één opslag voor segmenten en voor wat al is onderzocht (`segments.js`). De oude lijst van onderzochte afleveringen wordt bij de eerste start overgenomen. Een onbekende taak in de planner geeft een nette melding.
+
 ## 1.8.0
 
 - Eerste gebruik: op een nieuwe server start een wizard waarin je de beheerder aanmaakt, je bibliotheken kiest en de servernaam en TMDB-sleutel invult. Zolang er geen gebruiker is kan alleen de eerste beheerder worden aangemaakt, daarna is dat adres dicht. Een server met gebruikers wordt als ingericht gezien en toont de wizard niet.

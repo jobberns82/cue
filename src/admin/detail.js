@@ -5,6 +5,7 @@ import path from 'node:path';
 import { cfg, normId, TICKS } from '../config.js';
 import { db } from '../db.js';
 import { introOf } from '../intro.js';
+import { segmentOf } from '../segments.js';
 import { useTmdb } from '../scanner.js';
 import { cachedImage, getKey, refreshMetadata, refreshEpisodes, tmdbSearch, identify, tmdbImages } from '../meta.js';
 import { getUserData } from '../db.js';
@@ -48,7 +49,7 @@ A('GET', /^\/cue\/api\/item\/([0-9a-f]+)$/, (c) => {
     ...rowOut(r, c.user.id),
     container: r.container, bitrate: r.bitrate, streams: all.map((x) => (x.Type === 'Subtitle' ? { ...x, IsText: isTextSub(x) } : x)),
     defaults: { audio: ordinal('Audio', pick.audio), sub: ordinal('Subtitle', pick.sub) },
-    custom: { poster: !!r.custom_poster, backdrop: !!r.custom_backdrop, logo: !!r.custom_logo }, tmdbLocked: !!r.tmdb_lock, tmdbId: r.tmdb_id || null, intro: introOf(r.id), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
+    custom: { poster: !!r.custom_poster, backdrop: !!r.custom_backdrop, logo: !!r.custom_logo }, tmdbLocked: !!r.tmdb_lock, tmdbId: r.tmdb_id || null, intro: introOf(r.id), outro: segmentOf(r.id, 'Outro'), libraryId: r.library_id, seriesId: r.series_id, extra, hasBackdrop: !!backdropOf(r),
     seasons: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Season' AND series_id = ?").get(r.id).n : null,
     episodes: r.type === 'Series' ? db.prepare("SELECT COUNT(*) AS n FROM items WHERE type='Episode' AND series_id = ?").get(r.id).n : null,
     related: related(r, extra),
