@@ -426,6 +426,8 @@ try {
     assert.equal((await put('scan', { type: 'interval', minutes: 0 })).status, 400);
     assert.equal((await put('intro', { type: 'daily', time: '25:00' })).status, 400);
     assert.equal((await put('intro', { type: 'nu' })).status, 400);
+    assert.equal((await put('onbekend', { type: 'off' })).status, 404);
+    assert.equal((await api('/cue/api/tasks/onbekend/run', { method: 'POST', body: {} })).status, 404);
     assert.equal((await put('intro', { type: 'daily', time: '04:30' })).status, 200);
     assert.equal((await put('scan', { type: 'off' })).status, 200);
     assert.deepEqual(await sched(), { scan: { type: 'off' }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '04:30' } });

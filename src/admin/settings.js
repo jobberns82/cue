@@ -3,7 +3,7 @@ import { setSetting, changePassword } from '../db.js';
 import { detectIntros, introState, introCounts } from '../intro.js';
 import { requestScan, scanState } from '../scanner.js';
 import { getKey, metaState, refreshMetadata, refreshEpisodes } from '../meta.js';
-import { allowedTypes, checkSchedule, getSchedule, setSchedule } from '../tasks.js';
+import { allowedTypes, checkSchedule, getSchedule, setSchedule, taskIds } from '../tasks.js';
 import { send } from '../http.js';
 import { LANGUAGES, SUBTITLE_MODES, playPrefs, setPlayPrefs } from '../playprefs.js';
 import { A, fail, roots } from './common.js';
@@ -27,14 +27,16 @@ A('GET', /^\/cue\/api\/tasks$/, (c) => {
     ].map((t) => ({ ...t, schedule: getSchedule(t.id), types: allowedTypes(t.id) })),
   });
 });
-A('PUT', /^\/cue\/api\/tasks\/(scan|meta|intro)\/schedule$/, (c) => {
+A('PUT', /^\/cue\/api\/tasks\/([a-z]+)\/schedule$/, (c) => {
+  if (!taskIds().includes(c.m[1])) return fail(c, 'Onbekende taak', 404);
   const { schedule, error } = checkSchedule(c.m[1], c.body);
   if (error) return fail(c, error);
   setSchedule(c.m[1], schedule);
   send(c.res, 200, schedule);
 });
-A('POST', /^\/cue\/api\/tasks\/(scan|meta|intro)\/run$/, (c) => {
+A('POST', /^\/cue\/api\/tasks\/([a-z]+)\/run$/, (c) => {
   const id = c.m[1];
+  if (!taskIds().includes(id)) return fail(c, 'Onbekende taak', 404);
   if (id === 'scan') requestScan();
   else if (id === 'meta') {
     if (!getKey()) return fail(c, 'Vul eerst je TMDB-sleutel in bij Instellingen');
