@@ -177,11 +177,38 @@ db.prepare('DELETE FROM tokens WHERE last_seen < ?').run(Date.now() - 365 * 86_4
 const SEEN_EVERY_MS = 60_000;
 const tokenQuery = db.prepare('SELECT u.*, t.device_id, t.device, t.client, t.version AS app_version, t.last_seen FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token = ?');
 const touchToken = db.prepare('UPDATE tokens SET last_seen = ? WHERE token = ?');
+
+// ---------- API-sleutels ----------
+// Een sleutel is voor andere apps (bijvoorbeeld Recomedia) en werkt als de beheerder die hem aanmaakte.
+// Alleen een hash wordt bewaard; de sleutel zelf is één keer zichtbaar.
+
+db.exec('CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY, name TEXT NOT NULL, user_id TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, last_used INTEGER)');
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+
+export function createApiKey(userId, name) {
+  const key = crypto.randomBytes(16).toString('hex');
+  const id = crypto.randomBytes(8).toString('hex');
+  db.prepare('INSERT INTO api_keys (id,name,user_id,key_hash,created) VALUES (?,?,?,?,?)').run(id, name, userId, sha256(key), Date.now());
+  return { id, key };
+}
+
+export const listApiKeys = () => db.prepare('SELECT id, name, created, last_used AS lastUsed FROM api_keys ORDER BY created').all();
+export const deleteApiKey = (id) => Number(db.prepare('DELETE FROM api_keys WHERE id = ?').run(id).changes) > 0;
+
+const keyQuery = db.prepare('SELECT u.*, k.id AS key_id, COALESCE(k.last_used, 0) AS last_seen FROM api_keys k JOIN users u ON u.id = k.user_id WHERE k.key_hash = ?');
+const touchKey = db.prepare('UPDATE api_keys SET last_used = ? WHERE id = ?');
+
+// De gebruiker bij een token van een apparaat of bij een API-sleutel
 export function userByToken(token) {
   if (!token) return null;
   const row = tokenQuery.get(token);
-  if (row && Date.now() - row.last_seen > SEEN_EVERY_MS) touchToken.run(Date.now(), token);
-  return row || null;
+  if (row) {
+    if (Date.now() - row.last_seen > SEEN_EVERY_MS) touchToken.run(Date.now(), token);
+    return row;
+  }
+  const key = keyQuery.get(sha256(token));
+  if (key && Date.now() - key.last_seen > SEEN_EVERY_MS) touchKey.run(Date.now(), key.key_id);
+  return key || null;
 }
 
 // ---------- Gebruikersdata (kijkvoortgang) ----------

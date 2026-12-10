@@ -4,3 +4,4 @@ import './admin/titles.js';
 import './admin/detail.js';
 import './admin/backup.js';
 import './admin/settings.js';
+import './admin/keys.js';

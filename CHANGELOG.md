@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.10.0
+
+- API-sleutels voor andere apps, zoals bij Jellyfin: bij Instellingen maak je een sleutel aan, zie je wanneer hij is gebruikt en trek je hem in. Een sleutel werkt als de beheerder die hem aanmaakte, via `X-Emby-Token` of `api_key`. CUE bewaart alleen een hash; de sleutel is één keer zichtbaar. Zo kan Recomedia met `JELLYFIN_KEY` aan CUE vragen welke films en series je hebt (gekoppeld op TMDB-id) en zet het een vinkje erbij. Getest met de echte Recomedia-code tegen CUE, ook na het intrekken van de sleutel.
+
 ## 1.9.0
 
 - Aftiteling overslaan: CUE zoekt de aftiteling van films en afleveringen, zoals de Jellyfin-plug-ins. Een hoofdstuk met de naam van een aftiteling (credits, outro, ending, aftiteling) gaat voor. Anders kijkt CUE in het laatste kwartier (nooit meer dan 40% van het bestand) naar het eerste zwarte stuk vanaf waar het beeld tot het eind bijna steeds zwart is. Alleen sleutelbeelden worden bekeken, dat is snel en nauwkeurig tot ongeveer een seconde. Een donkere scène met daarna gewoon beeld telt niet mee, en een aftiteling over beeld heen (zonder zwarte achtergrond) wordt niet gevonden.

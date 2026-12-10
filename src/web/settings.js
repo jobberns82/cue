@@ -1,5 +1,5 @@
 // Pagina: Opruimen, Instellingen en Logboek
-import { api, dataTable, emptyState, fmtBytes, fmtDay, fmtRes, h, icon, pageHead, state, toast } from './core.js';
+import { api, confirmBox, dataTable, emptyState, fmtBytes, fmtDate, fmtDay, fmtRes, h, icon, modal, pageHead, state, toast } from './core.js';
 import { LANGS } from './player.js';
 import { listState } from './library.js';
 import { refreshStatus, render } from './router.js';
@@ -104,8 +104,70 @@ function passwordForm() {
     } }, 'Wachtwoord wijzigen'));
 }
 
+// ---------- API-sleutels ----------
+
+function showKey(key) {
+  const box = h('input', { type: 'text', readonly: true, value: key, onfocus: (e) => e.target.select() });
+  const m = modal({
+    title: 'Je API-sleutel',
+    body: h('div', {}, h('p', { style: 'margin-top:0' }, 'Kopieer deze sleutel nu. Hij wordt maar één keer getoond.'), h('div', { class: 'field' }, box)),
+    footer: [
+      h('button', { class: 'btn', onclick: () => { box.select(); navigator.clipboard?.writeText(key).then(() => toast('Gekopieerd'), () => toast('Selecteer de sleutel en kopieer hem')); } }, 'Kopiëren'),
+      h('button', { class: 'btn primary', onclick: () => m.close() }, 'Klaar'),
+    ],
+  });
+  box.select();
+}
+
+function newKeyDialog() {
+  const err = h('div', { class: 'error', hidden: true });
+  const name = h('input', { type: 'text', maxlength: 40, placeholder: 'Bijvoorbeeld Recomedia' });
+  const m = modal({
+    title: 'API-sleutel aanmaken',
+    body: h('div', {}, err, h('div', { class: 'field' }, h('label', {}, 'Naam'), name)),
+    footer: [
+      h('button', { class: 'btn', onclick: () => m.close() }, 'Annuleren'),
+      h('button', { class: 'btn primary', onclick: async () => {
+        try {
+          const { key } = await api('/cue/api/keys', { method: 'POST', body: { name: name.value } });
+          m.close();
+          showKey(key);
+          render(true);
+        } catch (e) {
+          err.textContent = e.message;
+          err.hidden = false;
+        }
+      } }, 'Aanmaken'),
+    ],
+  });
+  name.focus();
+}
+
+async function revokeKey(k) {
+  if (!(await confirmBox('Sleutel intrekken', `Apps die de sleutel "${k.name}" gebruiken hebben daarna geen toegang meer.`, 'Intrekken'))) return;
+  try {
+    await api(`/cue/api/keys/${k.id}`, { method: 'DELETE' });
+    toast('Sleutel ingetrokken');
+    render(true);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function keysCard(keys) {
+  return h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'API-sleutels'), h('button', { class: 'btn small', onclick: newKeyDialog }, icon('plus'), 'Sleutel aanmaken')),
+    h('div', { class: 'pad', style: 'padding-bottom:12px;color:var(--muted)' }, 'Voor andere apps, bijvoorbeeld Recomedia. Een sleutel geeft dezelfde toegang als jouw account.'),
+    keys.length ? dataTable([
+      { label: 'Naam', render: (k) => k.name },
+      { label: 'Aangemaakt', render: (k) => fmtDay(k.created) },
+      { label: 'Laatst gebruikt', render: (k) => (k.lastUsed ? fmtDate(k.lastUsed) : 'Nog niet') },
+      { label: '', cls: 'actions', render: (k) => h('button', { class: 'btn small icon danger', title: 'Intrekken', onclick: () => revokeKey(k) }, icon('trash')) },
+    ], keys) : emptyState('Nog geen sleutels'));
+}
+
 export async function pageSettings() {
   const s = await api('/cue/api/settings');
+  const keys = await api('/cue/api/keys');
   const name = h('input', { type: 'text', value: s.serverName, maxlength: 40 });
   const tmdbKey = h('input', { type: 'password', placeholder: s.hasTmdbKey ? 'Sleutel is ingesteld (leeg laten om te behouden)' : 'Plak hier je TMDB-sleutel', autocomplete: 'off' });
   const meta = state.status.meta;
@@ -163,6 +225,7 @@ export async function pageSettings() {
       h('div', { class: 'pad' },
         h('p', { style: 'margin-top:0' }, 'Voeg CUE in Infuse of Swiftfin toe als Jellyfin-server met dit adres en je gebruikersnaam en wachtwoord.'),
         h('dl', { class: 'kv' }, h('dt', {}, 'Adres'), h('dd', {}, addr)))),
+    keysCard(keys),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Server')),
       h('div', { class: 'pad' }, h('dl', { class: 'kv' },
         h('dt', {}, 'Versie'), h('dd', {}, s.version),

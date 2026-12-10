@@ -441,6 +441,27 @@ try {
   assert.equal((await json('/System/Info/Public')).ServerName, 'Thuis');
   ok('instellingen');
 
+  // API-sleutels voor andere apps (zoals Recomedia): één keer zichtbaar, werken als de beheerder, in te trekken
+  {
+    assert.equal((await api('/cue/api/keys', { method: 'POST', body: { name: '' } })).status, 400);
+    const made = await json('/cue/api/keys', { method: 'POST', body: { name: 'Recomedia' } });
+    assert.match(made.key, /^[0-9a-f]{32}$/);
+    const asKey = (p, how = 'header') => fetch(base + p + (how === 'query' ? `${p.includes('?') ? '&' : '?'}api_key=${made.key}` : ''), { headers: how === 'header' ? { 'X-Emby-Token': made.key } : {} });
+    assert.equal((await asKey('/Items?Recursive=true&IncludeItemTypes=Movie,Series&Fields=ProviderIds&StartIndex=0&Limit=2000')).status, 200);
+    assert.equal((await asKey('/Items?Recursive=true', 'query')).status, 200);
+    assert.equal((await asKey('/cue/api/status')).status, 200);
+    assert.equal((await fetch(base + '/Items?Recursive=true', { headers: { 'X-Emby-Token': 'a'.repeat(32) } })).status, 401);
+    const listed = await json('/cue/api/keys');
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].name, 'Recomedia');
+    assert.ok(listed[0].lastUsed);
+    assert.ok(!JSON.stringify(listed).includes(made.key), 'de sleutel zelf wordt niet opnieuw getoond');
+    assert.equal((await api(`/cue/api/keys/${made.id}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await asKey('/Items?Recursive=true')).status, 401);
+    assert.equal((await api(`/cue/api/keys/${made.id}`, { method: 'DELETE' })).status, 404);
+    ok('API-sleutels: aanmaken, gebruiken, intrekken');
+  }
+
   // geplande taken: standaard, wijzigen en controleren
   {
     const sched = async () => Object.fromEntries((await json('/cue/api/tasks')).tasks.map((t) => [t.id, t.schedule]));
