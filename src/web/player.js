@@ -127,7 +127,10 @@ export async function openPlayer(id) {
     if (video.paused) video.play().catch(() => {}); else video.pause();
   }
   function fs() {
-    if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen?.();
+    if (document.fullscreenElement) document.exitFullscreen();
+    // iPhone: alleen het videoelement kan schermvullend, in de speler van iOS zelf; die draait mee naar landscape
+    else if (document.fullscreenEnabled) root.requestFullscreen();
+    else video.webkitEnterFullscreen?.();
   }
   const report = (kind) => {
     const body = { ItemId: r.id, PositionTicks: Math.round(cur() * 1e7) };

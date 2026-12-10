@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.10.3
+
+- Webspeler op iPhone: de schermvullend-knop opent nu de videospeler van iOS. Op iPhone kan alleen het videoelement schermvullend, en die speler draait mee naar landscape. Op andere apparaten verandert er niets.
+
 ## 1.10.2
 
 - Startpagina: een aflevering die al bij Verder kijken staat, staat niet meer ook bij Volgende aflevering. In de Jellyfin-API doet `/Shows/NextUp?enableResumable=false` hetzelfde, zoals bij Jellyfin.
