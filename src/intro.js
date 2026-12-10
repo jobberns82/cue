@@ -2,9 +2,8 @@
 // en zoekt het langste stuk dat (bijna) identiek klinkt. Hoofdstukken met "intro" gaan voor.
 import { execFile, spawn } from 'node:child_process';
 import { db } from './db.js';
-import { afterScan } from './scanner.js';
+import { defineTask } from './tasks.js';
 import { onRename } from './renames.js';
-import { getSetting } from './db.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS segments (
   item_id TEXT, kind TEXT, start_s REAL, end_s REAL, source TEXT, PRIMARY KEY (item_id, kind)
@@ -222,6 +221,4 @@ export function introCounts() {
   };
 }
 
-afterScan(2, () => {
-  if (getSetting('introAuto', '1') === '1') return detectIntros().catch((e) => console.error('[intro]', e));
-});
+defineTask({ id: 'intro', order: 2, run: () => detectIntros().catch((e) => console.error('[intro]', e)) });

@@ -2,6 +2,14 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.8.0
+
+- Eerste gebruik: op een nieuwe server start een wizard waarin je de beheerder aanmaakt, je bibliotheken kiest en de servernaam en TMDB-sleutel invult. Zolang er geen gebruiker is kan alleen de eerste beheerder worden aangemaakt, daarna is dat adres dicht. Een server met gebruikers wordt als ingericht gezien en toont de wizard niet.
+- De compose heeft geen `ADMIN_USER`, `ADMIN_PASSWORD`, `LIBRARIES`, `SERVER_NAME` en `SCAN_INTERVAL_MIN` meer. Wat daar stond staat nu in de database en in de instellingen. Variabelen die nog in een bestaande compose staan worden genegeerd.
+- Taken plannen: bij Taken kies je per taak (scannen, informatie ophalen, intro's zoeken) wanneer hij loopt: elke zoveel minuten, elke dag op een tijdstip, na elke scan of niet. Taken lopen één voor één. Intro's zoeken staat standaard 's nachts om 03:00 in plaats van na elke scan. Het oude scaninterval en de schakelaar voor intro's zijn hierin opgegaan en worden bij de eerste start omgezet; back-ups met die oude instellingen blijven herstelbaar.
+- Instellingen opgeruimd: de servernaam staat op één plek en de algemene titelvoorkeur voor nieuwe bibliotheken is vervallen (een nieuwe bibliotheek begint op Nederlands en dat kies je per bibliotheek). Het tijdstip van een taak volgt de tijd van de server, die bij Taken staat.
+- Het mapbereik van de mapkiezer blijft `BROWSE_ROOTS`.
+
 ## 1.7.1
 
 - Opruiming zonder verandering van gedrag: ongebruikte functies verwijderd, één gedeelde opzoeking van een item in plaats van drie eigen query's, de opties voor stream en HLS komen uit één functie, en getallen uit een aanvraag gaan overal door dezelfde controle.

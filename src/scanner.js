@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import { cfg, md5, TICKS } from './config.js';
+import { md5, TICKS } from './config.js';
 import { db } from './db.js';
 import { carryOver } from './renames.js';
+import { defineTask, runAfterScan } from './tasks.js';
 
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
 const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -20,32 +21,7 @@ export function loadLibraries() {
   for (const r of rows) libraries.push({ id: r.id, name: r.name, kind: r.kind, paths: JSON.parse(r.paths), meta: r.meta || 'tmdb', titleMode: r.title_mode || null });
 }
 
-// Bij de eerste start nemen we LIBRARIES uit de omgeving over. Dezelfde naam meerdere keer geeft één bibliotheek.
-export function seedLibraries() {
-  const n = db.prepare('SELECT COUNT(*) AS n FROM libraries').get().n;
-  // Alleen bij de allereerste start; wie daarna alles verwijdert, krijgt niets terug
-  const seeded = db.prepare("SELECT value FROM settings WHERE key = 'libraries_seeded'").get();
-  if (!seeded) db.prepare("INSERT INTO settings (key,value) VALUES ('libraries_seeded','1')").run();
-  if (!seeded && n === 0 && cfg.libraries.length) {
-    const grouped = new Map();
-    for (const l of cfg.libraries) {
-      const g = grouped.get(l.name);
-      if (g) g.paths.push(l.path);
-      else grouped.set(l.name, { name: l.name, kind: l.kind, paths: [l.path] });
-    }
-    let order = Date.now();
-    for (const g of grouped.values()) {
-      db.prepare('INSERT INTO libraries (id,name,kind,paths,created) VALUES (?,?,?,?,?)').run(
-        md5('library:' + g.name), g.name, g.kind, JSON.stringify(g.paths), order++,
-      );
-    }
-    console.log(`[cue] ${grouped.size} bibliotheken overgenomen uit LIBRARIES`);
-  }
-  loadLibraries();
-}
-
-// Taken die na een scan draaien, één voor één en in vaste volgorde (laag nummer eerst): eerst het lichte werk
-// dat je meteen ziet (info en posters), daarna het zware werk op de schijf
+// Werk dat na elke scan meteen moet gebeuren, in vaste volgorde (laag nummer eerst). Taken die je kunt plannen staan in tasks.js.
 export const scanHooks = [];
 let afterScanQueue = Promise.resolve();
 export const afterScan = (order, run) => { scanHooks.push({ order, run }); scanHooks.sort((a, b) => a.order - b.order); };
@@ -305,12 +281,13 @@ export async function scanAll() {
     scanState.finishedAt = Date.now();
     scanState.stats = stats;
     scanState.library = null;
-    // Taken na een scan (info ophalen, voorvertoningen, intro's) één voor één, zodat ze de schijf niet samen belasten
-    // Ook na meerdere scans vlak na elkaar: de volgende ronde wacht tot de vorige klaar is
+    // Eerst het vaste werk, daarna de geplande taken die op een scan wachten. Ook na meerdere scans vlak na elkaar:
+    // de volgende ronde wacht tot de vorige klaar is
     afterScanQueue = afterScanQueue.then(async () => {
       for (const hook of scanHooks) {
         try { await hook.run(); } catch (e) { console.error('[scan] hook', e); }
       }
+      runAfterScan();
     });
     if (pending) {
       pending = false;
@@ -436,18 +413,4 @@ async function scanTv(lib, root, runId, stats) {
   }
 }
 
-let timer = null;
-export function startScheduler() {
-  setScanInterval(cfg.scanMinutes);
-  scanAll().catch((e) => console.error('[scan] fout', e));
-}
-
-export function setScanInterval(minutes) {
-  cfg.scanMinutes = minutes;
-  if (timer) clearInterval(timer);
-  timer = null;
-  if (minutes > 0) {
-    timer = setInterval(() => scanAll().catch((e) => console.error('[scan] fout', e)), minutes * 60_000);
-    timer.unref();
-  }
-}
+defineTask({ id: 'scan', order: 0, afterScan: false, run: () => scanAll() });

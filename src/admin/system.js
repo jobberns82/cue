@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg, md5, normId, TICKS } from '../config.js';
-import { db } from '../db.js';
+import { db, getSetting } from '../db.js';
 import { libraries, loadLibraries, requestScan, scanState } from '../scanner.js';
 import { logLines } from '../log.js';
 import { getKey, metaState, refreshMetadata } from '../meta.js';
-import { applyMeta, getTitleMode } from '../titles.js';
+import { applyMeta, DEFAULT_TITLE_MODE, TITLE_MODES } from '../titles.js';
+import { getSchedule } from '../tasks.js';
 import { send } from '../http.js';
 import { A, fail, roots, inRoots, started, VIDEO_EXT } from './common.js';
 
@@ -17,7 +18,7 @@ A('GET', /^\/cue\/api\/status$/, (c) => {
   const libs = libraries.map((l) => {
     const q = (type) => db.prepare('SELECT COUNT(*) AS n FROM items WHERE library_id = ? AND type = ?').get(l.id, type).n;
     const size = db.prepare("SELECT COALESCE(SUM(size),0) AS s FROM items WHERE library_id = ? AND type IN ('Movie','Episode')").get(l.id).s;
-    return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, titleMode: l.titleMode || getTitleMode(), paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
+    return { id: l.id, name: l.name, kind: l.kind, meta: l.meta, titleMode: l.titleMode || DEFAULT_TITLE_MODE, paths: l.paths, movies: q('Movie'), series: q('Series'), episodes: q('Episode'), size };
   });
   const devices = db
     .prepare(
@@ -36,7 +37,8 @@ A('GET', /^\/cue\/api\/status$/, (c) => {
     totalSeconds: Math.round(totals.ticks / TICKS),
     libraries: libs,
     devices,
-    scan: { ...scanState, scanMinutes: cfg.scanMinutes },
+    scan: { ...scanState, schedule: getSchedule('scan') },
+    setupDone: getSetting('setup') === 'done',
     meta: { ...metaState, hasKey: !!getKey(), withMeta: db.prepare("SELECT COUNT(*) AS n FROM items WHERE tmdb_id IS NOT NULL").get().n, titles: count('Movie') + count('Series') },
   });
 });
@@ -122,8 +124,8 @@ function validateLibrary(body, existing, selfId) {
   }
   const meta = body.meta ?? existing?.meta ?? 'tmdb';
   if (!['tmdb', 'off'].includes(meta)) return { error: 'Kies of informatie bij TMDB wordt opgehaald' };
-  const titleMode = body.titleMode ?? existing?.titleMode ?? getTitleMode();
-  if (!['nl', 'original', 'file'].includes(titleMode)) return { error: 'Kies Nederlands, origineel of bestandsnaam voor de titels' };
+  const titleMode = body.titleMode ?? existing?.titleMode ?? DEFAULT_TITLE_MODE;
+  if (!TITLE_MODES.includes(titleMode)) return { error: 'Kies Nederlands, origineel of bestandsnaam voor de titels' };
   return { name, kind, paths: clean, meta, titleMode };
 }
 
@@ -152,7 +154,7 @@ A('PUT', /^\/cue\/api\/libraries\/([0-9a-f]+)$/, (c) => {
   if (v.kind !== row.kind) db.prepare('DELETE FROM items WHERE library_id = ?').run(id);
   db.prepare('UPDATE libraries SET name = ?, kind = ?, paths = ?, meta = ?, title_mode = ? WHERE id = ?').run(v.name, v.kind, JSON.stringify(v.paths), v.meta, v.titleMode, id);
   loadLibraries();
-  if (v.meta !== (row.meta || 'tmdb') || v.titleMode !== (row.title_mode || getTitleMode())) {
+  if (v.meta !== (row.meta || 'tmdb') || v.titleMode !== (row.title_mode || DEFAULT_TITLE_MODE)) {
     // Direct zichtbaar maken wat de nieuwe keuze betekent, daarna eventueel bij TMDB aanvullen
     applyMeta();
     if (v.meta !== 'off') refreshMetadata().catch((e) => console.error('[meta]', e));

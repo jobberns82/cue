@@ -54,8 +54,7 @@ const tmdbMock = http.createServer((req, res) => {
 await new Promise((r) => tmdbMock.listen(tmdbPort, '127.0.0.1', r));
 
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.js'], {
-  env: { ...process.env, TMDB_BASE: `http://127.0.0.1:${tmdbPort}`, TMDB_IMAGE_BASE: `http://127.0.0.1:${tmdbPort}`, BROWSE_ROOTS: media, PORT: String(port), DATA_DIR: data, ADMIN_USER: 'job', ADMIN_PASSWORD: 'geheim', SCAN_INTERVAL_MIN: '0',
-    LIBRARIES: `Films=${path.join(media, 'films')}:movies;Films=${path.join(media, 'films2')}:movies;Series=${path.join(media, 'series')}:tvshows` },
+  env: { ...process.env, TMDB_BASE: `http://127.0.0.1:${tmdbPort}`, TMDB_IMAGE_BASE: `http://127.0.0.1:${tmdbPort}`, BROWSE_ROOTS: media, PORT: String(port), DATA_DIR: data },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let log = '';
@@ -98,11 +97,30 @@ try {
   ok('zonder token geen toegang');
 
   assert.equal((await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'fout' } })).status, 401);
-  const auth = await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim' } });
+  // Eerste gebruik: de eerste beheerder maken kan alleen zolang er nog geen gebruiker is
+  assert.deepEqual(await json('/cue/api/setup'), { needed: true });
+  assert.equal((await api('/cue/api/setup', { method: 'POST', body: { name: 'job', password: 'kort' } })).status, 400);
+  assert.equal((await api('/cue/api/setup', { method: 'POST', body: { name: '', password: 'geheim12' } })).status, 400);
+  assert.equal((await api('/cue/api/setup', { method: 'POST', body: { name: 'job', password: 'geheim12' } })).status, 201);
+  assert.equal((await api('/cue/api/setup', { method: 'POST', body: { name: 'ander', password: 'geheim123' } })).status, 403);
+  assert.deepEqual(await json('/cue/api/setup'), { needed: false });
+  ok('eerste gebruik: beheerder maken, daarna dicht');
+
+  const auth = await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim12' } });
   assert.ok(auth.AccessToken);
   token = auth.AccessToken;
   assert.equal(auth.User.Policy.IsAdministrator, true);
   ok('inloggen');
+
+  // De rest van de wizard: bibliotheken en afronden, met de gewone beheerroutes
+  assert.equal((await json('/cue/api/status')).setupDone, false);
+  assert.equal((await api('/cue/api/setup/done', { method: 'POST', body: {} })).status, 200);
+  assert.equal((await json('/cue/api/status')).setupDone, true);
+  for (const [name, kind, paths] of [['Films', 'movies', ['films', 'films2']], ['Series', 'tvshows', ['series']]]) {
+    const r = await api('/cue/api/libraries', { method: 'POST', body: { name, kind, paths: paths.map((p) => path.join(media, p)) } });
+    assert.equal(r.status, 201);
+  }
+  ok('wizard: bibliotheken maken en afronden');
 
   // wachten tot de scan klaar is
   let movies;
@@ -385,20 +403,43 @@ try {
   // wachtwoord wijzigen
   const pw = (current, next) => api('/cue/api/password', { method: 'POST', body: { current, next } });
   assert.equal((await pw('fout', 'nieuwgeheim1')).status, 400);
-  assert.equal((await pw('geheim', 'kort')).status, 400);
-  const other = (await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim' } })).AccessToken;
-  assert.equal((await pw('geheim', 'nieuwgeheim1')).status, 200);
-  assert.equal((await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim' } })).status, 401);
+  assert.equal((await pw('geheim12', 'kort')).status, 400);
+  const other = (await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim12' } })).AccessToken;
+  assert.equal((await pw('geheim12', 'nieuwgeheim1')).status, 200);
+  assert.equal((await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'geheim12' } })).status, 401);
   assert.ok((await json('/Users/AuthenticateByName', { method: 'POST', body: { Username: 'job', Pw: 'nieuwgeheim1' } })).AccessToken);
   assert.equal((await api('/Users/Me', { headers: { 'X-Emby-Token': other, 'X-Emby-Authorization': AUTH } })).status, 401);
   assert.equal((await pw('nieuwgeheim1', 'geheim123')).status, 200);
   ok('wachtwoord wijzigen: controle, melding bij fout, andere sessies afgemeld');
 
   // instellingen
-  assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { serverName: 'Thuis', scanMinutes: 15 } })).status, 200);
+  assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { serverName: 'Thuis' } })).status, 200);
   assert.equal((await json('/System/Info/Public')).ServerName, 'Thuis');
-  assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { scanMinutes: -3 } })).status, 400);
   ok('instellingen');
+
+  // geplande taken: standaard, wijzigen en controleren
+  {
+    const sched = async () => Object.fromEntries((await json('/cue/api/tasks')).tasks.map((t) => [t.id, t.schedule]));
+    assert.deepEqual(await sched(), { scan: { type: 'interval', minutes: 30 }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '03:00' } });
+    const put = (id, body) => api(`/cue/api/tasks/${id}/schedule`, { method: 'PUT', body });
+    assert.equal((await put('scan', { type: 'afterScan' })).status, 400); // de scan kan niet op zichzelf wachten
+    assert.equal((await put('scan', { type: 'interval', minutes: 0 })).status, 400);
+    assert.equal((await put('intro', { type: 'daily', time: '25:00' })).status, 400);
+    assert.equal((await put('intro', { type: 'nu' })).status, 400);
+    assert.equal((await put('intro', { type: 'daily', time: '04:30' })).status, 200);
+    assert.equal((await put('scan', { type: 'off' })).status, 200);
+    assert.deepEqual(await sched(), { scan: { type: 'off' }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '04:30' } });
+    // Een oude back-up met scaninterval en intro-schakelaar wordt omgezet
+    const old = await json('/cue/api/backup');
+    old.settings = { scanMinutes: 45, introAuto: '0' };
+    assert.equal((await api('/cue/api/restore', { method: 'POST', body: old })).status, 200);
+    assert.deepEqual(await sched(), { scan: { type: 'interval', minutes: 45 }, meta: { type: 'afterScan' }, intro: { type: 'off' } });
+    // Een back-up in het nieuwe formaat zet de moment per taak terug
+    old.settings = { serverName: 'Thuis', tasks: { scan: { type: 'interval', minutes: 30 }, intro: { type: 'daily', time: '03:00' } } };
+    assert.equal((await api('/cue/api/restore', { method: 'POST', body: old })).status, 200);
+    assert.deepEqual(await sched(), { scan: { type: 'interval', minutes: 30 }, meta: { type: 'afterScan' }, intro: { type: 'daily', time: '03:00' } });
+    ok('geplande taken: standaard, controle, back-up');
+  }
 
   const logs = await json('/cue/api/log');
   assert.ok(logs.some((l) => /Bibliotheek aangemaakt/.test(l.text)));
@@ -474,13 +515,6 @@ try {
   assert.equal(all['Test Film (2020)'].Name, 'Testfilm');
   assert.equal(all['Test Film (2020)'].Overview, 'Een testfilm.');
   ok('TMDB: Nederlandse titel en samenvatting');
-
-  assert.equal((await api('/cue/api/settings', { method: 'PUT', body: { titleMode: 'frans' } })).status, 400);
-  await api('/cue/api/settings', { method: 'PUT', body: { titleMode: 'original' } });
-  all = await byId();
-  assert.equal(all['Test Film (2020)'].Name, 'Test Film');
-  await api('/cue/api/settings', { method: 'PUT', body: { titleMode: 'nl' } });
-  ok('algemene titelvoorkeur');
 
   // titelvoorkeur per bibliotheek
   const libBody = (extra) => ({ method: 'PUT', body: { name: 'Films', kind: 'movies', paths: filmsLib.paths, ...extra } });

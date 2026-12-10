@@ -1,8 +1,10 @@
 import './log.js';
 import http from 'node:http';
 import { cfg } from './config.js';
-import { db, ensureAdmin, getSetting } from './db.js';
-import { libraries, seedLibraries, startScheduler } from './scanner.js';
+import { db, getSetting } from './db.js';
+import { libraries, loadLibraries, requestScan } from './scanner.js';
+import { migrateSchedules, startTasks } from './tasks.js';
+import { initSetup } from './setup.js';
 import './admin.js';
 import { registerPlay } from './play.js';
 import { registerTranscode } from './transcode.js';
@@ -16,10 +18,10 @@ import './routes/images.js';
 import './routes/progress.js';
 import './routes/web.js';
 
-ensureAdmin();
-seedLibraries();
+initSetup();
+loadLibraries();
+migrateSchedules();
 cfg.serverName = getSetting('serverName', cfg.serverName);
-cfg.scanMinutes = Number(getSetting('scanMinutes', cfg.scanMinutes));
 
 registerPlay({ route, send });
 registerTranscode({ route, send });
@@ -43,6 +45,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => shutdown(si
 
 server.listen(cfg.port, '0.0.0.0', () => {
   console.log(`[cue] ${cfg.serverName} luistert op poort ${cfg.port} (server-id ${cfg.serverId})`);
-  if (!libraries.length) console.warn('[cue] Geen bibliotheken ingesteld. Zet LIBRARIES, bijvoorbeeld "Films=/media/films:movies;Series=/media/series:tvshows"');
-  startScheduler();
+  if (!libraries.length) console.log('[cue] Nog geen bibliotheken. Open CUE in je browser om te beginnen.');
+  startTasks();
+  requestScan();
 });

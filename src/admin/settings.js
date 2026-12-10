@@ -1,9 +1,9 @@
 import { cfg } from '../config.js';
-import { setSetting, getSetting, changePassword } from '../db.js';
+import { setSetting, changePassword } from '../db.js';
 import { detectIntros, introState, introCounts } from '../intro.js';
-import { requestScan, scanState, setScanInterval } from '../scanner.js';
+import { requestScan, scanState } from '../scanner.js';
 import { getKey, metaState, refreshMetadata, refreshEpisodes } from '../meta.js';
-import { applyMeta, getTitleMode } from '../titles.js';
+import { allowedTypes, checkSchedule, getSchedule, setSchedule } from '../tasks.js';
 import { send } from '../http.js';
 import { LANGUAGES, SUBTITLE_MODES, playPrefs, setPlayPrefs } from '../playprefs.js';
 import { A, fail, roots } from './common.js';
@@ -11,7 +11,7 @@ import { A, fail, roots } from './common.js';
 // ---------- Instellingen ----------
 
 A('GET', /^\/cue\/api\/settings$/, (c) =>
-  send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, version: cfg.version, appVersion: cfg.appVersion, browseRoots: roots, hasTmdbKey: !!getKey(), titleMode: getTitleMode(), play: { ...playPrefs(), languages: LANGUAGES, modes: SUBTITLE_MODES } }),
+  send(c.res, 200, { serverName: cfg.serverName, version: cfg.version, appVersion: cfg.appVersion, browseRoots: roots, hasTmdbKey: !!getKey(), play: { ...playPrefs(), languages: LANGUAGES, modes: SUBTITLE_MODES } }),
 );
 
 // Taken: overzicht en direct starten
@@ -19,13 +19,19 @@ A('GET', /^\/cue\/api\/tasks$/, (c) => {
   const ic = introCounts();
   const m = metaState;
   send(c.res, 200, {
-    introAuto: getSetting('introAuto', '1') === '1',
+    serverTime: { hm: new Date().toTimeString().slice(0, 5), zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
     tasks: [
       { id: 'scan', name: 'Bibliotheken scannen', text: 'Zoekt nieuwe, gewijzigde en verwijderde bestanden.', running: scanState.running, progress: scanState.total ? scanState.done / scanState.total : null, last: scanState.finishedAt, info: scanState.running ? `${scanState.done} van ${scanState.total} bestanden${scanState.library ? ' in ' + scanState.library : ''}` : scanState.stats ? `${scanState.stats.added} nieuw, ${scanState.stats.removed} verwijderd` : '' },
       { id: 'meta', name: 'Informatie en posters ophalen', text: 'Haalt omschrijvingen, acteurs en posters op bij TMDB.', running: !!m.running, progress: m.total ? m.done / m.total : null, last: m.finishedAt || null, info: getKey() ? `${m.found || 0} gevonden, ${m.missing || 0} niet gevonden` : 'TMDB-sleutel ontbreekt', disabled: !getKey() },
       { id: 'intro', name: 'Intro\'s zoeken', text: 'Vergelijkt afleveringen van een seizoen en markeert de intro, zodat je apps Intro overslaan tonen.', running: introState.running, progress: introState.total ? introState.done / introState.total : null, last: introState.finishedAt, info: `${ic.withIntro} van ${ic.episodes} afleveringen hebben een intro` },
-    ],
+    ].map((t) => ({ ...t, schedule: getSchedule(t.id), types: allowedTypes(t.id) })),
   });
+});
+A('PUT', /^\/cue\/api\/tasks\/(scan|meta|intro)\/schedule$/, (c) => {
+  const { schedule, error } = checkSchedule(c.m[1], c.body);
+  if (error) return fail(c, error);
+  setSchedule(c.m[1], schedule);
+  send(c.res, 200, schedule);
 });
 A('POST', /^\/cue\/api\/tasks\/(scan|meta|intro)\/run$/, (c) => {
   const id = c.m[1];
@@ -61,23 +67,11 @@ A('PUT', /^\/cue\/api\/settings$/, (c) => {
     cfg.serverName = name;
     setSetting('serverName', name);
   }
-  if (c.body.scanMinutes !== undefined) {
-    const m = Number(c.body.scanMinutes);
-    if (!Number.isInteger(m) || m < 0 || m > 10080) return fail(c, 'Scaninterval moet een aantal minuten zijn (0 is uit)');
-    setSetting('scanMinutes', m);
-    setScanInterval(m);
-  }
   if (c.body.tmdbKey !== undefined) {
     const k = String(c.body.tmdbKey).trim();
     if (k.length > 600 || /\s/.test(k)) return fail(c, 'Dit lijkt geen geldige TMDB-sleutel');
     setSetting('tmdbKey', k);
     if (k) refreshMetadata().catch((e) => console.error('[meta]', e));
   }
-  if (c.body.introAuto !== undefined) setSetting('introAuto', c.body.introAuto ? '1' : '0');
-  if (c.body.titleMode !== undefined) {
-    if (!['nl', 'original', 'file'].includes(c.body.titleMode)) return fail(c, 'Kies Nederlands, origineel of bestandsnaam');
-    setSetting('titleMode', c.body.titleMode);
-    applyMeta();
-  }
-  send(c.res, 200, { serverName: cfg.serverName, scanMinutes: cfg.scanMinutes, hasTmdbKey: !!getKey(), titleMode: getTitleMode() });
+  send(c.res, 200, { serverName: cfg.serverName, hasTmdbKey: !!getKey() });
 });

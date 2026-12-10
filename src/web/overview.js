@@ -31,7 +31,7 @@ export async function pageOverview() {
             : sc.finishedAt
               ? `Laatste scan ${fmtDate(sc.finishedAt)}${sc.stats ? `, ${sc.stats.added} nieuw, ${sc.stats.removed} verwijderd` : ''}`
               : 'Nog niet gescand',
-          sc.scanMinutes ? `. Automatisch elke ${sc.scanMinutes} minuten.` : '. Automatisch scannen staat uit.'))),
+          `. ${{ off: 'Automatisch scannen staat uit.', interval: `Automatisch elke ${sc.schedule.minutes} minuten.`, daily: `Automatisch elke dag om ${sc.schedule.time}.` }[sc.schedule.type]}`))),
     h('div', { class: 'card' },
       h('header', {}, h('h3', {}, 'Bibliotheken'), h('a', { href: '#/libraries' }, 'Beheren')),
       s.libraries.length

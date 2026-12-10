@@ -107,25 +107,17 @@ function passwordForm() {
 export async function pageSettings() {
   const s = await api('/cue/api/settings');
   const name = h('input', { type: 'text', value: s.serverName, maxlength: 40 });
-  const mins = h('input', { type: 'number', value: s.scanMinutes, min: 0, max: 10080 });
   const tmdbKey = h('input', { type: 'password', placeholder: s.hasTmdbKey ? 'Sleutel is ingesteld (leeg laten om te behouden)' : 'Plak hier je TMDB-sleutel', autocomplete: 'off' });
   const meta = state.status.meta;
-  let titleMode = s.titleMode;
-  const titleSeg = h('div', { class: 'seg' });
-  const drawTitle = () => titleSeg.replaceChildren(...[['nl', 'Nederlands'], ['original', 'Originele titel'], ['file', 'Zoals in de map']].map(([k, label]) =>
-    h('button', { type: 'button', class: titleMode === k ? 'on' : '', onclick: () => { titleMode = k; drawTitle(); } }, label)));
-  drawTitle();
   const addr = `${location.hostname}:${location.port || (location.protocol === 'https:' ? 443 : 80)}`;
   const wrap = h('div', {}, pageHead('Instellingen'));
   wrap.append(h('div', { class: 'content' },
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Algemeen')),
       h('div', { class: 'pad', style: 'max-width:520px' },
         h('div', { class: 'field' }, h('label', {}, 'Servernaam'), name),
-        h('div', { class: 'field' }, h('label', {}, 'Standaard titelvoorkeur voor nieuwe bibliotheken'), titleSeg),
-        h('div', { class: 'field' }, h('label', {}, 'Automatisch scannen (minuten)'), mins, h('div', { class: 'hint' }, '0 zet het uit.')),
         h('button', { class: 'btn primary', onclick: async () => {
           try {
-            await api('/cue/api/settings', { method: 'PUT', body: { serverName: name.value, scanMinutes: Number(mins.value), titleMode } });
+            await api('/cue/api/settings', { method: 'PUT', body: { serverName: name.value } });
             toast('Opgeslagen');
             await refreshStatus();
             render();

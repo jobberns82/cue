@@ -1,24 +1,21 @@
 // De keuze welke titel, samenvatting en genres we tonen.
-import { db, getSetting } from './db.js';
+import { db } from './db.js';
 import { libraries, afterScan, sortName } from './scanner.js';
 
-export const getTitleMode = () => {
-  const m = getSetting('titleMode');
-  return ['nl', 'original', 'file'].includes(m) ? m : 'nl';
-};
+export const TITLE_MODES = ['nl', 'original', 'file'];
+export const DEFAULT_TITLE_MODE = 'nl';
 
 // Bepaalt per titel wat we tonen, volgens de keuze per bibliotheek en de titelvoorkeur
 export function applyMeta() {
-  const titleModeGlobal = getTitleMode();
   db.exec('UPDATE items SET file_name = name WHERE file_name IS NULL');
   const rows = db.prepare("SELECT * FROM items WHERE type IN ('Movie','Series')").all();
   const upd = db.prepare('UPDATE items SET name=?, sort_name=?, disp_name=?, disp_sort=?, overview=?, genres=?, rating=?, extra=? WHERE id=?');
-  const tmodes = new Map(libraries.map((l) => [l.id, l.titleMode || titleModeGlobal]));
+  const tmodes = new Map(libraries.map((l) => [l.id, l.titleMode || DEFAULT_TITLE_MODE]));
   const tmdbOn = new Map(libraries.map((l) => [l.id, l.meta !== 'off']));
   db.exec('BEGIN');
   try {
     for (const r of rows) {
-      const titleMode = tmodes.get(r.library_id) || titleModeGlobal;
+      const titleMode = tmodes.get(r.library_id) || DEFAULT_TITLE_MODE;
       const tm = tmdbOn.get(r.library_id) !== false;
       let title = r.file_name;
       if (titleMode === 'nl') title = (tm && r.tmdb_title) || r.file_name;

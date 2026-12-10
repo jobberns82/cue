@@ -128,7 +128,7 @@ function hashPassword(password, salt) {
   return crypto.scryptSync(password, salt, 32).toString('hex');
 }
 
-function createUser(name, password, admin = false) {
+export function createUser(name, password, admin = false) {
   const salt = crypto.randomBytes(16).toString('hex');
   const id = md5('user:' + name.toLowerCase());
   db.prepare('INSERT INTO users (id,name,salt,hash,admin) VALUES (?,?,?,?,?)').run(
@@ -154,19 +154,7 @@ export function changePassword(user, current, next, keepToken) {
   return true;
 }
 
-export function ensureAdmin() {
-  const count = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
-  if (count > 0) return;
-  let pw = cfg.adminPassword;
-  let generated = false;
-  if (!pw) {
-    pw = crypto.randomBytes(9).toString('base64url');
-    generated = true;
-  }
-  createUser(cfg.adminUser, pw, true);
-  console.log(`[cue] Beheerder aangemaakt: ${cfg.adminUser}`);
-  if (generated) console.log(`[cue] Gegenereerd wachtwoord (eenmalig getoond): ${pw}`);
-}
+export const hasUsers = () => db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0;
 
 export function createToken(userId, info) {
   const token = crypto.randomBytes(16).toString('hex');
@@ -233,6 +221,10 @@ export function getSetting(key, fallback) {
 
 export function setSetting(key, value) {
   db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, String(value));
+}
+
+export function delSetting(key) {
+  db.prepare('DELETE FROM settings WHERE key = ?').run(key);
 }
 
 // Bibliotheken zonder eigen titelvoorkeur nemen de huidige algemene keuze over

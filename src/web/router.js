@@ -9,6 +9,7 @@ import { pageOverview } from './overview.js';
 import { pageCleanup, pageLog, pageSettings } from './settings.js';
 import { pageTasks, stopTasksTimer } from './tasks.js';
 import { pagePerson, pageTitle } from './title.js';
+import { wizard } from './wizard.js';
 
 // ---------- Start en routing ----------
 
@@ -21,7 +22,9 @@ export let renderToken = 0;
 export async function render(keepScroll) {
   const root = document.getElementById('root');
   if (!state.token) {
-    root.replaceChildren(loginScreen());
+    // Een nieuwe server heeft nog geen gebruiker: dan begint de wizard in plaats van het inlogscherm
+    const setup = await api('/cue/api/setup').catch(() => ({ needed: false }));
+    root.replaceChildren(setup.needed ? wizard(false) : loginScreen());
     return;
   }
   const my = ++renderToken;
@@ -29,6 +32,10 @@ export async function render(keepScroll) {
   try {
     if (!state.user) state.user = await api('/Users/Me');
     await refreshStatus();
+    if (!state.status.setupDone) {
+      root.replaceChildren(wizard(true));
+      return;
+    }
     const route = location.hash.replace(/^#/, '') || '/';
     const parts = route.split('/').filter(Boolean);
     let page;

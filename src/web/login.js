@@ -4,6 +4,16 @@ import { refreshStatus, render } from './router.js';
 
 // ---------- Inloggen ----------
 
+// Logt in en onthoudt het token. Alleen beheerders gebruiken dit scherm.
+export async function signIn(username, password) {
+  const r = await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: username, Pw: password } });
+  if (!r.User.Policy.IsAdministrator) throw new ApiError('Alleen beheerders kunnen dit scherm gebruiken');
+  state.token = r.AccessToken;
+  state.user = r.User;
+  localStorage.setItem('cue_token', r.AccessToken);
+  await refreshStatus();
+}
+
 export function loginScreen(message) {
   const err = h('div', { class: 'error', hidden: !message }, message || '');
   const user = h('input', { type: 'text', autocomplete: 'username', autofocus: true });
@@ -12,12 +22,7 @@ export function loginScreen(message) {
     e.preventDefault();
     err.hidden = true;
     try {
-      const r = await api('/Users/AuthenticateByName', { method: 'POST', body: { Username: user.value, Pw: pw.value } });
-      if (!r.User.Policy.IsAdministrator) throw new ApiError('Alleen beheerders kunnen dit scherm gebruiken');
-      state.token = r.AccessToken;
-      state.user = r.User;
-      localStorage.setItem('cue_token', r.AccessToken);
-      await refreshStatus();
+      await signIn(user.value, pw.value);
       render();
     } catch (ex) {
       err.textContent = ex.message;

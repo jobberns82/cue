@@ -4,7 +4,7 @@ import { cfg } from '../config.js';
 import { db, setSetting, getSetting } from '../db.js';
 import { libraries } from '../scanner.js';
 import { refreshMetadata, refreshEpisodes } from '../meta.js';
-import { applyMeta } from '../titles.js';
+import { checkSchedule, getSchedule, migrateSchedules, setSchedule, taskIds } from '../tasks.js';
 import { send } from '../http.js';
 import { A, fail, IMAGE_KINDS } from './common.js';
 
@@ -21,12 +21,24 @@ A('GET', /^\/cue\/api\/backup$/, (c) => {
     }
   }
   const locks = db.prepare('SELECT path, tmdb_id FROM items WHERE tmdb_lock = 1 AND tmdb_id IS NOT NULL AND path IS NOT NULL').all();
-  const settings = Object.fromEntries(['serverName', 'scanMinutes', 'introAuto', 'titleMode'].map((k) => [k, getSetting(k, null)]).filter(([, v]) => v !== null));
+  const settings = { serverName: getSetting('serverName', cfg.serverName), tasks: Object.fromEntries(taskIds().map((id) => [id, getSchedule(id)])) };
   const libs = libraries.map((l) => ({ name: l.name, kind: l.kind, paths: l.paths, meta: l.meta, titleMode: l.titleMode || null }));
   const body = JSON.stringify({ app: 'cue', format: 1, version: cfg.appVersion, created: new Date().toISOString(), settings, libraries: libs, userdata, locks, images });
   c.res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="cue-backup-${new Date().toISOString().slice(0, 10)}.json"` });
   c.res.end(body);
 });
+// Instellingen uit een back-up. Oudere back-ups hebben een scaninterval en een schakelaar voor intro's in plaats van de taken.
+function restoreSettings(st) {
+  const name = String(st.serverName || '').trim();
+  if (name && name.length <= 40) { cfg.serverName = name; setSetting('serverName', name); }
+  for (const [id, wanted] of Object.entries(st.tasks || {})) {
+    const { schedule } = checkSchedule(id, wanted);
+    if (schedule) setSchedule(id, schedule);
+  }
+  for (const k of ['scanMinutes', 'introAuto']) if (st[k] !== undefined) setSetting(k, st[k]);
+  migrateSchedules();
+}
+
 A('POST', /^\/cue\/api\/restore$/, (c) => {
   const b = c.body;
   if (!['cue', 'iplay'].includes(b?.app) || b.format !== 1 || !Array.isArray(b.userdata)) return fail(c, 'Dit is geen CUE-back-up');
@@ -66,8 +78,7 @@ A('POST', /^\/cue\/api\/restore$/, (c) => {
     db.exec('ROLLBACK');
     return fail(c, `Herstellen mislukt: ${e.message}`, 500);
   }
-  for (const [k, v] of Object.entries(b.settings || {})) if (['scanMinutes', 'introAuto', 'titleMode'].includes(k)) setSetting(k, v);
-  if (b.settings?.titleMode) applyMeta();
+  restoreSettings(b.settings || {});
   if (locks) refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
   send(c.res, 200, { status, images, locks });
 });

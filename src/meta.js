@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './config.js';
 import { db, getSetting } from './db.js';
-import { useTmdb, afterScan } from './scanner.js';
+import { useTmdb } from './scanner.js';
+import { defineTask } from './tasks.js';
 import { applyMeta } from './titles.js';
 
 const API = process.env.TMDB_BASE || 'https://api.themoviedb.org/3';
@@ -313,7 +314,11 @@ export async function refreshEpisodes({ force = false, only = null } = {}) {
 }
 
 // Na elke scan nieuwe titels aanvullen
-afterScan(1, () => {
-  if (!getKey()) return;
-  return refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
+defineTask({
+  id: 'meta',
+  order: 1,
+  run: () => {
+    if (!getKey()) return;
+    return refreshMetadata().then(() => refreshEpisodes()).catch((e) => console.error('[meta]', e));
+  },
 });
