@@ -328,6 +328,20 @@ try {
   const afterMark = await json(`/cue/api/series/${showId}/episodes`);
   assert.ok(afterMark.seasons[0].episodes.every((e) => e.played) && !afterMark.seasons[1].episodes.some((e) => e.played));
   assert.equal((await json(`/cue/api/item/${showId}`)).resume.played, false);
+
+  // een aflevering die al bij Verder kijken staat, staat niet ook nog bij Volgende aflevering
+  const upNext = (await json('/Shows/NextUp')).Items[0];
+  assert.ok(upNext);
+  await api('/Sessions/Playing/Progress', { method: 'POST', body: { ItemId: upNext.Id, PositionTicks: 10_000_000 } });
+  const homeRows = (await json('/cue/api/home')).rows;
+  assert.ok(homeRows.find((r) => r.title === 'Verder kijken').items.some((x) => x.id === upNext.Id));
+  assert.ok(!(homeRows.find((r) => r.title === 'Volgende aflevering')?.items || []).some((x) => x.id === upNext.Id));
+  assert.ok((await json('/Shows/NextUp')).Items.some((x) => x.Id === upNext.Id));
+  assert.ok(!(await json('/Shows/NextUp?enableResumable=false')).Items.some((x) => x.Id === upNext.Id));
+  await api(`/UserPlayedItems/${upNext.Id}`, { method: 'POST' });
+  await api(`/UserPlayedItems/${upNext.Id}`, { method: 'DELETE' });
+  ok('Verder kijken en Volgende aflevering overlappen niet');
+
   await api(`/UserPlayedItems/${showId}`, { method: 'POST' });
   assert.equal((await json(`/cue/api/item/${showId}`)).resume.played, true);
   await api(`/UserPlayedItems/${showId}`, { method: 'DELETE' });

@@ -58,6 +58,11 @@ function nextUp(c) {
        GROUP BY i.series_id ORDER BY lp DESC`,
     )
     .all(...(seriesFilter ? [c.user.id, seriesFilter] : [c.user.id]));
+  // Zoals bij Jellyfin: met enableResumable=false blijven aflevering die al bij 'Verder kijken' staan hier weg
+  const skipResumable = c.q.enableresumable === 'false';
+  const started = new Set(
+    db.prepare('SELECT item_id FROM userdata WHERE user_id = ? AND position > 0 AND played = 0').all(c.user.id).map((r) => r.item_id),
+  );
   const out = [];
   for (const s of seriesRows) {
     const eps = db
@@ -71,7 +76,7 @@ function nextUp(c) {
       if (e._played) lastPlayed = idx;
     });
     const next = eps.slice(lastPlayed + 1).find((e) => !e._played);
-    if (next) out.push(next);
+    if (next && !(skipResumable && started.has(next.id))) out.push(next);
     if (out.length >= limit) break;
   }
   send(c.res, 200, { Items: out.map((r) => itemDto(r, c.user.id)), TotalRecordCount: out.length, StartIndex: 0 });

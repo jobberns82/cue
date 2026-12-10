@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.10.2
+
+- Startpagina: een aflevering die al bij Verder kijken staat, staat niet meer ook bij Volgende aflevering. In de Jellyfin-API doet `/Shows/NextUp?enableResumable=false` hetzelfde, zoals bij Jellyfin.
+
 ## 1.10.1
 
 - Wizard: de slottekst is korter en algemener. Bij API-sleutels staat geen voorbeeldnaam van een bepaalde app meer.

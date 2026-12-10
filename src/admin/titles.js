@@ -96,7 +96,8 @@ A('GET', /^\/cue\/api\/home$/, (c) => {
     )
     .all(uid)
     .map(card);
-  // Volgende aflevering: per serie de eerstvolgende ongekeken aflevering na de laatst gekeken aflevering
+  // Volgende aflevering: per serie de eerstvolgende ongekeken aflevering na de laatst gekeken aflevering.
+  // Staat die al bij Verder kijken, dan blijft hij hier weg.
   const seen = db
     .prepare(
       `SELECT i.series_id, i.season, i.episode, MAX(u.last_played) AS lp FROM userdata u JOIN items i ON i.id = u.item_id
@@ -116,7 +117,7 @@ A('GET', /^\/cue\/api\/home$/, (c) => {
          ORDER BY i.season, i.episode LIMIT 1`,
       )
       .get(sr.series_id, last.season, last.season, last.episode, uid);
-    if (next) nextUp.push(card(next));
+    if (next && !resume.some((r) => r.id === next.id)) nextUp.push(card(next));
   }
   // Titels (films en series) die je nog niet hebt gezien; de volgorde wisselt per dag
   const day = Math.floor(Date.now() / 86_400_000);
