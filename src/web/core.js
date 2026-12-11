@@ -95,6 +95,20 @@ export function applyTheme() {
 }
 applyTheme();
 
+// Keuze tussen Auto (volgt het apparaat), licht en donker. Auto is geen opgeslagen keuze.
+export function themeSwitch() {
+  const mode = () => localStorage.getItem('cue_theme') || 'auto';
+  const box = h('div', { class: 'thema', role: 'group', 'aria-label': 'Dag- en nachtmodus' });
+  const show = () => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === mode()));
+  for (const [t, label, title] of [['auto', 'Auto', 'Volgt het apparaat'], ['light', '\u2600\ufe0e', 'Licht'], ['dark', '\u263e', 'Donker']]) {
+    const b = h('button', { type: 'button', title, onclick: () => { if (t === 'auto') localStorage.removeItem('cue_theme'); else localStorage.setItem('cue_theme', t); applyTheme(); show(); } }, label);
+    b.dataset.t = t;
+    box.append(b);
+  }
+  show();
+  return box;
+}
+
 // ---------- API ----------
 
 export const state = { imgBust: 0, token: localStorage.getItem('cue_token') || '', user: null, status: null, timer: null };

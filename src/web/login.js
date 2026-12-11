@@ -1,5 +1,5 @@
 // Inloggen
-import { ApiError, api, h, state } from './core.js';
+import { ApiError, api, h, state, themeSwitch } from './core.js';
 import { refreshStatus, render } from './router.js';
 
 // ---------- Inloggen ----------
@@ -29,11 +29,14 @@ export function loginScreen(message) {
       err.hidden = false;
     }
   };
-  return h('div', { class: 'login' },
+  const version = h('span', { class: 'login-versie' });
+  fetch('/cue/api/versie').then((r) => r.json()).then((j) => { version.textContent = `CUE ${j.appVersion}`; }).catch(() => {});
+  return h('div', { class: 'login' }, h('div', { class: 'login-kolom' },
     h('form', { class: 'box', onsubmit: submit }, h('div', { class: 'in' },
       h('div', { class: 'brand' }, h('div', {}, h('img', { class: 'wordmark', src: '/ui/wordmark.svg', alt: 'CUE' }), h('div', { class: 'ver' }, 'Inloggen om te beheren'))),
       err,
       h('div', { class: 'field' }, h('label', {}, 'Gebruikersnaam'), user),
       h('div', { class: 'field' }, h('label', {}, 'Wachtwoord'), pw),
-      h('button', { class: 'btn primary', type: 'submit' }, 'Inloggen'))));
+      h('button', { class: 'btn primary', type: 'submit' }, 'Inloggen'))),
+    h('div', { class: 'login-voet' }, version, themeSwitch())));
 }

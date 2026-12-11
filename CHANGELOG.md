@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.10.4
+
+- Loginscherm: venster even breed als bij de andere apps, met onder het venster het versienummer en een Auto/licht/donker-schakelaar. Nieuw: `GET /cue/api/versie` (zonder inloggen) voor dat versienummer.
+
 ## 1.10.3
 
 - Webspeler op iPhone: de schermvullend-knop opent nu de videospeler van iOS. Op iPhone kan alleen het videoelement schermvullend, en die speler draait mee naar landscape. Op andere apparaten verandert er niets.

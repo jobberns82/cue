@@ -7,10 +7,13 @@ import { logLines } from '../log.js';
 import { getKey, metaState, refreshMetadata } from '../meta.js';
 import { applyMeta, DEFAULT_TITLE_MODE, TITLE_MODES } from '../titles.js';
 import { getSchedule } from '../tasks.js';
-import { send } from '../http.js';
+import { route, send } from '../http.js';
 import { A, fail, roots, inRoots, started, VIDEO_EXT } from './common.js';
 
 // ---------- Status ----------
+
+// Het versienummer van CUE zelf, zodat het ook onder het inlogscherm kan staan.
+route('GET', /^\/cue\/api\/versie$/, (c) => send(c.res, 200, { appVersion: cfg.appVersion }), { auth: false });
 
 A('GET', /^\/cue\/api\/status$/, (c) => {
   const count = (type) => db.prepare('SELECT COUNT(*) AS n FROM items WHERE type = ?').get(type).n;
