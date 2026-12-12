@@ -3,7 +3,8 @@ FROM node:22-alpine
 # ffmpeg levert ffprobe (technische gegevens) en ffmpeg (afbeeldingen uit video, omzetten voor de browser)
 # font-dejavu is het lettertype voor de titel op de bibliotheekafbeeldingen
 # mesa-va-gallium en libva zijn voor GPU-versnelling (VAAPI) op AMD en Intel
-RUN apk add --no-cache ffmpeg tini libva mesa-va-gallium mesa-dri-gallium font-dejavu
+# mesa-vulkan-ati is het Vulkan-stuurprogramma voor AMD (voor HDR omzetten op de GPU met libplacebo)
+RUN apk add --no-cache ffmpeg tini libva mesa-va-gallium mesa-dri-gallium mesa-vulkan-ati font-dejavu
 
 # Standaard OCI-label: hieruit lezen updaters (zoals Cockpit) het versienummer
 ARG VERSION=

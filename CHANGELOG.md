@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.10.5
+
+- Voorbereiding op HDR omzetten op de GPU: de image bevat nu het Vulkan-stuurprogramma voor AMD (`mesa-vulkan-ati`). CUE gebruikt het nog niet; eerst wordt getest of het op de GPU werkt.
+
 ## 1.10.4
 
 - Loginscherm: venster even breed als bij de andere apps, met onder het venster het versienummer en een Auto/licht/donker-schakelaar. Nieuw: `GET /cue/api/versie` (zonder inloggen) voor dat versienummer.
