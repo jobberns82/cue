@@ -39,6 +39,7 @@ const hasGpu = (() => {
 const GPU_MAX_FAILS = 3;
 export const gpu = {
   ok: hasGpu,
+  placebo: false,
   fails: 0,
   failed(reason) {
     this.fails++;
@@ -52,7 +53,19 @@ export const gpu = {
 };
 console.log(`[play] GPU-versnelling: ${hasGpu ? 'aan (VAAPI)' : 'niet beschikbaar, de processor wordt gebruikt'}`);
 
-const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv';
+// HDR omrekenen naar SDR: op de processor (zscale), of op de GPU met Vulkan (libplacebo) als de GPU dat kan
+const TONEMAP_CPU = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv';
+const TONEMAP_GPU = 'libplacebo=tonemapping=bt.2390:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=nv12';
+// Proefopname met precies dit filter (HDR-formaat erin, SDR eruit). Lukt het niet, dan blijft HDR omrekenen op de processor.
+gpu.placebo = hasGpu && (() => {
+  try {
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:d=0.2,format=p010le', '-vf', TONEMAP_GPU, '-f', 'null', '-'], { timeout: 20_000 });
+    return r.status === 0;
+  } catch {
+    return false;
+  }
+})();
+console.log(`[play] HDR omrekenen: ${gpu.placebo ? 'op de GPU (Vulkan)' : 'op de processor'}`);
 const HLS_FIRST = 2;
 const GPU_DECODE = new Set(['h264', 'hevc']);
 
@@ -69,6 +82,9 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   const copy = !burning && mode !== 'transcode' && v && (v.Codec === 'h264' || (v.Codec === 'hevc' && hevc));
   const hdr = !!(v && v.VideoRangeType && v.VideoRangeType !== 'SDR');
   const gpuDecode = useGpu && !copy && v && GPU_DECODE.has(v.Codec);
+  // Met de GPU en Vulkan rekent libplacebo HDR om; anders de processor. Bij inbranden (processor) altijd zscale.
+  const gpuTone = useGpu && gpu.placebo;
+  const TONEMAP = gpuTone ? TONEMAP_GPU : TONEMAP_CPU;
   const args = ['-v', 'error', '-nostdin'];
   // Sneller starten: de eerste 30 seconden meteen, daarna 4x de afspeelsnelheid
   if (hls) args.push('-readrate', '4', '-readrate_initial_burst', '30');
@@ -89,11 +105,14 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
     if (v.Codec === 'hevc') args.push('-tag:v', 'hvc1');
   } else if (useGpu) {
     // Verkleinen op de GPU, HDR omrekenen naar SDR op 1080p-formaat, coderen op de GPU
-    const tone = hdr && hasZscale;
+    const tone = hdr && (gpuTone || hasZscale);
     const size = "w='min(1920,iw)':h=-2";
+    // Eerst verkleinen, dan HDR omrekenen: libplacebo krijgt dan nooit een beeld groter dan 1080p
     const filters = gpuDecode
-      ? [`scale_vaapi=${size}:format=${tone ? 'p010' : 'nv12'}`, ...(tone ? ['hwdownload', 'format=p010le', TONEMAP, 'format=nv12', 'hwupload'] : [])]
-      : [...(tone ? [TONEMAP] : []), "scale='min(1920,iw)':-2", 'format=nv12', 'hwupload'];
+      ? [`scale_vaapi=${size}:format=${tone ? 'p010' : 'nv12'}`, ...(tone ? ['hwdownload', 'format=p010le', TONEMAP, ...(gpuTone ? [] : ['format=nv12']), 'hwupload'] : [])]
+      : gpuTone && tone
+        ? ["scale='min(1920,iw)':-2", TONEMAP, 'hwupload']
+        : [...(tone ? [TONEMAP] : []), "scale='min(1920,iw)':-2", 'format=nv12', 'hwupload'];
     args.push('-c:v', 'h264_vaapi', '-qp', '23', '-vf', filters.join(','));
   } else {
     const filters = [];

@@ -11,7 +11,7 @@ Hij draait zonder externe pakketten (alleen Node 22 en ffmpeg) en is bedoeld voo
 - Technische gegevens via ffprobe (duur, video, audio, ondertitels, HDR en Dolby Vision)
 - Informatie van TMDB in het Nederlands: titel, omschrijving, acteurs, genres, beoordeling, poster, wallpaper en logo. Per bibliotheek aan of uit, met een eigen titelvoorkeur
 - Afbeeldingen: een poster of achtergrond uit de map (`poster.jpg`, `folder.jpg`, `fanart.jpg`) gaat voor TMDB, en wat je zelf kiest gaat altijd voor
-- Afspelen zonder omzetten waar het kan; anders wordt de video omgezet naar H.264, met de GPU (VAAPI) als die er is en anders met de processor
+- Afspelen zonder omzetten waar het kan; anders wordt de video omgezet naar H.264, met de GPU (VAAPI) als die er is en anders met de processor. HDR wordt op de GPU omgerekend naar SDR (Vulkan, AMD) als dat lukt, anders op de processor
 - Verder kijken, volgende aflevering, gezien en niet gezien (ook per seizoen en serie) en favorieten
 - Intro's overslaan, ondertitels en audiosporen kiezen
 - Zoeken, filteren en sorteren

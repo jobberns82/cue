@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.11.0
+
+- HDR en Dolby Vision omrekenen naar SDR op de GPU (Vulkan met libplacebo, zoals Jellyfin dat bij AMD doet) in plaats van op de processor. Bij het starten test CUE dit met een proefopname. Lukt het niet, of faalt het later, dan rekent CUE op de processor, zoals voorheen. Er zijn geen nieuwe instellingen. Beelden worden eerst verkleind naar 1080p en daarna omgerekend. Inbranden van beeldondertitels blijft op de processor. In het logboek staat bij het starten waar HDR wordt omgerekend.
+
 ## 1.10.5
 
 - Voorbereiding op HDR omzetten op de GPU: de image bevat nu het Vulkan-stuurprogramma voor AMD (`mesa-vulkan-ati`). CUE gebruikt het nog niet; eerst wordt getest of het op de GPU werkt.
