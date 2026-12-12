@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.14.5
+
+- Reparatie: een afspeelsessie die gestopt of opgeruimd werd terwijl ffmpeg nog startte (bijvoorbeeld door nieuwe sessies of een speler die opnieuw begint), telde als een mislukking van de GPU, gaf de melding "Interne fout" en schakelde na 3 keer de GPU uit. Gestopte of verbroken sessies tellen nu niet meer mee en geven geen serverfout. De speler krijgt dan een gewoon antwoord (409) en begint zelf opnieuw. Dit geldt voor het afspelen in de browser en voor de losse stream.
+
 ## 1.14.4
 
 - Reparatie: HDR omrekenen op de GPU (1.11.0) viel steeds terug op de processor. Na het omrekenen mist `hwupload` de GPU ("A hardware device reference is required"). De GPU krijgt nu een naam en gaat naar de decoder én de filters (`-init_hw_device`, `-filter_hw_device`), zoals Jellyfin dat doet. Dit geldt ook voor HDR omrekenen met de processor in combinatie met uitlezen op de GPU.

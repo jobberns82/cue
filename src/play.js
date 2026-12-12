@@ -155,6 +155,7 @@ fs.mkdirSync(HLS_ROOT, { recursive: true });
 function stopSession(sid) {
   const ss = sessions.get(sid);
   if (!ss) return;
+  ss.stopped = true; // gestopt door de speler of opgeruimd: dat is geen fout van ffmpeg of de GPU
   killProc(ss.ff);
   sessions.delete(sid);
   untrack(ss);
@@ -201,13 +202,18 @@ export function registerPlay({ route, send }) {
       await waitUntil(dir, ready, ss);
       return ss;
     };
+    // Is de sessie intussen gestopt (de speler begon opnieuw of de sessie werd opgeruimd), dan is er niets om te melden
+    const gone = () => send(c.res, 409, { Message: 'Sessie gestopt' });
     let ss = await launch(gpu.ok);
+    if (ss.stopped) return gone();
     if (!(await ready()) && ss.usesGpu) {
       gpu.failed(ss.err());
       killProc(ss.ff);
       untrack(ss);
-      for (const f of await fsp.readdir(dir)) await fsp.rm(path.join(dir, f), { force: true });
+      await fsp.rm(dir, { recursive: true, force: true });
+      await fsp.mkdir(dir, { recursive: true });
       ss = await launch(false);
+      if (ss.stopped) return gone();
     }
     if (ss.usesGpu && (await ready())) gpu.worked();
     if (!(await ready())) {
@@ -261,6 +267,7 @@ export function registerPlay({ route, send }) {
       });
       proc.on('close', (code) => {
         if (started) return c.res.end();
+        if (proc.signalCode || c.res.destroyed) return; // gestopt of verbroken: geen fout van ffmpeg of de GPU
         const reason = err.trim().split('\n').pop();
         if (args.usesGpu) {
           gpu.failed(reason);
