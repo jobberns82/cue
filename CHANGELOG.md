@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.14.2
+
+- Bij het automatisch kiezen van een ondertitel gaat een tekstondertitel (SRT en dergelijke) voor een beeldondertitel (PGS). Tekst toont de speler zelf; beeld moet in het beeld gebrand worden en kost veel van de processor.
+
 ## 1.14.1
 
 - De lichte modus is weg: CUE is altijd donker, ook op het inlogscherm (de Auto/zon/maan-schakelaar is verwijderd).

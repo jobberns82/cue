@@ -1,4 +1,5 @@
 import { getSetting, setSetting } from './db.js';
+import { isTextSub } from './subs.js';
 
 // ---------- Voorkeur voor audio en ondertitels ----------
 // Zoals Jellyfin: één voorkeurstaal voor audio, één voor ondertitels en een ondertitelmodus. Is er geen passend spoor,
@@ -31,7 +32,8 @@ export function setPlayPrefs({ audioLang, subLang, subMode }) {
 export function defaultStreams(streams) {
   const { audioLang, subLang, subMode } = playPrefs();
   const audios = streams.filter((s) => s.Type === 'Audio');
-  const subs = streams.filter((s) => s.Type === 'Subtitle');
+  // Tekst (SRT en dergelijke) gaat voor beeld (PGS): tekst toont de speler zelf, beeld moet in het beeld gebrand worden
+  const subs = streams.filter((s) => s.Type === 'Subtitle').sort((a, b) => Number(!!isTextSub(b)) - Number(!!isTextSub(a)));
   const audio = (audioLang && audios.find((s) => normLang(s.Language) === audioLang)) || audios.find((s) => s.IsDefault) || audios[0];
   const spoken = normLang(audio?.Language);
   const inPref = (s) => !subLang || normLang(s.Language) === subLang;
