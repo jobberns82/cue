@@ -96,6 +96,11 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .nav a .ico { color: var(--muted); }
 .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 .nav a.active .ico { color: var(--accent); }
+.actcount { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--grad, linear-gradient(135deg, #3b5bff, #ff2d8a)); color: #fff; font-size: 0.72rem; font-weight: 600; line-height: 1; }
+.actcount[hidden] { display: none; }
+.nav a .pill-count { margin-left: auto; }
+.tab { position: relative; }
+.tab .tab-count { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; font-size: 0.65rem; }
 .nav a .count { margin-left: auto; font-size: 0.8rem; color: var(--muted); font-weight: 400; }
 .nav .empty { margin: 4px 12px; color: var(--muted); font-size: 0.85rem; }
 

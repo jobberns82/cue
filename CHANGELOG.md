@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.13.0
+
+- Bolletje met het aantal lopende afspeelsessies bij Activiteit in de zijbalk en bij Beheer in de onderbalk. Het verdwijnt als er niets speelt en wordt elke 10 seconden bijgewerkt.
+
 ## 1.12.0
 
 - Nieuw scherm Activiteit in het beheer: wie wat afspeelt, op welk apparaat en in welke app, met poster, voortgang en of het bestand direct wordt afgespeeld, alleen opnieuw verpakt (direct stream) of omgezet. Bij omzetten staat wat er gebeurt: video op de GPU of processor, HDR naar SDR, ondertitel inbranden, audio naar AAC. Het scherm ververst zelf en toont alleen apps die hun afspelen doorgeven; een sessie verdwijnt na 3 minuten zonder bericht. De webspeler geeft nu ook pauze en afspeelmethode door.

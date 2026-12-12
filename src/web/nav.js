@@ -1,5 +1,5 @@
 // Zijbalk (computer) en onderbalk (telefoon en tablet)
-import { h, icon, state } from './core.js';
+import { api, h, icon, state } from './core.js';
 import { libraryDialog } from './libraries.js';
 import { accountMenu, searchDialog } from './library.js';
 
@@ -8,11 +8,36 @@ import { accountMenu, searchDialog } from './library.js';
 export const META_LABEL = { tmdb: 'TMDB', off: 'Uit' };
 export const kindIcon = (k) => (k === 'tvshows' ? 'tv' : 'film');
 
+// Bolletje met het aantal lopende afspeelsessies (zijbalk en onderbalk), elke 10 seconden bijgewerkt zolang de pagina zichtbaar is
+let playing = 0;
+let watching = false;
+const showPlaying = () => {
+  for (const el of document.querySelectorAll('.actcount')) {
+    el.textContent = playing;
+    el.hidden = !playing;
+  }
+};
+const badge = (cls) => h('span', { class: `actcount ${cls}`, hidden: !playing }, playing);
+function watchPlaying() {
+  if (watching) return;
+  watching = true;
+  const poll = async () => {
+    if (document.hidden || !state.token) return;
+    try {
+      playing = (await api('/cue/api/activity')).length;
+      showPlaying();
+    } catch { /* geen beheerder of even geen verbinding: bolletje blijft zoals het was */ }
+  };
+  poll();
+  setInterval(poll, 10000);
+}
+
 export function sidebar(route) {
+  watchPlaying();
   const libs = state.status?.libraries || [];
   const link = (href, ic, label, count) =>
     h('a', { href, class: route.startsWith(href.slice(1)) && (href !== '#/' || route === '/') ? 'active' : '', onclick: () => document.querySelector('.app')?.classList.remove('open') },
-      icon(ic), label, count != null ? h('span', { class: 'count' }, count) : null);
+      icon(ic), label, count != null ? h('span', { class: 'count' }, count) : null, href === '#/activity' ? badge('pill-count') : null);
   return h('aside', { class: 'sidebar' },
     h('div', { class: 'brand' }, h('div', {}, h('img', { class: 'wordmark', src: '/ui/wordmark.svg', alt: 'CUE' }), h('div', { class: 'ver' }, state.status ? `Versie ${state.status.appVersion}` : '')),
       h('button', { class: 'avatar', type: 'button', title: state.user?.Name || 'Account', 'aria-label': 'Account', onclick: (e) => accountMenu(e.currentTarget) }, (state.user?.Name || '?').slice(0, 1).toUpperCase())),
@@ -36,7 +61,7 @@ export function sidebar(route) {
 
 // Onderbalk op telefoon en tablet, zoals in een app
 export function tabbar(route) {
-  const tab = (ic, label, on, active) => h('button', { type: 'button', class: `tab${active ? ' active' : ''}`, onclick: on }, icon(ic), h('span', {}, label));
+  const tab = (ic, label, on, active) => h('button', { type: 'button', class: `tab${active ? ' active' : ''}`, onclick: on }, icon(ic), h('span', {}, label), label === 'Beheer' ? badge('tab-count') : null);
   const app = () => document.querySelector('.app');
   return h('nav', { class: 'tabbar' },
     tab('film', 'Start', () => { app()?.classList.remove('open'); location.hash = '#/'; }, route === '/'),
