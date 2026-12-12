@@ -1,5 +1,5 @@
 // Pagina: titels van een bibliotheek, zoeken en het account-menu
-import { api, applyTheme, dataTable, emptyState, fmtBytes, fmtDay, fmtDur, fmtRes, h, icon, imgUrl, logout, modal, pageHead, state, tmdbUrl, toast } from './core.js';
+import { api, dataTable, emptyState, fmtBytes, fmtDay, fmtDur, fmtRes, h, icon, imgUrl, modal, pageHead, state, tmdbUrl, toast } from './core.js';
 import { selector } from './select.js';
 import { libraryDialog } from './libraries.js';
 import { render } from './router.js';
@@ -201,7 +201,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Quick Connect: de code die een app toont invoeren, zodat die app hier als jij inlogt
-function connectDialog() {
+export function connectDialog() {
   const input = h('input', { inputmode: 'numeric', maxlength: '6', placeholder: '000000', autocomplete: 'off', style: 'font-size:1.4rem;letter-spacing:0.3em;text-align:center' });
   const msg = h('div', { class: 'hint' }, '');
   const go = async () => {
@@ -217,25 +217,6 @@ function connectDialog() {
     footer: [h('button', { class: 'btn', onclick: () => m.close() }, 'Annuleren'), h('button', { class: 'btn primary', onclick: go }, 'Koppelen')],
   });
   setTimeout(() => input.focus());
-}
-
-// Account: naam, dag of nacht en uitloggen achter het bolletje in de zijbalk
-export function accountMenu(anchor) {
-  document.querySelector('.pop')?.remove();
-  const box = anchor.getBoundingClientRect();
-  const theme = document.documentElement.dataset.theme;
-  const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
-  const away = (e) => { if (!pop.contains(e.target)) close(); };
-  const item = (label, name, fn) => h('button', { type: 'button', onclick: () => { close(); fn(); } }, icon(name), label);
-  const pop = h('div', { class: 'pop' },
-    h('div', { class: 'pop-who' }, h('b', {}, state.user?.Name || ''), h('span', {}, state.user?.Policy?.IsAdministrator ? 'Beheerder' : 'Gebruiker')),
-    item(theme === 'dark' ? 'Lichte modus' : 'Donkere modus', theme === 'dark' ? 'sun' : 'moon', () => { localStorage.setItem('cue_theme', theme === 'dark' ? 'light' : 'dark'); applyTheme(); render(); }),
-    item('Apparaat koppelen', 'plus', connectDialog),
-    item('Uitloggen', 'logout', logout));
-  pop.style.left = `${Math.max(8, Math.min(box.right - 210, window.innerWidth - 230))}px`;
-  pop.style.top = `${box.bottom + 6}px`;
-  document.body.append(pop);
-  setTimeout(() => document.addEventListener('mousedown', away, true));
 }
 
 // Potlood op een poster: snel bewerken zonder eerst de titel te openen

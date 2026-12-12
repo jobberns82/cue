@@ -23,8 +23,6 @@ export const ICONS = {
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6h.01',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   x: 'M6 6l12 12M18 6L6 18',
-  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
-  moon: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z',
   logout: 'M10 5H5v14h5M15 8l4 4-4 4M19 12H9',
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',
@@ -85,30 +83,6 @@ export const fmtDate = (ms) =>
   ms ? new Date(ms).toLocaleString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 export const fmtDay = (ms) => (ms ? new Date(ms).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 export const fmtRes = (h2) => (!h2 ? '' : h2 >= 2000 ? '4K' : h2 >= 1000 ? '1080p' : h2 >= 700 ? '720p' : `${h2}p`);
-
-// ---------- Thema ----------
-
-export function applyTheme() {
-  const saved = localStorage.getItem('cue_theme');
-  const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  document.documentElement.dataset.theme = theme;
-  return theme;
-}
-applyTheme();
-
-// Keuze tussen Auto (volgt het apparaat), licht en donker. Auto is geen opgeslagen keuze.
-export function themeSwitch() {
-  const mode = () => localStorage.getItem('cue_theme') || 'auto';
-  const box = h('div', { class: 'thema', role: 'group', 'aria-label': 'Dag- en nachtmodus' });
-  const show = () => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === mode()));
-  for (const [t, label, title] of [['auto', 'Auto', 'Volgt het apparaat'], ['light', '\u2600\ufe0e', 'Licht'], ['dark', '\u263e', 'Donker']]) {
-    const b = h('button', { type: 'button', title, onclick: () => { if (t === 'auto') localStorage.removeItem('cue_theme'); else localStorage.setItem('cue_theme', t); applyTheme(); show(); } }, label);
-    b.dataset.t = t;
-    box.append(b);
-  }
-  show();
-  return box;
-}
 
 // ---------- API ----------
 
@@ -195,7 +169,6 @@ export function confirmBox(title, text, okLabel) {
 
 export function pageHead(title, sub, actions, quiet, logoOnly) {
   return h('div', { class: `topbar${quiet ? ' quiet' : ''}${logoOnly ? ' logo-only' : ''}` },
-    h('button', { class: 'btn icon menu-btn', onclick: () => document.querySelector('.app').classList.toggle('open'), 'aria-label': 'Menu' }, icon('menu')),
     h('a', { class: 'm-logo', href: '#/', 'aria-label': 'CUE' }, h('img', { src: '/ui/wordmark.svg', alt: 'CUE' })),
     h('div', { class: 'titles' }, h('h1', {}, title), sub ? h('div', { class: 'sub' }, sub) : null),
     h('div', { class: 'actions' }, actions));

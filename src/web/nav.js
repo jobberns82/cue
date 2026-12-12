@@ -1,7 +1,7 @@
 // Zijbalk (computer) en onderbalk (telefoon en tablet)
-import { api, h, icon, state } from './core.js';
+import { api, h, icon, logout, state } from './core.js';
 import { libraryDialog } from './libraries.js';
-import { accountMenu, searchDialog } from './library.js';
+import { connectDialog, searchDialog } from './library.js';
 
 // ---------- Kolom links ----------
 
@@ -39,8 +39,7 @@ export function sidebar(route) {
     h('a', { href, class: route.startsWith(href.slice(1)) && (href !== '#/' || route === '/') ? 'active' : '', onclick: () => document.querySelector('.app')?.classList.remove('open') },
       icon(ic), label, count != null ? h('span', { class: 'count' }, count) : null, href === '#/activity' ? badge('pill-count') : null);
   return h('aside', { class: 'sidebar' },
-    h('div', { class: 'brand' }, h('div', {}, h('img', { class: 'wordmark', src: '/ui/wordmark.svg', alt: 'CUE' }), h('div', { class: 'ver' }, state.status ? `Versie ${state.status.appVersion}` : '')),
-      h('button', { class: 'avatar', type: 'button', title: state.user?.Name || 'Account', 'aria-label': 'Account', onclick: (e) => accountMenu(e.currentTarget) }, (state.user?.Name || '?').slice(0, 1).toUpperCase())),
+    h('div', { class: 'brand' }, h('div', {}, h('img', { class: 'wordmark', src: '/ui/wordmark.svg', alt: 'CUE' }), h('div', { class: 'ver' }, state.status ? `Versie ${state.status.appVersion}` : ''))),
     h('button', { class: 'searchbtn', type: 'button', onclick: searchDialog }, icon('search'), h('span', { class: 'lbl' }, 'Zoeken'), h('kbd', {}, 'Ctrl K')),
     h('nav', { class: 'nav' },
       link('#/', 'film', 'Start'),
@@ -56,7 +55,10 @@ export function sidebar(route) {
       libs.length
         ? libs.map((l) => link(`#/lib/${l.id}`, kindIcon(l.kind), l.name, l.kind === 'tvshows' ? l.series : l.movies))
         : h('div', { class: 'empty' }, 'Nog geen bibliotheken'),
-      h('button', { class: 'navlink', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')));
+      h('button', { class: 'navlink', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen'),
+      h('h4', {}, 'Account'),
+      h('button', { class: 'navlink', onclick: connectDialog }, icon('plus'), 'Apparaat koppelen'),
+      h('button', { class: 'navlink', onclick: logout }, icon('logout'), `Uitloggen${state.user?.Name ? ` (${state.user.Name})` : ''}`)));
 }
 
 // Onderbalk op telefoon en tablet, zoals in een app

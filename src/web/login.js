@@ -1,5 +1,5 @@
 // Inloggen
-import { ApiError, api, h, state, themeSwitch } from './core.js';
+import { ApiError, api, h, state } from './core.js';
 import { refreshStatus, render } from './router.js';
 
 // ---------- Inloggen ----------
@@ -38,5 +38,5 @@ export function loginScreen(message) {
       h('div', { class: 'field' }, h('label', {}, 'Gebruikersnaam'), user),
       h('div', { class: 'field' }, h('label', {}, 'Wachtwoord'), pw),
       h('button', { class: 'btn primary', type: 'submit' }, 'Inloggen'))),
-    h('div', { class: 'login-voet' }, version, themeSwitch())));
+    h('div', { class: 'login-voet' }, version)));
 }

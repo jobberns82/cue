@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.14.1
+
+- De lichte modus is weg: CUE is altijd donker, ook op het inlogscherm (de Auto/zon/maan-schakelaar is verwijderd).
+- Het profielbolletje en het menuknopje met de drie streepjes zijn weg. Apparaat koppelen en Uitloggen staan nu onderaan de zijbalk onder Account; op de telefoon open je die via Menu.
+
 ## 1.14.0
 
 - Quick Connect, zoals in Jellyfin: een app toont een code van 6 cijfers, jij voert die in via je account (Apparaat koppelen) op een apparaat waar je al ingelogd bent, en de app logt dan vanzelf in als jij. Een code werkt 10 minuten en één keer, en wordt alleen in het geheugen bewaard. Er is geen instelling voor.
