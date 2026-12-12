@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.14.3
+
+- Is er een voorkeurstaal voor ondertitels ingesteld, dan kiest CUE nooit meer vanzelf een ondertitel in een andere taal (zoals een als standaard gemarkeerd Russisch spoor). Alleen een geforceerd spoor in de gesproken taal blijft mogelijk. Zonder voorkeurstaal verandert er niets.
+
 ## 1.14.2
 
 - Bij het automatisch kiezen van een ondertitel gaat een tekstondertitel (SRT en dergelijke) voor een beeldondertitel (PGS). Tekst toont de speler zelf; beeld moet in het beeld gebrand worden en kost veel van de processor.

@@ -37,12 +37,15 @@ export function defaultStreams(streams) {
   const audio = (audioLang && audios.find((s) => normLang(s.Language) === audioLang)) || audios.find((s) => s.IsDefault) || audios[0];
   const spoken = normLang(audio?.Language);
   const inPref = (s) => !subLang || normLang(s.Language) === subLang;
-  const preferred = subs.find((s) => !s.IsForced && inPref(s)) || subs.find((s) => inPref(s));
-  const forced = subs.find((s) => s.IsForced && inPref(s)) || subs.find((s) => s.IsForced && normLang(s.Language) === spoken) || subs.find((s) => s.IsForced);
+  // Met een voorkeurstaal kiest CUE nooit een spoor in een andere taal; alleen een geforceerd spoor in de gesproken taal blijft mogelijk
+  const usable = (s) => inPref(s) || (s.IsForced && normLang(s.Language) === spoken);
+  const pool = subs.filter(usable);
+  const preferred = pool.find((s) => !s.IsForced && inPref(s)) || pool.find((s) => inPref(s));
+  const forced = pool.find((s) => s.IsForced && inPref(s)) || pool.find((s) => s.IsForced);
   let sub;
-  if (subMode === 'Always') sub = preferred || forced || subs.find((s) => s.IsDefault) || subs[0];
+  if (subMode === 'Always') sub = preferred || forced || pool.find((s) => s.IsDefault) || pool[0];
   else if (subMode === 'OnlyForced') sub = forced;
   else if (subMode === 'Smart') sub = subLang && spoken !== subLang ? preferred || forced : forced;
-  else if (subMode === 'Default') sub = subs.find((s) => (s.IsDefault || s.IsForced) && inPref(s)) || subs.find((s) => s.IsDefault || s.IsForced);
+  else if (subMode === 'Default') sub = pool.find((s) => (s.IsDefault || s.IsForced) && inPref(s)) || pool.find((s) => s.IsDefault || s.IsForced);
   return { audio: audio?.Index, sub: sub?.Index ?? -1 };
 }
