@@ -1,6 +1,7 @@
 import { normId } from '../config.js';
 import { db, itemById, setUserData, getUserData } from '../db.js';
 import { route, send, num } from '../http.js';
+import { reportPlayback } from '../activity.js';
 
 // ---------- Kijkvoortgang ----------
 
@@ -10,6 +11,7 @@ function progress(kind) {
     const row = id && itemById(id);
     if (!row) return send(c.res, 204, '');
     const pos = num(c.body.PositionTicks);
+    reportPlayback(c, kind, row);
     const done = row.runtime_ticks && pos >= row.runtime_ticks * 0.9;
     const cur = getUserData(c.user.id, row.id);
     if (kind === 'start') {

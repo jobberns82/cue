@@ -19,6 +19,7 @@ export function track(ss) {
   live.add(ss);
 }
 export const untrack = (ss) => live.delete(ss);
+export const liveSessions = () => [...live];
 export const stopAll = () => { for (const ss of [...live]) ss.stop(); };
 
 setInterval(() => {

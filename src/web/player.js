@@ -133,7 +133,9 @@ export async function openPlayer(id) {
     else video.webkitEnterFullscreen?.();
   }
   const report = (kind) => {
-    const body = { ItemId: r.id, PositionTicks: Math.round(cur() * 1e7) };
+    // Zoals de Jellyfin-webclient: de app meldt of het bestand direct wordt afgespeeld, anders verpakt of omgezet
+    const PLAY_METHOD = { direct: 'DirectPlay', remux: 'DirectStream', transcode: 'Transcode' };
+    const body = { ItemId: r.id, PositionTicks: Math.round(cur() * 1e7), IsPaused: video.paused, PlayMethod: PLAY_METHOD[mode] };
     api(kind === 'start' ? '/Sessions/Playing' : kind === 'stop' ? '/Sessions/Playing/Stopped' : '/Sessions/Playing/Progress', { method: 'POST', body }).catch(() => {});
   };
   function close(keepSession) {

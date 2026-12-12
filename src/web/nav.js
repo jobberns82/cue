@@ -21,6 +21,7 @@ export function sidebar(route) {
       link('#/', 'film', 'Start'),
       h('h4', {}, 'Beheer'),
       link('#/overview', 'dash', 'Overzicht'),
+      link('#/activity', 'activity', 'Activiteit'),
       link('#/libraries', 'folder', 'Bibliotheken'),
       link('#/cleanup', 'trash', 'Opruimen'),
       link('#/tasks', 'refresh', 'Taken'),
@@ -40,6 +41,6 @@ export function tabbar(route) {
   return h('nav', { class: 'tabbar' },
     tab('film', 'Start', () => { app()?.classList.remove('open'); location.hash = '#/'; }, route === '/'),
     tab('search', 'Zoeken', searchDialog, false),
-    tab('dash', 'Beheer', () => { app()?.classList.remove('open'); location.hash = '#/overview'; }, route.startsWith('/overview') || ['/libraries', '/cleanup', '/tasks', '/settings', '/log'].some((r) => route.startsWith(r))),
+    tab('dash', 'Beheer', () => { app()?.classList.remove('open'); location.hash = '#/overview'; }, route.startsWith('/overview') || ['/activity', '/libraries', '/cleanup', '/tasks', '/settings', '/log'].some((r) => route.startsWith(r))),
     tab('menu', 'Menu', () => app()?.classList.toggle('open'), false));
 }

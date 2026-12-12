@@ -10,6 +10,7 @@ export const ICONS = {
   users: 'M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 19v-1a4 4 0 0 0-3-3.9M16 4.2a3.5 3.5 0 0 1 0 6.6',
   settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',
   log: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5',
+  activity: 'M3 12h4l3-8 4 16 3-8h4',
   plus: 'M12 5v14M5 12h14',
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',

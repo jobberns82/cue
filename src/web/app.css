@@ -618,3 +618,15 @@ tr.picked td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .rail-btn.prev .ico { transform: rotate(180deg); }
 @media (hover: none) { .rail-btn { display: none; } }
 
+
+/* Activiteit */
+.act { display: flex; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.act:last-child { border-bottom: 0; }
+.act-poster { flex: none; width: 54px; height: 81px; border-radius: 6px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); }
+.act-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.act-info { min-width: 0; flex: 1; }
+.act-info p { margin: 4px 0 8px; color: var(--muted); font-size: 0.9rem; }
+.act-info small { display: block; margin-top: 3px; color: var(--muted); }
+.act-how { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 6px; color: var(--muted); font-size: 0.85rem; }
+.act-how .pill { margin: 0; white-space: nowrap; font-size: 0.75rem; }
+.act .tbar { margin: 10px 0 6px; }

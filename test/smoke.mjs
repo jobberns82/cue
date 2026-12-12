@@ -476,6 +476,24 @@ try {
     ok('API-sleutels: aanmaken, gebruiken, intrekken');
   }
 
+  // activiteit: wat wordt waar en hoe afgespeeld (alleen beheerder; verdwijnt bij stoppen)
+  {
+    const first = (await json('/Items?Recursive=true&IncludeItemTypes=Movie&Limit=1')).Items[0];
+    const dev = { 'X-Emby-Authorization': `${AUTH.replace('t1', 'act1')}, Token="${token}"` };
+    const send = (path, body) => api(path, { method: 'POST', headers: dev, body });
+    await send('/Sessions/Playing/Progress', { ItemId: first.Id, PositionTicks: 10_000_000, PlayMethod: 'DirectPlay', IsPaused: true });
+    const list = await json('/cue/api/activity');
+    const mine = list.find((x) => x.item.id === first.Id);
+    assert.ok(mine, 'sessie staat in de lijst');
+    assert.equal(mine.method, 'DirectPlay');
+    assert.equal(mine.paused, true);
+    assert.equal(mine.position, 1);
+    assert.equal(mine.device, 'Test');
+    await send('/Sessions/Playing/Stopped', { ItemId: first.Id, PositionTicks: 10_000_000 });
+    assert.ok(!(await json('/cue/api/activity')).some((x) => x.item.id === first.Id), 'gestopt verdwijnt');
+    ok('activiteit: tonen en verdwijnen');
+  }
+
   // geplande taken: standaard, wijzigen en controleren
   {
     const sched = async () => Object.fromEntries((await json('/cue/api/tasks')).tasks.map((t) => [t.id, t.schedule]));

@@ -8,6 +8,7 @@ import { sidebar, tabbar } from './nav.js';
 import { pageOverview } from './overview.js';
 import { pageCleanup, pageLog, pageSettings } from './settings.js';
 import { pageTasks, stopTasksTimer } from './tasks.js';
+import { pageActivity, stopActivityTimer } from './activity.js';
 import { pagePerson, pageTitle } from './title.js';
 import { wizard } from './wizard.js';
 
@@ -40,8 +41,10 @@ export async function render(keepScroll) {
     const parts = route.split('/').filter(Boolean);
     let page;
     if (parts[0] !== 'tasks') stopTasksTimer();
+    if (parts[0] !== 'activity') stopActivityTimer();
     if (route === '/') page = await pageHome();
     else if (parts[0] === 'overview') page = await pageOverview();
+    else if (parts[0] === 'activity') page = await pageActivity();
     else if (parts[0] === 'libraries') page = await pageLibraries();
     else if (parts[0] === 'lib') page = await pageLibrary(parts[1], parts[2] === 'series' ? parts[3] : null);
     else if (parts[0] === 'title') page = await pageTitle(parts[1]);

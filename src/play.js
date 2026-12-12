@@ -120,10 +120,8 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
     filters.push("scale='min(1920,iw)':-2", 'format=yuv420p');
     args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', ...(burning ? [] : ['-vf', filters.join(',')]));
   }
-  if (a) {
-    if (a.Codec === 'aac' && (a.Channels || 2) <= 2) args.push('-c:a', 'copy');
-    else args.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2');
-  }
+  const audioCopy = !!a && a.Codec === 'aac' && (a.Channels || 2) <= 2;
+  if (a) args.push(...(audioCopy ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k', '-ac', '2']));
   if (maxrate && !copy) args.push('-maxrate', String(maxrate), '-bufsize', String(maxrate * 2));
   // Vaste stukken van 6 seconden, voor elke start met de echte tijd van de film (-copyts + frag_discont),
   // zodat stukken van verschillende ffmpeg-runs (na spoelen) gewoon op elkaar aansluiten
@@ -140,6 +138,8 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
     args.push('-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-');
   }
   args.usesGpu = !!(useGpu && !copy);
+  // Hoe dit omgezet wordt, voor het activiteitenscherm
+  args.how = { video: copy ? 'copy' : useGpu ? 'gpu' : 'cpu', audio: a ? (audioCopy ? 'copy' : 'aac') : null, tone: !copy && hdr && (gpuTone || hasZscale) ? (gpuTone ? 'gpu' : 'cpu') : null, burn: burning };
   return args;
 }
 
@@ -188,7 +188,7 @@ export function registerPlay({ route, send }) {
       const ff = spawn('ffmpeg', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
       let err = '';
       ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
-      const ss = { ff, dir, seen: Date.now(), failed: false, usesGpu: args.usesGpu, err: () => err.trim().split('\n').pop(), stop: () => stopSession(sid) };
+      const ss = { ff, dir, row, args, seen: Date.now(), failed: false, usesGpu: args.usesGpu, err: () => err.trim().split('\n').pop(), stop: () => stopSession(sid) };
       ff.on('close', (code) => {
         if (code && code !== 255) ss.failed = true;
         ss.wake?.();
@@ -237,10 +237,11 @@ export function registerPlay({ route, send }) {
     const opts = { ...playOptions(row, c.q), mode, hevc: c.q.hevc === '1' };
     let ff = null;
     // Ook de gewone stream telt mee voor het maximum aan gelijktijdige ffmpeg-sessies; zonder wachttijd, want een gepauzeerde film blijft staan
-    const ss = { seen: Date.now(), noIdle: true, stop: () => killProc(ff) };
+    const ss = { row, args: null, seen: Date.now(), noIdle: true, stop: () => killProc(ff) };
     track(ss);
     const run = (useGpu) => {
       const args = buildArgs(row, { ...opts, useGpu });
+      ss.args = args;
       ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
       const proc = ff;
       let started = false;
