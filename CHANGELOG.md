@@ -2,6 +2,11 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.14.4
+
+- Reparatie: HDR omrekenen op de GPU (1.11.0) viel steeds terug op de processor. Na het omrekenen mist `hwupload` de GPU ("A hardware device reference is required"). De GPU krijgt nu een naam en gaat naar de decoder én de filters (`-init_hw_device`, `-filter_hw_device`), zoals Jellyfin dat doet. Dit geldt ook voor HDR omrekenen met de processor in combinatie met uitlezen op de GPU.
+- De test bij het opstarten probeert nu de hele keten (omrekenen, terugzetten naar de GPU en coderen), zodat de GPU voor HDR niet gekozen wordt als die keten niet werkt.
+
 ## 1.14.3
 
 - Is er een voorkeurstaal voor ondertitels ingesteld, dan kiest CUE nooit meer vanzelf een ondertitel in een andere taal (zoals een als standaard gemarkeerd Russisch spoor). Alleen een geforceerd spoor in de gesproken taal blijft mogelijk. Zonder voorkeurstaal verandert er niets.

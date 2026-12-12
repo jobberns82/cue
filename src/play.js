@@ -56,10 +56,10 @@ console.log(`[play] GPU-versnelling: ${hasGpu ? 'aan (VAAPI)' : 'niet beschikbaa
 // HDR omrekenen naar SDR: op de processor (zscale), of op de GPU met Vulkan (libplacebo) als de GPU dat kan
 const TONEMAP_CPU = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv';
 const TONEMAP_GPU = 'libplacebo=tonemapping=bt.2390:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=nv12';
-// Proefopname met precies dit filter (HDR-formaat erin, SDR eruit). Lukt het niet, dan blijft HDR omrekenen op de processor.
+// Proefopname met de keten tot en met coderen op de GPU (HDR-formaat erin, SDR eruit). Lukt het niet, dan blijft HDR omrekenen op de processor.
 gpu.placebo = hasGpu && (() => {
   try {
-    const r = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:d=0.2,format=p010le', '-vf', TONEMAP_GPU, '-f', 'null', '-'], { timeout: 20_000 });
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-vaapi_device', GPU, '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:d=0.2,format=p010le', '-vf', `${TONEMAP_GPU},hwupload`, '-c:v', 'h264_vaapi', '-f', 'null', '-'], { timeout: 20_000 });
     return r.status === 0;
   } catch {
     return false;
@@ -90,7 +90,10 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   if (hls) args.push('-readrate', '4', '-readrate_initial_burst', '30');
   args.push('-analyzeduration', '3000000', '-probesize', '10000000');
   if (start > 0) args.push('-ss', String(start), ...(vod ? ['-copyts'] : []));
-  if (useGpu && !copy) args.push(...(gpuDecode ? ['-hwaccel', 'vaapi', '-hwaccel_device', GPU, '-hwaccel_output_format', 'vaapi'] : ['-vaapi_device', GPU]));
+  if (useGpu && !copy) args.push(...(gpuDecode
+    // De GPU krijgt een naam en gaat naar de decoder én de filters (hwupload na het omrekenen heeft die nodig)
+    ? ['-init_hw_device', `vaapi=va:${GPU}`, '-filter_hw_device', 'va', '-hwaccel', 'vaapi', '-hwaccel_device', 'va', '-hwaccel_output_format', 'vaapi']
+    : ['-vaapi_device', GPU]));
   args.push('-i', row.path);
   // Inbranden: eerst HDR omrekenen, dan de ondertitel over het beeld, dan verkleinen. Alles in één filtergraaf, want -vf mag niet op een filter_complex-uitvoer.
   if (burning) {
