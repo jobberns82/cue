@@ -11,6 +11,7 @@ import { registerTranscode } from './transcode.js';
 import { route, send, handle } from './http.js';
 import { stopAll } from './sessions.js';
 import './routes/system.js';
+import './routes/quickconnect.js';
 import './routes/items.js';
 import './routes/home.js';
 import './routes/playback.js';

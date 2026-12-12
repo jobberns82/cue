@@ -1,5 +1,5 @@
 // Pagina: titels van een bibliotheek, zoeken en het account-menu
-import { api, applyTheme, dataTable, emptyState, fmtBytes, fmtDay, fmtDur, fmtRes, h, icon, imgUrl, logout, pageHead, state, tmdbUrl, toast } from './core.js';
+import { api, applyTheme, dataTable, emptyState, fmtBytes, fmtDay, fmtDur, fmtRes, h, icon, imgUrl, logout, modal, pageHead, state, tmdbUrl, toast } from './core.js';
 import { selector } from './select.js';
 import { libraryDialog } from './libraries.js';
 import { render } from './router.js';
@@ -200,6 +200,25 @@ document.addEventListener('keydown', (e) => {
   if ((e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) { e.preventDefault(); searchDialog(); }
 });
 
+// Quick Connect: de code die een app toont invoeren, zodat die app hier als jij inlogt
+function connectDialog() {
+  const input = h('input', { inputmode: 'numeric', maxlength: '6', placeholder: '000000', autocomplete: 'off', style: 'font-size:1.4rem;letter-spacing:0.3em;text-align:center' });
+  const msg = h('div', { class: 'hint' }, '');
+  const go = async () => {
+    const code = input.value.replace(/\D/g, '');
+    if (code.length !== 6) { msg.textContent = 'Een code heeft 6 cijfers.'; return; }
+    const r = await api(`/QuickConnect/Authorize?code=${code}`, { method: 'POST' }).catch(() => null);
+    if (r) { m.close(); toast('Apparaat gekoppeld'); } else msg.textContent = 'Deze code is onbekend of verlopen.';
+  };
+  input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+  const m = modal({
+    title: 'Apparaat koppelen',
+    body: h('div', { class: 'field' }, h('label', {}, 'Open de app, kies Quick Connect en voer de code hier in. De app logt dan in als jij.'), input, msg),
+    footer: [h('button', { class: 'btn', onclick: () => m.close() }, 'Annuleren'), h('button', { class: 'btn primary', onclick: go }, 'Koppelen')],
+  });
+  setTimeout(() => input.focus());
+}
+
 // Account: naam, dag of nacht en uitloggen achter het bolletje in de zijbalk
 export function accountMenu(anchor) {
   document.querySelector('.pop')?.remove();
@@ -211,6 +230,7 @@ export function accountMenu(anchor) {
   const pop = h('div', { class: 'pop' },
     h('div', { class: 'pop-who' }, h('b', {}, state.user?.Name || ''), h('span', {}, state.user?.Policy?.IsAdministrator ? 'Beheerder' : 'Gebruiker')),
     item(theme === 'dark' ? 'Lichte modus' : 'Donkere modus', theme === 'dark' ? 'sun' : 'moon', () => { localStorage.setItem('cue_theme', theme === 'dark' ? 'light' : 'dark'); applyTheme(); render(); }),
+    item('Apparaat koppelen', 'plus', connectDialog),
     item('Uitloggen', 'logout', logout));
   pop.style.left = `${Math.max(8, Math.min(box.right - 210, window.innerWidth - 230))}px`;
   pop.style.top = `${box.bottom + 6}px`;

@@ -56,7 +56,8 @@ export const num = (v, fallback = 0) => {
 };
 
 export function send(res, status, body, headers = {}) {
-  const isObj = body !== undefined && body !== null && typeof body === 'object' && !Buffer.isBuffer(body);
+  // Tekst en bytes gaan zoals ze zijn; al het andere (objecten, lijsten, true en false) als JSON
+  const isObj = body !== undefined && body !== null && typeof body !== 'string' && !Buffer.isBuffer(body);
   const payload = isObj ? JSON.stringify(body) : body ?? '';
   res.writeHead(status, {
     'Content-Type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',

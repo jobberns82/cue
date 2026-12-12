@@ -21,7 +21,6 @@ route('GET', /^\/system\/info\/public$/, (c) => send(c.res, 200, publicInfo(c.re
 route('GET,POST', /^\/system\/ping$/, (c) => send(c.res, 200, 'Jellyfin Server'), { auth: false });
 route('GET', /^\/branding\/configuration$/, (c) => send(c.res, 200, { LoginDisclaimer: '', CustomCss: '', SplashscreenEnabled: false }), { auth: false });
 route('GET', /^\/branding\/css(\.css)?$/, (c) => send(c.res, 200, '', { 'Content-Type': 'text/css' }), { auth: false });
-route('GET', /^\/quickconnect\/enabled$/, (c) => send(c.res, 200, false), { auth: false });
 route('GET', /^\/users\/public$/, (c) => send(c.res, 200, []), { auth: false });
 
 // Na vijf foute pogingen voor dezelfde naam moet je steeds langer wachten (2, 4, 8 seconden, tot 5 minuten),
@@ -47,19 +46,24 @@ route('POST', /^\/users\/authenticatebyname$/, (c) => {
     return send(c.res, 401, { Message: 'Onjuiste gebruikersnaam of wachtwoord' });
   }
   failures.delete(key);
+  send(c.res, 200, loginResult(u, c.info));
+}, { auth: false });
+
+// Antwoord na het inloggen (met wachtwoord of met Quick Connect): nieuw token voor dit apparaat
+export function loginResult(u, info) {
   const token = createToken(u.id, {
-    deviceId: c.info.deviceid, device: c.info.device, client: c.info.client, version: c.info.version,
+    deviceId: info.deviceid, device: info.device, client: info.client, version: info.version,
   });
-  send(c.res, 200, {
+  return {
     User: userDto(u),
     SessionInfo: {
       Id: md5(token),
       UserId: u.id,
       UserName: u.name,
-      Client: c.info.client || '',
-      DeviceId: c.info.deviceid || '',
-      DeviceName: c.info.device || '',
-      ApplicationVersion: c.info.version || '',
+      Client: info.client || '',
+      DeviceId: info.deviceid || '',
+      DeviceName: info.device || '',
+      ApplicationVersion: info.version || '',
       ServerId: cfg.serverId,
       IsActive: true,
       SupportsRemoteControl: false,
@@ -71,8 +75,8 @@ route('POST', /^\/users\/authenticatebyname$/, (c) => {
     },
     AccessToken: token,
     ServerId: cfg.serverId,
-  });
-}, { auth: false });
+  };
+}
 
 // ---------- Systeem en gebruikers ----------
 

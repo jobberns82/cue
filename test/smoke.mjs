@@ -494,6 +494,27 @@ try {
     ok('activiteit: tonen en verdwijnen');
   }
 
+  // Quick Connect: app vraagt een code, een ingelogd apparaat keurt die goed, de app logt in
+  {
+    assert.equal(await json('/QuickConnect/Enabled'), true);
+    const start = await json('/QuickConnect/Initiate', { method: 'POST', headers: { 'X-Emby-Authorization': AUTH.replace('t1', 'qc1') } });
+    assert.match(start.Code, /^\d{6}$/);
+    assert.equal(start.Authenticated, false);
+    const state = (await json(`/QuickConnect/Connect?secret=${start.Secret}`));
+    assert.equal(state.Authenticated, false);
+    const early = await api('/Users/AuthenticateWithQuickConnect', { method: 'POST', body: { Secret: start.Secret } });
+    assert.equal(early.status, 401, 'zonder goedkeuring geen toegang');
+    assert.equal((await api('/QuickConnect/Authorize?code=000000x', { method: 'POST' })).status, 404);
+    assert.equal(await json(`/QuickConnect/Authorize?code=${start.Code}`, { method: 'POST' }), true);
+    assert.equal((await json(`/QuickConnect/Connect?secret=${start.Secret}`)).Authenticated, true);
+    const done = await json('/Users/AuthenticateWithQuickConnect', { method: 'POST', body: { Secret: start.Secret } });
+    assert.ok(done.AccessToken && done.User?.Name);
+    assert.equal((await fetch(base + '/Items?Recursive=true&Limit=1', { headers: { 'X-Emby-Token': done.AccessToken } })).status, 200);
+    assert.equal((await api('/Users/AuthenticateWithQuickConnect', { method: 'POST', body: { Secret: start.Secret } })).status, 401, 'een geheim werkt één keer');
+    assert.equal((await fetch(base + `/QuickConnect/Connect?secret=${'a'.repeat(32)}`)).status, 404);
+    ok('Quick Connect: code, goedkeuren, inloggen, één keer geldig');
+  }
+
   // geplande taken: standaard, wijzigen en controleren
   {
     const sched = async () => Object.fromEntries((await json('/cue/api/tasks')).tasks.map((t) => [t.id, t.schedule]));
