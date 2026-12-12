@@ -190,6 +190,7 @@ function start(ss, n) {
       ss.wake?.();
     });
     ss.ff = ff;
+    ss.runStart = Date.now();
     ss.running = true;
     ss.paused = false;
     ss.first = n;
@@ -213,6 +214,12 @@ function session(row, q) {
     fs.mkdirSync(dir, { recursive: true });
     ss = { key, row, dir, burn, audio: Math.max(0, ordinal), maxrate: Number(q.maxstreamingbitrate || 0) > 1_000_000 ? Math.round(Number(q.maxstreamingbitrate) * 0.9) : 0, ff: null, running: false, paused: false, seen: Date.now(), first: 0 };
     ss.stop = () => stop(ss);
+    // ffmpeg stond stil: stoppen; de volgende vraag naar een stuk start hem vanzelf opnieuw (na 3 keer op de GPU gaat het op de processor)
+    ss.unstick = () => {
+      console.warn(`[transcode] ffmpeg stond stil voor ${row.name}, hij wordt opnieuw gestart`);
+      if (ss.args?.usesGpu) gpu.failed('ffmpeg stond stil');
+      killProc(ss.ff);
+    };
     track(ss);
     sessions.set(key, ss);
   }

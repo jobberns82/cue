@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.14.6
+
+- Bewaker voor een vastgelopen ffmpeg: schrijft een lopende omzetting een minuut lang niets meer (bijvoorbeeld een GPU die hangt), dan wordt die gestopt en telt als GPU-mislukking (na 3 keer gaat CUE op de processor). Apps krijgen hun stuk vanzelf via een nieuwe start, de browserspeler begint opnieuw. Een gepauzeerde of net gestarte omzetting telt niet mee. Een melding in het logboek zegt wat er gebeurde.
+
 ## 1.14.5
 
 - Reparatie: een afspeelsessie die gestopt of opgeruimd werd terwijl ffmpeg nog startte (bijvoorbeeld door nieuwe sessies of een speler die opnieuw begint), telde als een mislukking van de GPU, gaf de melding "Interne fout" en schakelde na 3 keer de GPU uit. Gestopte of verbroken sessies tellen nu niet meer mee en geven geen serverfout. De speler krijgt dan een gewoon antwoord (409) en begint zelf opnieuw. Dit geldt voor het afspelen in de browser en voor de losse stream.

@@ -22,6 +22,23 @@ export const untrack = (ss) => live.delete(ss);
 export const liveSessions = () => [...live];
 export const stopAll = () => { for (const ss of [...live]) ss.stop(); };
 
+// Bewaker: ffmpeg loopt wel maar schrijft al een minuut niets meer (bijvoorbeeld een GPU die hangt). Zo'n sessie krijgt `unstick()`.
+// Een gepauzeerde ffmpeg (SIGSTOP, `ss.paused`) en een sessie in de opstartfase tellen niet mee.
+export const STALL_MS = 60_000;
+export function stalled(ss, now = Date.now()) {
+  if (!ss.ff || !ss.dir || !ss.runStart || ss.paused) return false;
+  if (ss.ff.exitCode !== null || ss.ff.signalCode !== null) return false;
+  if (now - ss.runStart < STALL_MS) return false;
+  try {
+    return now - Math.max(fs.statSync(ss.dir).mtimeMs, ss.runStart) > STALL_MS;
+  } catch {
+    return false; // de map is al weg: de sessie wordt al opgeruimd
+  }
+}
+setInterval(() => {
+  for (const ss of [...live]) if (ss.unstick && stalled(ss)) ss.unstick();
+}, 15_000).unref();
+
 setInterval(() => {
   for (const ss of [...live]) if (!ss.noIdle && Date.now() - ss.seen > IDLE_MS) ss.stop();
 }, 30_000).unref();

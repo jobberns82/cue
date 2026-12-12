@@ -192,7 +192,13 @@ export function registerPlay({ route, send }) {
       const ff = spawn('ffmpeg', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
       let err = '';
       ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
-      const ss = { ff, dir, row, args, seen: Date.now(), failed: false, usesGpu: args.usesGpu, err: () => err.trim().split('\n').pop(), stop: () => stopSession(sid) };
+      const ss = { ff, dir, row, args, seen: Date.now(), failed: false, usesGpu: args.usesGpu, err: () => err.trim().split('\n').pop(), stop: () => stopSession(sid), runStart: Date.now(),
+        // ffmpeg stond stil: de sessie stopt, de speler kan opnieuw beginnen
+        unstick: () => {
+          console.warn(`[play] ffmpeg stond stil voor ${row.name}, de sessie is gestopt`);
+          if (args.usesGpu) gpu.failed('ffmpeg stond stil');
+          stopSession(sid);
+        } };
       ff.on('close', (code) => {
         if (code && code !== 255) ss.failed = true;
         ss.wake?.();
