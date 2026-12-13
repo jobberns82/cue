@@ -32,7 +32,7 @@ export async function pageHome() {
         h('div', { class: 'cap' },
           h('b', {}, l.name))))));
   } else {
-    content.append(h('div', { class: 'card' }, emptyState('Nog geen bibliotheken. Voeg er een toe om te beginnen.')));
+    content.append(h('div', { class: 'card' }, emptyState('Geen bibliotheken. Voeg een bibliotheek toe om te beginnen.')));
   }
   content.append(...d.rows.map((r) => h('section', { class: 'homerow' }, h('h2', {}, r.title), rail(h('div', { class: 'dv-strip' }, r.items.map((i) => homeCard(i, !!r.wide)))))));
   wrap.append(content);

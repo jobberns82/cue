@@ -225,7 +225,7 @@ export function registerPlay({ route, send }) {
     if (!(await ready())) {
       console.warn(`[play] hls ffmpeg faalde voor ${row.name}: ${ss.err()}`);
       stopSession(sid);
-      return send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' });
+      return send(c.res, 500, { Message: 'Omzetten mislukt' });
     }
     send(c.res, 200, { sid, url: `/cue/play/hls/${sid}/index.m3u8` });
   });
@@ -280,7 +280,7 @@ export function registerPlay({ route, send }) {
           return run(false);
         }
         console.warn(`[play] ffmpeg faalde voor ${row.name}: ${reason}`);
-        send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' });
+        send(c.res, 500, { Message: 'Omzetten mislukt' });
       });
     };
     run(gpu.ok);
@@ -295,7 +295,7 @@ export function registerPlay({ route, send }) {
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const sub = allStreams(row).filter((s) => s.Type === 'Subtitle')[Number(c.m[2])];
     const buf = await subtitleBuffer(row, sub, 'vtt');
-    if (!buf) return send(c.res, 404, { Message: 'Deze ondertitel kan niet in de browser worden getoond' });
+    if (!buf) return send(c.res, 404, { Message: 'Ondertitel niet beschikbaar in de browser' });
     c.res.writeHead(200, { 'Content-Type': 'text/vtt; charset=utf-8', 'Cache-Control': 'private, max-age=3600' });
     c.res.end(buf);
   });

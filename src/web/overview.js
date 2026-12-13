@@ -14,7 +14,7 @@ export async function pageOverview() {
     ['Afleveringen', s.counts.episodes],
     ['Opslag', fmtBytes(s.totalSize)],
     ['Speelduur', fmtLong(s.totalSeconds)],
-    ['Server actief', fmtUptime(s.uptime)],
+    ['Looptijd', fmtUptime(s.uptime)],
   ];
   const wrap = h('div', {},
     pageHead('Overzicht', `${s.serverName}, versie ${s.version}`, h('button', { class: 'btn primary', disabled: sc.running, onclick: startScan }, icon('refresh'), sc.running ? 'Bezig met scannen' : 'Nu scannen')),
@@ -41,7 +41,7 @@ export async function pageOverview() {
             { label: 'Titels', num: true, render: (l) => (l.kind === 'tvshows' ? `${l.series} series, ${l.episodes} afl.` : `${l.movies} films`) },
             { label: 'Grootte', num: true, render: (l) => fmtBytes(l.size) },
           ], s.libraries)
-        : emptyState('Nog geen bibliotheken. Maak er een aan via Bibliotheken.')),
+        : emptyState('Geen bibliotheken')),
     h('div', { class: 'card' },
       h('header', {}, h('h3', {}, 'Apparaten')),
       s.devices.length
@@ -51,7 +51,7 @@ export async function pageOverview() {
             { label: 'Gebruiker', key: 'user' },
             { label: 'Laatst gezien', render: (d) => fmtDate(d.last_seen) },
           ], s.devices)
-        : emptyState('Nog geen apparaten ingelogd.')));
+        : emptyState('Geen apparaten')));
   wrap.append(content);
   return wrap;
 }

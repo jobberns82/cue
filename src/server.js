@@ -46,7 +46,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => shutdown(si
 
 server.listen(cfg.port, '0.0.0.0', () => {
   console.log(`[cue] ${cfg.serverName} luistert op poort ${cfg.port} (server-id ${cfg.serverId})`);
-  if (!libraries.length) console.log('[cue] Nog geen bibliotheken. Open CUE in je browser om te beginnen.');
+  if (!libraries.length) console.log('[cue] Geen bibliotheken. Open CUE in een browser om te beginnen.');
   startTasks();
   requestScan();
 });

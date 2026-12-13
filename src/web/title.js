@@ -47,9 +47,9 @@ export function fileInfo(r) {
 
 // Afbeeldingen van een titel: poster, wallpaper en logo. Kies van TMDB (ook van een andere titel), een eigen bestand of de standaard
 export const IMAGE_KINDS = {
-  poster: { tab: 'Poster', width: 800, png: false, none: 'TMDB heeft geen posters voor deze titel.' },
-  backdrop: { tab: 'Wallpaper', width: 1920, png: false, none: 'TMDB heeft geen wallpapers voor deze titel.' },
-  logo: { tab: 'Logo', width: 600, png: true, none: 'TMDB heeft geen logo\'s voor deze titel.' },
+  poster: { tab: 'Poster', width: 800, png: false, none: 'Geen posters beschikbaar.' },
+  backdrop: { tab: 'Wallpaper', width: 1920, png: false, none: 'Geen achtergronden beschikbaar.' },
+  logo: { tab: 'Logo', width: 600, png: true, none: 'Geen logo\'s beschikbaar.' },
 };
 
 export function imagesDialog(r, first = 'poster') {
@@ -71,7 +71,7 @@ export function imagesDialog(r, first = 'poster') {
       h('button', { type: 'button', class: k === kind ? 'on' : '', onclick: () => { kind = k; draw(); } }, v.tab)));
     grid.className = `pgrid ${kind}`;
     const list = cache?.[kind];
-    info.textContent = source ? `${IMAGE_KINDS[kind].tab} van ${source.label}` : 'Deze titel is nog niet bij TMDB gevonden. Zoek hierboven de juiste titel.';
+    info.textContent = source ? `${IMAGE_KINDS[kind].tab} van ${source.label}` : 'Nog niet gevonden op TMDB. Zoek hierboven de juiste titel.';
     if (!cache) grid.replaceChildren(...(source ? [h('div', { class: 'hint' }, 'Laden…')] : []));
     else grid.replaceChildren(...(list.length ? list.map((x) => h('div', { class: 'pp', title: x.lang ? x.lang.toUpperCase() : 'zonder tekst', onclick: async () => {
       try { await api(`/cue/api/item/${r.id}/image/${kind}/tmdb`, { method: 'POST', body: { path: x.path } }); done(); } catch (e) { toast(e.message); }
@@ -130,17 +130,17 @@ export function identifyDialog(r) {
     title: 'Titel opnieuw identificeren',
     wide: true,
     body: h('div', {},
-      h('div', { class: 'hint', style: 'margin-bottom:12px' }, `Zoek de juiste ${isSeries ? 'serie' : 'film'} bij TMDB. Je keuze wordt vastgezet, zodat een volgende scan hem niet weer verandert.`),
+      h('div', { class: 'hint', style: 'margin-bottom:12px' }, `Zoek de juiste ${isSeries ? 'serie' : 'film'} op TMDB. De keuze blijft behouden bij een volgende scan.`),
       h('form', { class: 'idrow', onsubmit: (e) => { e.preventDefault(); search(); } }, q, yr, h('button', { class: 'btn primary', type: 'submit' }, 'Zoeken')),
       out,
-      r.tmdbLocked ? h('button', { class: 'btn', style: 'margin-top:12px', type: 'button', onclick: async () => { await api(`/cue/api/item/${r.id}/identify`, { method: 'POST', body: { auto: true } }); m.close(); toast('Weer automatisch zoeken'); render(); } }, 'Weer automatisch laten zoeken') : null),
+      r.tmdbLocked ? h('button', { class: 'btn', style: 'margin-top:12px', type: 'button', onclick: async () => { await api(`/cue/api/item/${r.id}/identify`, { method: 'POST', body: { auto: true } }); m.close(); toast('Automatisch zoeken'); render(); } }, 'Automatisch zoeken') : null),
   });
   async function search() {
     out.replaceChildren(h('div', { class: 'hint' }, 'Zoeken…'));
     try {
       const d = await api(`/cue/api/tmdb-search?type=${isSeries ? 'tv' : 'movie'}&q=${encodeURIComponent(q.value)}${yr.value ? `&year=${encodeURIComponent(yr.value)}` : ''}`);
       out.replaceChildren(...(d.results.length ? d.results.map((x) => h('div', { class: `idr${x.id === r.tmdbId ? ' cur' : ''}`, onclick: async () => {
-        out.replaceChildren(h('div', { class: 'hint' }, 'Gegevens ophalen…'));
+        out.replaceChildren(h('div', { class: 'hint' }, 'Ophalen…'));
         try {
           await api(`/cue/api/item/${r.id}/identify`, { method: 'POST', body: { tmdbId: x.id } });
           state.imgBust = Date.now();
@@ -150,7 +150,7 @@ export function identifyDialog(r) {
         } catch (e) { toast(e.message); search(); }
       } },
         h('div', { class: 'idp' }, x.poster ? h('img', { alt: '', src: tmdbUrl(x.poster, 'w92') }) : null),
-        h('div', {}, h('b', {}, x.title, x.year ? ` (${x.year})` : ''), x.original && x.original !== x.title ? h('em', {}, x.original) : null, h('p', {}, x.overview || 'Geen omschrijving')))) : [h('div', { class: 'hint' }, 'Niets gevonden. Probeer een andere schrijfwijze of laat het jaar weg.')]));
+        h('div', {}, h('b', {}, x.title, x.year ? ` (${x.year})` : ''), x.original && x.original !== x.title ? h('em', {}, x.original) : null, h('p', {}, x.overview || 'Geen omschrijving')))) : [h('div', { class: 'hint' }, 'Niets gevonden. Probeer een andere schrijfwijze of zonder jaar.')]));
     } catch (e) {
       out.replaceChildren(h('div', { class: 'hint' }, e.message));
     }
@@ -216,7 +216,7 @@ export async function pageTitle(id) {
   const logo = logoSrc ? h('img', { class: 'dv-logo', alt: r.name, src: logoSrc }) : null;
   if (logo) logo.addEventListener('error', () => logo.replaceWith(h('h1', {}, r.name)));
 
-  const overview = h('p', { class: 'dv-overview' }, r.overview || 'Er is nog geen uitleg beschikbaar.');
+  const overview = h('p', { class: 'dv-overview' }, r.overview || 'Geen informatie beschikbaar');
   const moreBtn = h('button', { class: 'dv-more', type: 'button', hidden: true, onclick: () => {
     const open = overview.classList.toggle('open');
     moreBtn.textContent = open ? 'Minder' : 'Meer…';
@@ -292,9 +292,9 @@ export async function pageTitle(id) {
 export async function pagePerson(id, name) {
   const d = await api(`/cue/api/person?id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`);
   const face = d.photo ? h('img', { class: 'person-photo', alt: '', src: tmdbUrl(d.photo, 'w185') }) : null;
-  const wrap = h('div', {}, pageHead(d.name, `${d.items.length} ${d.items.length === 1 ? 'titel' : 'titels'} in je bibliotheek`, h('button', { class: 'btn', onclick: () => history.back() }, '← Terug')));
+  const wrap = h('div', {}, pageHead(d.name, `${d.items.length} ${d.items.length === 1 ? 'titel' : 'titels'} in de bibliotheek`, h('button', { class: 'btn', onclick: () => history.back() }, '← Terug')));
   wrap.append(h('div', { class: 'content' }, face,
-    d.items.length ? h('div', { class: 'card' }, posterGrid(d.items, (r) => [r.year, r.role].filter(Boolean).join(' · '))) : h('div', { class: 'card' }, emptyState('Geen titels gevonden'))));
+    d.items.length ? h('div', { class: 'card' }, posterGrid(d.items, (r) => [r.year, r.role].filter(Boolean).join(' · '))) : h('div', { class: 'card' }, emptyState('Geen titels'))));
   return wrap;
 }
 

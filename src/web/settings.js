@@ -14,16 +14,16 @@ export async function pageCleanup() {
     d.duplicates.length
       ? d.duplicates.map((g) => h('div', { class: 'pad dupe' }, h('b', {}, g.name), g.items.map((r) => h('div', { class: 'dupe-row' },
           link(r), h('span', {}, [fmtRes(r.height), fmtBytes(r.size)].filter(Boolean).join(' · ')), h('code', {}, r.path || '')))))
-      : emptyState('Geen dubbele titels gevonden'));
+      : emptyState('Geen dubbele titels'));
   const never = h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Lang niet bekeken'), h('span', { class: 'pill' }, `${d.never.length} titels, ${fmtBytes(d.neverSize)}`)),
-    h('div', { class: 'pad sub', style: 'color:var(--muted)' }, 'Titels die al meer dan 60 dagen in je bibliotheek staan en door niemand zijn gezien, de grootste eerst.'),
+    h('div', { class: 'pad sub', style: 'color:var(--muted)' }, 'Titels die langer dan 60 dagen in de bibliotheek staan en door niemand zijn bekeken, de grootste eerst.'),
     d.never.length ? dataTable([
       { label: 'Titel', render: link },
       { label: 'Soort', render: (r) => (r.type === 'Series' ? 'Serie' : 'Film') },
       { label: 'Beeld', render: (r) => fmtRes(r.height) },
       { label: 'Grootte', num: true, render: (r) => fmtBytes(r.size) },
       { label: 'Toegevoegd', render: (r) => fmtDay(r.added) },
-    ], d.never) : emptyState('Alles is bekeken'));
+    ], d.never) : emptyState('Geen ongekeken titels'));
   wrap.append(h('div', { class: 'content' }, dup, never));
   return wrap;
 }
@@ -56,7 +56,7 @@ export function restoreBackup() {
       toast(`Hersteld: ${d.status} kijkgegevens, ${d.images} afbeeldingen`);
       render();
     } catch (e) {
-      toast(e.message.includes('JSON') ? 'Dit is geen CUE-back-up' : e.message);
+      toast(e.message.includes('JSON') ? 'Ongeldig back-upbestand' : e.message);
     }
   };
   input.click();
@@ -93,7 +93,7 @@ function passwordForm() {
     h('div', { class: 'field' }, h('label', {}, 'Nieuw wachtwoord'), next, h('div', { class: 'hint' }, 'Minimaal 8 tekens. Andere apparaten worden afgemeld.')),
     h('div', { class: 'field' }, h('label', {}, 'Nieuw wachtwoord herhalen'), again),
     h('button', { class: 'btn primary', onclick: async () => {
-      if (next.value !== again.value) return toast('De twee nieuwe wachtwoorden zijn niet gelijk');
+      if (next.value !== again.value) return toast('De wachtwoorden komen niet overeen');
       try {
         await api('/cue/api/password', { method: 'POST', body: { current: cur.value, next: next.value } });
         cur.value = next.value = again.value = '';
@@ -109,10 +109,10 @@ function passwordForm() {
 function showKey(key) {
   const box = h('input', { type: 'text', readonly: true, value: key, onfocus: (e) => e.target.select() });
   const m = modal({
-    title: 'Je API-sleutel',
-    body: h('div', {}, h('p', { style: 'margin-top:0' }, 'Kopieer deze sleutel nu. Hij wordt maar één keer getoond.'), h('div', { class: 'field' }, box)),
+    title: 'API-sleutel',
+    body: h('div', {}, h('p', { style: 'margin-top:0' }, 'Kopieer de sleutel nu. Hij wordt maar één keer getoond.'), h('div', { class: 'field' }, box)),
     footer: [
-      h('button', { class: 'btn', onclick: () => { box.select(); navigator.clipboard?.writeText(key).then(() => toast('Gekopieerd'), () => toast('Selecteer de sleutel en kopieer hem')); } }, 'Kopiëren'),
+      h('button', { class: 'btn', onclick: () => { box.select(); navigator.clipboard?.writeText(key).then(() => toast('Gekopieerd'), () => toast('Kopiëren mislukt')); } }, 'Kopiëren'),
       h('button', { class: 'btn primary', onclick: () => m.close() }, 'Klaar'),
     ],
   });
@@ -156,20 +156,20 @@ async function revokeKey(k) {
 
 function keysCard(keys) {
   return h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'API-sleutels'), h('button', { class: 'btn small', onclick: newKeyDialog }, icon('plus'), 'Sleutel aanmaken')),
-    h('div', { class: 'pad', style: 'padding-bottom:12px;color:var(--muted)' }, 'Voor andere apps. Een sleutel geeft dezelfde toegang als jouw account.'),
+    h('div', { class: 'pad', style: 'padding-bottom:12px;color:var(--muted)' }, 'Voor externe apps. Een sleutel geeft dezelfde toegang als het account.'),
     keys.length ? dataTable([
       { label: 'Naam', render: (k) => k.name },
       { label: 'Aangemaakt', render: (k) => fmtDay(k.created) },
-      { label: 'Laatst gebruikt', render: (k) => (k.lastUsed ? fmtDate(k.lastUsed) : 'Nog niet') },
+      { label: 'Laatst gebruikt', render: (k) => (k.lastUsed ? fmtDate(k.lastUsed) : 'Nooit') },
       { label: '', cls: 'actions', render: (k) => h('button', { class: 'btn small icon danger', title: 'Intrekken', onclick: () => revokeKey(k) }, icon('trash')) },
-    ], keys) : emptyState('Nog geen sleutels'));
+    ], keys) : emptyState('Geen sleutels'));
 }
 
 export async function pageSettings() {
   const s = await api('/cue/api/settings');
   const keys = await api('/cue/api/keys');
   const name = h('input', { type: 'text', value: s.serverName, maxlength: 40 });
-  const tmdbKey = h('input', { type: 'password', placeholder: s.hasTmdbKey ? 'Sleutel is ingesteld (leeg laten om te behouden)' : 'Plak hier je TMDB-sleutel', autocomplete: 'off' });
+  const tmdbKey = h('input', { type: 'password', placeholder: s.hasTmdbKey ? 'Sleutel ingesteld, leeg laten om te behouden' : 'TMDB-sleutel', autocomplete: 'off' });
   const meta = state.status.meta;
   const addr = `${location.hostname}:${location.port || (location.protocol === 'https:' ? 443 : 80)}`;
   const wrap = h('div', {}, pageHead('Instellingen'));
@@ -193,7 +193,7 @@ export async function pageSettings() {
       h('div', { class: 'pad', style: 'max-width:520px' }, passwordForm())),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Posters en informatie (TMDB)'), meta.running ? h('span', { class: 'pill accent' }, `Bezig ${meta.done}/${meta.total}`) : null),
       h('div', { class: 'pad', style: 'max-width:520px' },
-        h('p', { style: 'margin-top:0;color:var(--muted)' }, 'Met een gratis TMDB-account haalt CUE posters, samenvattingen, genres en beoordelingen op. Maak een sleutel aan op themoviedb.org onder Instellingen, API, en plak de API-sleutel of het leestoken hieronder.'),
+        h('p', { style: 'margin-top:0;color:var(--muted)' }, 'Haalt posters, samenvattingen, genres en beoordelingen op via TMDB. Een gratis API-sleutel of leestoken is te maken op themoviedb.org onder Instellingen, API.'),
         h('div', { class: 'field' }, h('label', {}, 'TMDB-sleutel'), tmdbKey,
           h('div', { class: 'hint' }, meta.hasKey ? `${meta.withMeta} van ${meta.titles} titels hebben informatie.${meta.error ? ' Laatste fout: ' + meta.error : ''}` : 'Nog geen sleutel ingesteld.')),
         h('div', { style: 'display:flex;gap:8px' },
@@ -217,13 +217,13 @@ export async function pageSettings() {
           } }, icon('refresh'), 'Alles opnieuw ophalen') : null))),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Back-up')),
       h('div', { class: 'pad', style: 'max-width:520px' },
-        h('p', { style: 'margin-top:0;color:var(--muted)' }, 'Bewaar je kijkstatus, favorieten, eigen afbeeldingen, handmatige koppelingen en instellingen in één bestand. De TMDB-sleutel zit er niet in. Bij herstellen worden titels herkend aan hun bestandslocatie.'),
+        h('p', { style: 'margin-top:0;color:var(--muted)' }, 'Bewaart kijkstatus, favorieten, eigen afbeeldingen, handmatige koppelingen en instellingen in één bestand, zonder TMDB-sleutel. Titels worden bij herstellen herkend aan hun bestandslocatie.'),
         h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
           h('button', { class: 'btn', onclick: downloadBackup }, icon('down'), 'Back-up maken'),
           h('button', { class: 'btn', onclick: () => restoreBackup() }, icon('up'), 'Back-up herstellen')))),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Verbinden met apps')),
       h('div', { class: 'pad' },
-        h('p', { style: 'margin-top:0' }, 'Voeg CUE in Infuse of Swiftfin toe als Jellyfin-server met dit adres en je gebruikersnaam en wachtwoord.'),
+        h('p', { style: 'margin-top:0' }, 'Voeg CUE in een Jellyfin-app, zoals Infuse of Swiftfin, toe als server met dit adres en een gebruikersnaam en wachtwoord.'),
         h('dl', { class: 'kv' }, h('dt', {}, 'Adres'), h('dd', {}, addr)))),
     keysCard(keys),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Server')),
@@ -242,7 +242,7 @@ export async function pageLog() {
   const wrap = h('div', {}, pageHead('Logboek', '', h('button', { class: 'btn', onclick: () => render(true) }, icon('refresh'), 'Vernieuwen')));
   const box = h('div', { class: 'logbox' }, lines.length
     ? lines.map((l) => h('div', { class: l.level }, h('span', { class: 't' }, new Date(l.t).toLocaleTimeString('nl-NL')), l.text))
-    : h('div', {}, 'Nog geen meldingen'));
+    : h('div', {}, 'Geen meldingen'));
   wrap.append(h('div', { class: 'content' },
     h('div', { class: 'toolbar' }, h('div', { class: 'seg' }, [['', 'Alles'], ['warn', 'Waarschuwingen'], ['error', 'Fouten']].map(([v, label]) =>
       h('button', { class: st.level === v ? 'on' : '', onclick: () => { st.level = v; render(true); } }, label)))),

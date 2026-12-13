@@ -85,7 +85,7 @@ export async function pageActivity() {
     const key = JSON.stringify(list.map((s) => [s.id, s.item.id, s.method, s.how, s.paused, Math.floor(s.position / 5)]));
     if (content.dataset.key === key) return;
     content.dataset.key = key;
-    content.replaceChildren(list.length ? h('div', { class: 'card' }, list.map(card)) : emptyState('Er wordt nu niets afgespeeld.'));
+    content.replaceChildren(list.length ? h('div', { class: 'card' }, list.map(card)) : emptyState('Niets aan het afspelen'));
   };
   await draw();
   clearInterval(timer);

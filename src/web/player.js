@@ -165,7 +165,7 @@ export async function openPlayer(id) {
     if (i < 0) return;
     try {
       const res = await fetch(`/cue/play/${r.id}/sub/${i}?api_key=${tok}`);
-      if (!res.ok) throw new Error('Deze ondertitel kan niet in de browser worden getoond');
+      if (!res.ok) throw new Error('Ondertitel niet beschikbaar in de browser');
       cues = parseVtt(await res.text());
     } catch (e) {
       subIdx = -1;
@@ -215,7 +215,7 @@ export async function openPlayer(id) {
       mode = mode === 'direct' ? 'remux' : 'transcode';
       return load(cur());
     }
-    failToast = toast(`Afspelen lukt niet${why}`, 20000);
+    failToast = toast(`Afspelen mislukt${why}`, 20000);
   });
   video.addEventListener('playing', () => { failToast?.remove(); failToast = null; });
   seekBar.addEventListener('input', () => { seeking = true; timeEl.textContent = `${fmtClock(Number(seekBar.value))} / ${fmtClock(total)}`; });

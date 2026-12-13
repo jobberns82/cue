@@ -75,6 +75,6 @@ export async function render(keepScroll) {
     }
   } catch (e) {
     if (e instanceof ApiError && !state.token) return;
-    root.replaceChildren(h('div', { class: 'content' }, emptyState(`Er ging iets mis: ${e.message}`)));
+    root.replaceChildren(h('div', { class: 'content' }, emptyState(`Fout: ${e.message}`)));
   }
 }

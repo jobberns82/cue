@@ -27,7 +27,7 @@ async function tmdb(pathname, params = {}, retries = 3) {
   else url.searchParams.set('api_key', key);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
-  if (res.status === 401) throw new Error('TMDB wijst de sleutel af. Controleer of je hem goed hebt gekopieerd.');
+  if (res.status === 401) throw new Error('TMDB wijst de sleutel af. Controleer de sleutel.');
   if (res.status === 429 && retries > 0) {
     await new Promise((r) => setTimeout(r, 2000));
     return tmdb(pathname, params, retries - 1);

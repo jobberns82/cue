@@ -104,7 +104,7 @@ export async function pageLibrary(libId, seriesId) {
       onRow: (r, ev) => sel.click({ currentTarget: ev.currentTarget }, () => (r.type === 'Episode' ? itemPanel(r.id) : showTitle(r.id))),
     }));
   } else {
-    card.append(emptyState(state.status.scan.running ? 'Er wordt nog gescand. Titels verschijnen zodra ze zijn ingelezen.' : st.q || st.filter || st.genre || st.decade ? 'Niets gevonden' : 'Nog geen titels in deze bibliotheek'));
+    card.append(emptyState(state.status.scan.running ? 'Bezig met scannen. Titels verschijnen zodra ze zijn ingelezen.' : st.q || st.filter || st.genre || st.decade ? 'Niets gevonden' : 'Geen titels in deze bibliotheek'));
   }
   content.append(card, sel.bar);
   wrap.append(content);
@@ -172,7 +172,7 @@ export function searchDialog() {
     });
     if (items.length) out.push(h('div', { class: 's-h' }, 'Titels'), ...items);
     if (people.length) out.push(h('div', { class: 's-h' }, 'Acteurs'), ...people);
-    if (!out.length) out.push(h('div', { class: 's-empty' }, q.length < 2 ? 'Typ minstens twee letters' : 'Niets gevonden'));
+    if (!out.length) out.push(h('div', { class: 's-empty' }, q.length < 2 ? 'Voer minstens twee tekens in' : 'Niets gevonden'));
     list.replaceChildren(...out);
     sel = 0;
     mark();
@@ -206,14 +206,14 @@ export function connectDialog() {
   const msg = h('div', { class: 'hint' }, '');
   const go = async () => {
     const code = input.value.replace(/\D/g, '');
-    if (code.length !== 6) { msg.textContent = 'Een code heeft 6 cijfers.'; return; }
+    if (code.length !== 6) { msg.textContent = 'Voer de code van 6 cijfers in'; return; }
     const r = await api(`/QuickConnect/Authorize?code=${code}`, { method: 'POST' }).catch(() => null);
-    if (r) { m.close(); toast('Apparaat gekoppeld'); } else msg.textContent = 'Deze code is onbekend of verlopen.';
+    if (r) { m.close(); toast('Apparaat gekoppeld'); } else msg.textContent = 'Code onbekend of verlopen';
   };
   input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
   const m = modal({
     title: 'Apparaat koppelen',
-    body: h('div', { class: 'field' }, h('label', {}, 'Open de app, kies Quick Connect en voer de code hier in. De app logt dan in als jij.'), input, msg),
+    body: h('div', { class: 'field' }, h('label', {}, 'Kies in de app Quick Connect en voer hier de getoonde code in. De app logt dan in met dit account.'), input, msg),
     footer: [h('button', { class: 'btn', onclick: () => m.close() }, 'Annuleren'), h('button', { class: 'btn primary', onclick: go }, 'Koppelen')],
   });
   setTimeout(() => input.focus());

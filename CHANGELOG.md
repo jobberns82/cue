@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.14.8
+
+- Teksten nagelopen op duidelijkheid, beknoptheid en een zakelijke, algemene toon: geen aanspreekvorm meer (je, jouw), lege toestanden zonder "nog", kortere uitleg en foutmeldingen (onder meer in Instellingen, Bibliotheken, de startwizard, Quick Connect, Taken en de speler).
+
 ## 1.14.7
 
 - Uitlijning: de bovenbalk is op alle schermen even hoog, zodat de inhoud niet meer 10 px verspringt bij het wisselen van pagina. Account (Apparaat koppelen, Uitloggen) staat vast onderaan de zijbalk en valt niet meer buiten beeld op een laag scherm. Op de telefoon staat het zoekveld op een eigen regel, met de keuzes Series en Afleveringen en de knop Filters eronder, zodat niets meer wordt afgekapt.

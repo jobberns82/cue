@@ -28,7 +28,7 @@ function stepAccount() {
     e.preventDefault();
     err.hidden = true;
     try {
-      if (pw.value !== again.value) throw new Error('De twee wachtwoorden zijn niet gelijk');
+      if (pw.value !== again.value) throw new Error('De wachtwoorden komen niet overeen');
       await api('/cue/api/setup', { method: 'POST', body: { name: user.value, password: pw.value } });
       await signIn(user.value, pw.value);
       go(2);
@@ -38,7 +38,7 @@ function stepAccount() {
     }
   };
   return h('form', { onsubmit: submit },
-    h('p', { class: 'wiz-text' }, 'Maak de beheerder aan. Met deze gebruikersnaam en dit wachtwoord log je ook in via Infuse en Swiftfin.'),
+    h('p', { class: 'wiz-text' }, 'Maak het beheerdersaccount aan. Dit account werkt ook in Infuse en Swiftfin.'),
     err,
     h('div', { class: 'field' }, h('label', {}, 'Gebruikersnaam'), user),
     h('div', { class: 'field' }, h('label', {}, 'Wachtwoord'), pw, h('div', { class: 'hint' }, 'Minimaal 8 tekens.')),
@@ -50,11 +50,11 @@ function stepAccount() {
 function stepLibraries() {
   const libs = state.status.libraries;
   return h('div', {},
-    h('p', { class: 'wiz-text' }, 'Kies de mappen met je films en series. Een bibliotheek kan uit meerdere mappen bestaan. Je kunt dit later altijd aanpassen.'),
+    h('p', { class: 'wiz-text' }, 'Kies de mappen met films en series. Een bibliotheek kan uit meerdere mappen bestaan. Dit is later aan te passen.'),
     h('div', { class: 'wiz-libs' }, libs.length
       ? libs.map((l) => h('div', { class: 'row' }, h('b', {}, l.name), h('span', { class: 'pill' }, l.kind === 'tvshows' ? 'Series' : 'Films'),
           h('span', { class: 'p' }, l.paths.join(', '))))
-      : h('div', { class: 'none' }, 'Nog geen bibliotheken')),
+      : h('div', { class: 'none' }, 'Geen bibliotheken')),
     h('button', { class: 'btn auto', type: 'button', onclick: () => libraryDialog() }, 'Bibliotheek toevoegen'),
     nav(h('button', { class: 'btn primary', onclick: () => go(3) }, libs.length ? 'Volgende' : 'Overslaan')));
 }
@@ -62,7 +62,7 @@ function stepLibraries() {
 // Stap 3: servernaam en TMDB
 function stepInfo() {
   const name = h('input', { type: 'text', value: state.status.serverName, maxlength: 40 });
-  const key = h('input', { type: 'password', placeholder: state.status.meta.hasKey ? 'Sleutel is ingesteld' : 'Plak hier je TMDB-sleutel (mag leeg)', autocomplete: 'off' });
+  const key = h('input', { type: 'password', placeholder: state.status.meta.hasKey ? 'Sleutel ingesteld' : 'TMDB-sleutel (optioneel)', autocomplete: 'off' });
   const next = async () => {
     try {
       await api('/cue/api/settings', { method: 'PUT', body: { serverName: name.value, ...(key.value ? { tmdbKey: key.value } : {}) } });
@@ -72,9 +72,9 @@ function stepInfo() {
     }
   };
   return h('div', {},
-    h('div', { class: 'field' }, h('label', {}, 'Servernaam'), name, h('div', { class: 'hint' }, 'Zo zien je apps de server.')),
+    h('div', { class: 'field' }, h('label', {}, 'Servernaam'), name, h('div', { class: 'hint' }, 'Naam van de server in apps.')),
     h('div', { class: 'field' }, h('label', {}, 'TMDB-sleutel'), key,
-      h('div', { class: 'hint' }, 'Met een gratis TMDB-account haalt CUE posters, omschrijvingen en acteurs op. Maak een sleutel aan op themoviedb.org onder Instellingen en API. Zonder sleutel gebruikt CUE alleen de bestandsnamen.')),
+      h('div', { class: 'hint' }, 'Haalt posters, omschrijvingen en acteurs op via TMDB. Een gratis sleutel is te maken op themoviedb.org onder Instellingen, API. Zonder sleutel worden alleen bestandsnamen gebruikt.')),
     nav(h('button', { class: 'btn', onclick: () => go(2) }, 'Terug'), h('button', { class: 'btn primary', onclick: next }, 'Volgende')));
 }
 
@@ -91,7 +91,7 @@ function stepDone() {
     }
   };
   return h('div', {},
-    h('p', {}, 'CUE is klaar voor gebruik. Je kunt de server nu toevoegen in je apps met het adres van deze pagina en je gebruikersnaam en wachtwoord.'),
+    h('p', {}, 'CUE is klaar voor gebruik. Voeg de server toe in een app met het adres van deze pagina en het beheerdersaccount.'),
     nav(h('button', { class: 'btn primary', onclick: finish }, 'Naar CUE')));
 }
 

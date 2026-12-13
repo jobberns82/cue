@@ -22,12 +22,12 @@ export async function pageLibraries() {
             h('button', { class: 'btn small icon danger', title: 'Verwijder', onclick: () => deleteLibrary(l) }, icon('trash')),
           ] },
         ], libs)
-      : emptyState('Nog geen bibliotheken. Klik op Bibliotheek toevoegen om te beginnen.'))));
+      : emptyState('Geen bibliotheken. Voeg een bibliotheek toe om te beginnen.'))));
   return wrap;
 }
 
 export async function deleteLibrary(l) {
-  const ok = await confirmBox('Bibliotheek verwijderen', `Bibliotheek "${l.name}" verwijderen uit CUE? Je bestanden blijven gewoon staan.`, 'Verwijderen');
+  const ok = await confirmBox('Bibliotheek verwijderen', `Bibliotheek "${l.name}" verwijderen uit CUE? De bestanden blijven behouden.`, 'Verwijderen');
   if (!ok) return;
   try {
     await api(`/cue/api/libraries/${l.id}`, { method: 'DELETE' });
@@ -50,8 +50,8 @@ export function libraryDialog(existing) {
   const titleSegL = h('div', { class: 'seg' });
   const metaHint = h('div', { class: 'hint' });
   const META_HINT = {
-    tmdb: 'Omschrijving, acteurs, logo, achtergrond en poster komen van TMDB, in het Nederlands. Een poster of achtergrond in de map gaat voor, en wat je zelf kiest gaat altijd voor.',
-    off: 'Er wordt niets opgezocht. Alleen de bestandsnaam en afbeeldingen uit je mappen worden gebruikt.',
+    tmdb: 'Omschrijving, acteurs, logo, achtergrond en poster komen van TMDB, in het Nederlands. Afbeeldingen in de map gaan voor, een handmatige keuze gaat altijd voor.',
+    off: 'Er wordt niets opgezocht. Alleen bestandsnamen en afbeeldingen in de mappen worden gebruikt.',
   };
 
   const draw = () => {
@@ -70,7 +70,7 @@ export function libraryDialog(existing) {
         lib.paths.length
           ? lib.paths.map((p, i) => h('div', { class: 'row' }, icon('folder'), h('span', { class: 'p' }, p),
               h('button', { class: 'btn icon small', title: 'Verwijderen', onclick: () => { lib.paths.splice(i, 1); draw(); } }, icon('x'))))
-          : h('div', { class: 'none' }, 'Nog geen mappen gekozen')),
+          : h('div', { class: 'none' }, 'Geen mappen gekozen')),
       h('button', { class: 'btn', type: 'button', onclick: async () => {
         const p = await folderPicker(lib.paths[lib.paths.length - 1]);
         if (p && !lib.paths.includes(p)) { lib.paths.push(p); draw(); }

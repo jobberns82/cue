@@ -310,7 +310,7 @@ export function registerTranscode({ route, send }) {
     const n = c.m[2] === 'init' ? -1 : Number(c.m[2]);
     const ss = session(row, c.q);
     const buf = await ensure(ss, n);
-    if (!buf) return send(c.res, 500, { Message: 'Omzetten lukt niet voor dit bestand' });
+    if (!buf) return send(c.res, 500, { Message: 'Omzetten mislukt' });
     if (n >= 0) tidy(ss, n);
     c.res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': buf.length, 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' });
     c.res.end(c.req.method === 'HEAD' ? undefined : buf);

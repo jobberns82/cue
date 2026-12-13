@@ -52,7 +52,7 @@ route('POST', /^\/quickconnect\/authorize$/, (c) => {
   purge();
   const code = String(c.q.code || '').trim();
   const hit = [...pending.values()].find((v) => v.code === code && !v.user);
-  if (!hit) return send(c.res, 404, { Message: 'Deze code is onbekend of verlopen' });
+  if (!hit) return send(c.res, 404, { Message: 'Code onbekend of verlopen' });
   hit.user = c.user;
   send(c.res, 200, true);
 });

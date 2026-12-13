@@ -54,7 +54,7 @@ export function sidebar(route) {
       h('h4', {}, 'Bibliotheken'),
       libs.length
         ? libs.map((l) => link(`#/lib/${l.id}`, kindIcon(l.kind), l.name, l.kind === 'tvshows' ? l.series : l.movies))
-        : h('div', { class: 'empty' }, 'Nog geen bibliotheken'),
+        : h('div', { class: 'empty' }, 'Geen bibliotheken'),
       h('button', { class: 'navlink', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')),
     // Account staat vast onderaan, buiten het scrollende deel, zodat Uitloggen ook op een laag scherm in beeld blijft
     h('div', { class: 'account' },
