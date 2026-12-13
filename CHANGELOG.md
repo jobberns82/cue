@@ -2,6 +2,10 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.14.7
+
+- Uitlijning: de bovenbalk is op alle schermen even hoog, zodat de inhoud niet meer 10 px verspringt bij het wisselen van pagina. Account (Apparaat koppelen, Uitloggen) staat vast onderaan de zijbalk en valt niet meer buiten beeld op een laag scherm. Op de telefoon staat het zoekveld op een eigen regel, met de keuzes Series en Afleveringen en de knop Filters eronder, zodat niets meer wordt afgekapt.
+
 ## 1.14.6
 
 - Bewaker voor een vastgelopen ffmpeg: schrijft een lopende omzetting een minuut lang niets meer (bijvoorbeeld een GPU die hangt), dan wordt die gestopt en telt als GPU-mislukking (na 3 keer gaat CUE op de processor). Apps krijgen hun stuk vanzelf via een nieuwe start, de browserspeler begint opnieuw. Een gepauzeerde of net gestarte omzetting telt niet mee. Een melding in het logboek zegt wat er gebeurde.

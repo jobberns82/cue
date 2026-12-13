@@ -72,13 +72,14 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
   margin: 20px 12px 6px; font-size: 0.7rem; font-weight: 600;
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
 }
-.nav a, .nav button.navlink {
+.account { flex: none; padding: 8px; border-top: 1px solid var(--border); }
+.nav a, .nav button.navlink, .account button.navlink {
   display: flex; align-items: center; gap: 12px; width: 100%;
   height: var(--row); margin: 2px 0; padding: 0 12px;
   border: 0; border-radius: var(--radius); background: none;
   color: var(--text); text-align: left; cursor: pointer;
 }
-.nav a:hover, .nav button.navlink:hover { background: var(--hover); }
+.nav a:hover, .nav button.navlink:hover, .account button.navlink:hover { background: var(--hover); }
 .nav a .ico { color: var(--muted); }
 .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 .nav a.active .ico { color: var(--accent); }
@@ -98,7 +99,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 
 .topbar {
   display: flex; align-items: center; gap: var(--gap);
-  min-height: 64px; padding: 12px 24px;
+  min-height: 74px; padding: 12px 24px;
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
 .topbar .titles { flex: 1; min-width: 0; }
@@ -561,8 +562,8 @@ td.thumb, th.thumb { width: 52px; padding-right: 0; }
 @media (max-width: 700px) {
   .topbar.quiet .actions { display: none; }
   .viewseg { display: none; }
-  .toolbar { flex-wrap: nowrap; gap: 8px; }
-  .toolbar .grow { min-width: 0; max-width: none; }
+  .toolbar { gap: 8px; }
+  .toolbar .grow { flex: 1 0 100%; min-width: 0; max-width: none; }
 }
 
 /* Telefoon en tablet: geen inzoomen bij tikken of een invoerveld (iOS zoomt in bij tekst kleiner dan 16 px) */

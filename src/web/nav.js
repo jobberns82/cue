@@ -55,8 +55,9 @@ export function sidebar(route) {
       libs.length
         ? libs.map((l) => link(`#/lib/${l.id}`, kindIcon(l.kind), l.name, l.kind === 'tvshows' ? l.series : l.movies))
         : h('div', { class: 'empty' }, 'Nog geen bibliotheken'),
-      h('button', { class: 'navlink', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen'),
-      h('h4', {}, 'Account'),
+      h('button', { class: 'navlink', onclick: () => libraryDialog() }, icon('plus'), 'Bibliotheek toevoegen')),
+    // Account staat vast onderaan, buiten het scrollende deel, zodat Uitloggen ook op een laag scherm in beeld blijft
+    h('div', { class: 'account' },
       h('button', { class: 'navlink', onclick: connectDialog }, icon('plus'), 'Apparaat koppelen'),
       h('button', { class: 'navlink', onclick: logout }, icon('logout'), `Uitloggen${state.user?.Name ? ` (${state.user.Name})` : ''}`)));
 }
