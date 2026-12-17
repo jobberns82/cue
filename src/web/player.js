@@ -89,32 +89,46 @@ export async function openPlayer(id) {
     menu);
 
   const cur = () => base + (video.currentTime || 0);
-  const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/cue/play/${r.id}/stream?mode=${mode}&start=${Math.floor(start)}&audio=${aIdx}&hevc=${hevcOk ? 1 : 0}${burnIdx !== null ? `&sub=${burnIdx}` : ''}&api_key=${tok}`);
+  const opts = () => `mode=${mode}&audio=${aIdx}&hevc=${hevcOk ? 1 : 0}${burnIdx !== null ? `&sub=${burnIdx}` : ''}`;
+  const src = (start) => (mode === 'direct' ? `/Videos/${r.id}/stream?static=true&api_key=${tok}` : `/cue/play/${r.id}/stream?${opts()}&start=${start}&api_key=${tok}`);
   // HLS alleen waar het nodig is (Safari en iOS). Chrome en Edge spelen de gewone stream.
   const useHls = !!video.canPlayType('application/vnd.apple.mpegurl') && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   let sid = null;
   const stopHls = () => { if (sid) { api(`/cue/play/hls/${sid}/stop`, { method: 'POST', body: {} }).catch(() => {}); sid = null; } };
   let loadTok = 0;
+  let played = false; // speelde de huidige stream al? Dan is een fout later geen reden om een lagere kwaliteit te kiezen
+  // De server meldt waar de stream echt begint (bij alleen verpakken: het sleutelbeeld op of vóór de gekozen tijd);
+  // base is dat punt, zodat tijdbalk en ondertitels kloppen
   async function load(start) {
-    base = mode === 'direct' ? 0 : Math.floor(start);
-    if (mode !== 'direct' && useHls) {
-      const tok2 = ++loadTok;
-      spinner.classList.remove('hidden');
+    const tok2 = ++loadTok;
+    played = false;
+    if (mode === 'direct') {
       stopHls();
-      try {
-        const d = await api(`/cue/play/${r.id}/hls`, { method: 'POST', body: { mode, start: Math.floor(start), audio: aIdx, hevc: hevcOk, sub: burnIdx } });
-        if (tok2 !== loadTok) return api(`/cue/play/hls/${d.sid}/stop`, { method: 'POST', body: {} }).catch(() => {});
-        sid = d.sid;
-        video.src = d.url;
-      } catch (e) {
-        spinner.classList.add('hidden');
-        return toast(e.message);
-      }
+      base = 0;
+      video.src = src(0);
+      if (start > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = start; }, { once: true });
       video.play().catch(() => {});
       return;
     }
-    video.src = src(start);
-    if (mode === 'direct' && start > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = start; }, { once: true });
+    spinner.classList.remove('hidden');
+    stopHls();
+    try {
+      if (useHls) {
+        const d = await api(`/cue/play/${r.id}/hls`, { method: 'POST', body: { mode, start: Math.floor(start), audio: aIdx, hevc: hevcOk, sub: burnIdx } });
+        if (tok2 !== loadTok) return api(`/cue/play/hls/${d.sid}/stop`, { method: 'POST', body: {} }).catch(() => {});
+        sid = d.sid;
+        base = d.start ?? Math.floor(start);
+        video.src = d.url;
+      } else {
+        const d = await api(`/cue/play/${r.id}/seekpoint?${opts()}&start=${Math.floor(start)}`);
+        if (tok2 !== loadTok) return;
+        base = d.start ?? Math.floor(start);
+        video.src = src(base);
+      }
+    } catch (e) {
+      spinner.classList.add('hidden');
+      return toast(e.message);
+    }
     video.play().catch(() => {});
   }
   function seek(t) {
@@ -190,7 +204,8 @@ export async function openPlayer(id) {
     menu.classList.remove('hidden');
   }
 
-  video.addEventListener('playing', () => { spinner.classList.add('hidden'); playBtn.replaceChildren(icon('pause')); });
+  video.addEventListener('playing', () => { played = true; spinner.classList.add('hidden'); playBtn.replaceChildren(icon('pause')); });
+  video.addEventListener('seeked', () => { if (video.paused) spinner.classList.add('hidden'); });
   video.addEventListener('pause', () => playBtn.replaceChildren(icon('play')));
   video.addEventListener('waiting', () => spinner.classList.remove('hidden'));
   video.addEventListener('timeupdate', () => {
@@ -210,6 +225,8 @@ export async function openPlayer(id) {
   video.addEventListener('ended', () => { if (nextId) { close(true); openPlayer(nextId); } else close(); });
   video.addEventListener('error', () => {
     const why = video.error ? ` (${video.error.message || 'fout ' + video.error.code})` : '';
+    // Speelde de stream al (bijvoorbeeld na een lange pauze is de sessie verlopen, of het netwerk haperde): opnieuw laden op dezelfde manier
+    if (played) return load(cur());
     // Lukt het bestand niet rechtstreeks, dan laat de server het eerst anders verpakken en daarna omzetten voor de browser
     if (mode === 'direct' || mode === 'remux') {
       mode = mode === 'direct' ? 'remux' : 'transcode';

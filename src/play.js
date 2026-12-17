@@ -69,6 +69,36 @@ console.log(`[play] HDR omrekenen: ${gpu.placebo ? 'op de GPU (Vulkan)' : 'op de
 const HLS_FIRST = 2;
 const GPU_DECODE = new Set(['h264', 'hevc']);
 
+// Wordt de video gekopieerd (alleen anders verpakt)? Dat kan als de browser hem kan afspelen (H.264, of HEVC als de browser dat meldt)
+function copiesVideo(row, { mode = 'remux', hevc = false, burn = -1 } = {}) {
+  const v = itemStreams(row).find((s) => s.Type === 'Video');
+  return burn < 0 && mode !== 'transcode' && !!v && (v.Codec === 'h264' || (v.Codec === 'hevc' && hevc));
+}
+
+// Bij kopiëren kan het beeld alleen beginnen op een sleutelbeeld. Het startpunt wordt daarom het sleutelbeeld op of vóór
+// de gevraagde tijd, zodat de speler weet waar de stream echt begint (tijdbalk en ondertitels kloppen dan).
+// Omzetten kan op elk punt beginnen: dan blijft de gevraagde tijd. Het resultaat geeft bij herhaling hetzelfde antwoord.
+// ffmpeg begint bij -ss X met kopiëren op het sleutelbeeld op of vóór X - 3/23 s (die marge neemt ffmpeg zelf bij video met B-frames).
+// Daarom start ffmpeg op sleutelbeeld + MARGIN en zoekt ffprobe op dezelfde plek als ffmpeg: zo kiezen beide hetzelfde sleutelbeeld.
+const MARGIN = 0.2;
+const FFMPEG_BACKOFF = 3 / 23;
+export function seekPoint(row, opts) {
+  const start = Math.max(0, Number(opts.start) || 0);
+  if (!start || !copiesVideo(row, opts)) return Promise.resolve(start);
+  return new Promise((resolve) => {
+    let out = '';
+    const p = spawn('ffprobe', ['-v', 'error', '-select_streams', 'V:0', '-read_intervals', `${start + MARGIN - FFMPEG_BACKOFF}%+#1`, '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', row.path], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const timer = setTimeout(() => p.kill('SIGKILL'), 10_000);
+    p.stdout.on('data', (d) => { out += d; });
+    p.on('close', () => {
+      clearTimeout(timer);
+      const t = parseFloat(out);
+      resolve(Number.isFinite(t) && t >= 0 && t <= start + MARGIN ? t : start);
+    });
+    p.on('error', () => { clearTimeout(timer); resolve(start); });
+  });
+}
+
 // De video wordt gekopieerd als de browser hem kan afspelen (H.264, of HEVC als de browser dat meldt), anders omgezet naar H.264.
 // vod = { time, number }: HLS in vaste stukken van `time` seconden vanaf stuk `number`, voor de lijst van /Videos/{id}/main.m3u8
 export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = false, hevc = false, useGpu = gpu.ok, vod = null, maxrate = 0, burn = -1 } = {}) {
@@ -79,7 +109,7 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   // Beeldondertitels (PGS, VobSub) worden in de video gebrand: dat kan alleen met omzetten op de processor
   const burning = burn >= 0;
   if (burning) useGpu = false;
-  const copy = !burning && mode !== 'transcode' && v && (v.Codec === 'h264' || (v.Codec === 'hevc' && hevc));
+  const copy = copiesVideo(row, { mode, hevc, burn });
   const hdr = !!(v && v.VideoRangeType && v.VideoRangeType !== 'SDR');
   const gpuDecode = useGpu && !copy && v && GPU_DECODE.has(v.Codec);
   // Met de GPU en Vulkan rekent libplacebo HDR om; anders de processor. Bij inbranden (processor) altijd zscale.
@@ -89,7 +119,8 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   // Sneller starten: de eerste 30 seconden meteen, daarna 4x de afspeelsnelheid
   if (hls) args.push('-readrate', '4', '-readrate_initial_burst', '30');
   args.push('-analyzeduration', '3000000', '-probesize', '10000000');
-  if (start > 0) args.push('-ss', String(start), ...(vod ? ['-copyts'] : []));
+  // Bij kopiëren is start een sleutelbeeld (seekPoint); met MARGIN kiest ffmpeg precies dat sleutelbeeld
+  if (start > 0) args.push('-ss', String(copy ? start + MARGIN : start), ...(vod ? ['-copyts'] : []));
   if (useGpu && !copy) args.push(...(gpuDecode
     // De GPU krijgt een naam en gaat naar de decoder én de filters (hwupload na het omrekenen heeft die nodig)
     ? ['-init_hw_device', `vaapi=va:${GPU}`, '-filter_hw_device', 'va', '-hwaccel', 'vaapi', '-hwaccel_device', 'va', '-hwaccel_output_format', 'vaapi']
@@ -116,7 +147,8 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
       : gpuTone && tone
         ? ["scale='min(1920,iw)':-2", TONEMAP, 'hwupload']
         : [...(tone ? [TONEMAP] : []), "scale='min(1920,iw)':-2", 'format=nv12', 'hwupload'];
-    args.push('-c:v', 'h264_vaapi', '-qp', '23', '-vf', filters.join(','));
+    // Vaste kwaliteit, tenzij de app een maximale bitrate vraagt: dan variabele bitrate met die bovengrens (bij -qp negeert de GPU de grens)
+    args.push('-c:v', 'h264_vaapi', ...(maxrate ? ['-rc_mode', 'VBR', '-b:v', String(Math.round(maxrate * 0.8))] : ['-qp', '23']), '-vf', filters.join(','));
   } else {
     const filters = [];
     if (hdr && hasZscale) filters.push(TONEMAP);
@@ -132,7 +164,7 @@ export function buildArgs(row, { mode = 'remux', start = 0, audio = 0, hls = fal
   if (hls) {
     // Bij de browserspeler is het eerste stuk korter (HLS_FIRST), zodat het afspelen eerder begint
     const first = vod ? SEGMENT : HLS_FIRST;
-    if (!copy) args.push('-force_key_frames', `expr:gte(t,if(eq(n_forced,0),${first},${first}+(n_forced-1)*${SEGMENT}))`);
+    if (!copy) args.push('-force_key_frames', `expr:gte(t,${first}+n_forced*${SEGMENT})`);
     args.push('-f', 'hls', ...(vod ? [] : ['-hls_init_time', String(first)]), '-hls_time', String(SEGMENT), '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
       '-hls_segment_options', 'movflags=+frag_discont+frag_keyframe+empty_moov+default_base_moof', '-hls_segment_filename', 'seg%05d.m4s');
     if (vod) args.push('-hls_list_size', '0', '-start_number', String(vod.number), '-hls_flags', 'independent_segments+temp_file', 'ff.m3u8');
@@ -180,6 +212,7 @@ export function registerPlay({ route, send }) {
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.body.mode === 'transcode' ? 'transcode' : 'remux';
     const opts = { ...playOptions(row, c.body), mode, hls: true, hevc: !!c.body.hevc };
+    opts.start = await seekPoint(row, opts);
     const sid = crypto.randomBytes(16).toString('hex');
     const dir = path.join(HLS_ROOT, sid);
     fs.mkdirSync(dir, { recursive: true });
@@ -192,7 +225,8 @@ export function registerPlay({ route, send }) {
       const ff = spawn('ffmpeg', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
       let err = '';
       ff.stderr.on('data', (d) => { err += d; if (err.length > 4000) err = err.slice(-4000); });
-      const ss = { ff, dir, row, args, seen: Date.now(), failed: false, usesGpu: args.usesGpu, err: () => err.trim().split('\n').pop(), stop: () => stopSession(sid), runStart: Date.now(),
+      // keepBehind: stukken die achter de speler blijven staan; daarvoor worden ze opgeruimd (zie pace in sessions.js)
+      const ss = { ff, dir, row, args, seen: Date.now(), failed: false, paused: false, keepBehind: 30, usesGpu: args.usesGpu, err: () => err.trim().split('\n').pop(), stop: () => stopSession(sid), runStart: Date.now(),
         // ffmpeg stond stil: de sessie stopt, de speler kan opnieuw beginnen
         unstick: () => {
           console.warn(`[play] ffmpeg stond stil voor ${row.name}, de sessie is gestopt`);
@@ -227,7 +261,7 @@ export function registerPlay({ route, send }) {
       stopSession(sid);
       return send(c.res, 500, { Message: 'Omzetten mislukt' });
     }
-    send(c.res, 200, { sid, url: `/cue/play/hls/${sid}/index.m3u8` });
+    send(c.res, 200, { sid, url: `/cue/play/hls/${sid}/index.m3u8`, start: opts.start });
   });
   route('POST', /^\/cue\/play\/hls\/([0-9a-f]{32})\/stop$/, (c) => { stopSession(c.m[1]); send(c.res, 204, ''); });
   // De sessie-id is het geheim; Safari stuurt bij segmenten geen token mee
@@ -235,6 +269,9 @@ export function registerPlay({ route, send }) {
     const ss = sessions.get(c.m[1]);
     if (!ss) return send(c.res, 404, { Message: 'Sessie verlopen' });
     ss.seen = Date.now();
+    // Het gevraagde stuk bepaalt het tempo: niet te ver vooruit omzetten en oude stukken opruimen
+    const seg = c.m[2].match(/^seg(\d+)\.m4s$/);
+    if (seg) ss.want = Number(seg[1]);
     const file = path.join(ss.dir, c.m[2]);
     if (!file.startsWith(ss.dir + path.sep) || !fs.existsSync(file)) return send(c.res, 404, { Message: 'Niet gevonden' });
     const type = file.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4';
@@ -245,11 +282,21 @@ export function registerPlay({ route, send }) {
     }, () => send(c.res, 404, { Message: 'Niet gevonden' }));
   }, { auth: false });
 
-  route('GET', /^\/cue\/play\/([0-9a-f]+)\/stream$/, (c) => {
+  // Waar de stream echt begint (zie seekPoint); de speler vraagt dit vóór het laden van de stream
+  route('GET', /^\/cue\/play\/([0-9a-f]+)\/seekpoint$/, async (c) => {
+    const row = itemById(c.m[1]);
+    if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
+    const mode = c.q.mode === 'transcode' ? 'transcode' : 'remux';
+    send(c.res, 200, { start: await seekPoint(row, { ...playOptions(row, c.q), mode, hevc: c.q.hevc === '1' }) });
+  });
+
+  route('GET', /^\/cue\/play\/([0-9a-f]+)\/stream$/, async (c) => {
     const row = itemById(c.m[1]);
     if (!row || !row.path) return send(c.res, 404, { Message: 'Item niet gevonden' });
     const mode = c.q.mode === 'transcode' ? 'transcode' : 'remux';
     const opts = { ...playOptions(row, c.q), mode, hevc: c.q.hevc === '1' };
+    opts.start = await seekPoint(row, opts);
+    if (c.res.destroyed) return; // de speler vroeg intussen al iets anders
     let ff = null;
     // Ook de gewone stream telt mee voor het maximum aan gelijktijdige ffmpeg-sessies; zonder wachttijd, want een gepauzeerde film blijft staan
     const ss = { row, args: null, seen: Date.now(), noIdle: true, stop: () => killProc(ff) };

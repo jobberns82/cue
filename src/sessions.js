@@ -12,6 +12,45 @@ export function killProc(ff) {
   ff.kill('SIGKILL');
 }
 
+const alive = (ff) => !!ff && ff.exitCode === null && ff.signalCode === null;
+
+// Nummers van de stukken (seg00012.m4s) die nu in de map van de sessie staan; leeg als de map al weg is
+export function segmentNumbers(dir) {
+  try {
+    return fs.readdirSync(dir).flatMap((f) => {
+      const m = f.match(/^seg(\d+)\.m4s$/);
+      return m ? [Number(m[1])] : [];
+    });
+  } catch (e) {
+    if (e.code === 'ENOENT') return [];
+    throw e;
+  }
+}
+
+// Tempo van een HLS-sessie, gemeten aan het laatst gevraagde stuk (ss.want):
+// ffmpeg pauzeert als hij ver vooruit is, gaat verder als de speler bijna bij is, en oude stukken worden opgeruimd.
+// Zo blijft het schijfgebruik beperkt en werkt ffmpeg niet door als de speler stopt of pauzeert.
+const AHEAD = 25;
+const RESUME = 15;
+export function pace(ss) {
+  if (ss.want === undefined || !ss.dir) return;
+  const nums = segmentNumbers(ss.dir);
+  const head = Math.max(-1, ...nums);
+  if (ss.paused && head - ss.want < RESUME) {
+    ss.ff?.kill('SIGCONT');
+    ss.paused = false;
+    ss.runStart = Date.now(); // de bewaker telt vanaf het hervatten
+  } else if (!ss.paused && alive(ss.ff) && head - ss.want > AHEAD) {
+    ss.ff.kill('SIGSTOP');
+    ss.paused = true;
+  }
+  const keep = ss.keepBehind ?? 10;
+  for (const i of nums) if (i < ss.want - keep) fs.rm(`${ss.dir}/seg${String(i).padStart(5, '0')}.m4s`, { force: true }, () => {});
+}
+setInterval(() => {
+  for (const ss of [...live]) pace(ss);
+}, 5_000).unref();
+
 // Maakt plek voor een nieuwe sessie: de langst ongebruikte wordt gestopt
 export function track(ss) {
   const old = [...live].sort((a, b) => a.seen - b.seen);
@@ -27,7 +66,7 @@ export const stopAll = () => { for (const ss of [...live]) ss.stop(); };
 export const STALL_MS = 60_000;
 export function stalled(ss, now = Date.now()) {
   if (!ss.ff || !ss.dir || !ss.runStart || ss.paused) return false;
-  if (ss.ff.exitCode !== null || ss.ff.signalCode !== null) return false;
+  if (!alive(ss.ff)) return false;
   if (now - ss.runStart < STALL_MS) return false;
   try {
     return now - Math.max(fs.statSync(ss.dir).mtimeMs, ss.runStart) > STALL_MS;

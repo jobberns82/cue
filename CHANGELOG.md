@@ -2,6 +2,20 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.14.9
+
+Afspelen en omzetten nagelopen op betrouwbaarheid:
+
+- Safari en iPhone in de browser: CUE maakte de hele film vooraf aan in de tijdelijke map en ruimde niets op (bij een 4K-film tientallen GB). Nu werkt dit zoals bij de apps: ffmpeg pauzeert als hij ruim vooruit is, gaat verder als de speler bijna bij is, en oude stukken worden opgeruimd.
+- Apps: terugspoelen naar een al opgeruimd stuk liep 90 seconden vast en gaf dan een fout. Nu begint het omzetten meteen opnieuw vanaf dat punt.
+- Apps: meldt een app dat hij gestopt is, dan stopt het omzetten voor die afspeelsessie meteen (zoals in Jellyfin), in plaats van pas na 10 minuten. Een omzetting waar niemand meer naar vraagt (bijvoorbeeld na het wisselen van audiospoor) pauzeert vanzelf. Stoppen zonder sessie of apparaat stopt niet meer alle omzettingen.
+- Browser: bij alleen verpakken (niet omzetten) begint het beeld na spoelen op een sleutelbeeld, soms seconden vóór het gekozen punt, terwijl de speler dacht dat hij op dat punt stond. Tijdbalk en ondertitels liepen dan verkeerd. De server meldt nu waar de stream echt begint.
+- Browser: speelde de stream al en ging er daarna iets mis (sessie verlopen na een lange pauze, haperend netwerk), dan laadt de speler opnieuw op dezelfde manier, in plaats van over te stappen op omzetten met een lagere kwaliteit.
+- Omzetten op de GPU houdt zich nu aan de maximale bitrate die een app vraagt (bijvoorbeeld onderweg).
+- Een omzetting blijft bij dezelfde encoder (GPU of processor), zodat de stukken bij elkaar passen. Alleen als de GPU echt faalt, gaat de sessie over op de processor.
+- Na spoelen werd één sleutelbeeld te veel gemaakt; nu precies één per stuk.
+- Spoelen in de browserspeler terwijl de film op pauze staat: het laadrondje verdwijnt nu.
+
 ## 1.14.8
 
 - Teksten nagelopen op duidelijkheid, beknoptheid en een zakelijke, algemene toon: geen aanspreekvorm meer (je, jouw), lege toestanden zonder "nog", kortere uitleg en foutmeldingen (onder meer in Instellingen, Bibliotheken, de startwizard, Quick Connect, Taken en de speler).

@@ -2,11 +2,14 @@ import { normId } from '../config.js';
 import { db, itemById, setUserData, getUserData } from '../db.js';
 import { route, send, num } from '../http.js';
 import { reportPlayback } from '../activity.js';
+import { stopEncodings } from '../transcode.js';
 
 // ---------- Kijkvoortgang ----------
 
 function progress(kind) {
   return (c) => {
+    // Zoals Jellyfin: stopt de app met afspelen, dan stopt ook het omzetten dat bij die afspeelsessie hoort
+    if (kind === 'stop') stopEncodings({ playSessionId: c.body.PlaySessionId || c.q.playsessionid });
     const id = normId(c.body.ItemId || c.q.itemid);
     const row = id && itemById(id);
     if (!row) return send(c.res, 204, '');

@@ -15,7 +15,7 @@ import { buildArgs, gpu } from './play.js';
 import { mediaSource } from './dto.js';
 import { isTextSub } from './subs.js';
 import { defaultStreams } from './playprefs.js';
-import { killProc, track, untrack, waitUntil } from './sessions.js';
+import { killProc, pace, segmentNumbers, track, untrack, waitUntil } from './sessions.js';
 
 const SEG = 6;
 const ROOT = path.join(os.tmpdir(), 'cue-vod');
@@ -144,19 +144,7 @@ export function playbackSource(row, c) {
 const sessions = new Map();
 const segName = (n) => `seg${String(n).padStart(5, '0')}.m4s`;
 
-// Nummers van de stukken die nu in de map van de sessie staan (leeg als de map al weg is)
-function segments(ss) {
-  try {
-    return fs.readdirSync(ss.dir).flatMap((f) => {
-      const m = f.match(/^seg(\d+)\.m4s$/);
-      return m ? [Number(m[1])] : [];
-    });
-  } catch (e) {
-    if (e.code === 'ENOENT') return [];
-    throw e;
-  }
-}
-const head = (ss) => Math.max(-1, ...segments(ss));
+const head = (ss) => Math.max(-1, ...segmentNumbers(ss.dir));
 
 function stop(ss) {
   if (!ss) return;
@@ -169,7 +157,10 @@ function stop(ss) {
 function start(ss, n) {
   killProc(ss.ff);
   for (const f of fs.readdirSync(ss.dir)) if (/^seg\d+\.m4s/.test(f)) fs.rmSync(path.join(ss.dir, f), { force: true });
+  // Eén encoder per sessie: de app kreeg de init-file van de eerste start, en stukken van een andere encoder passen daar niet bij.
+  // Alleen als de GPU echt faalt, gaat de sessie over op de processor.
   const run = (useGpu) => {
+    ss.useGpu = useGpu;
     const args = buildArgs(ss.row, { mode: 'transcode', hls: true, start: n * SEG, audio: ss.audio, vod: { time: SEG, number: n }, maxrate: ss.maxrate, useGpu, burn: ss.burn });
     const ff = spawn('ffmpeg', args, { cwd: ss.dir, stdio: ['ignore', 'ignore', 'pipe'] });
     let err = '';
@@ -197,7 +188,7 @@ function start(ss, n) {
     ss.failed = null;
     ss.args = args;
   };
-  run(undefined);
+  run(ss.useGpu && gpu.ok);
 }
 
 function session(row, q) {
@@ -212,7 +203,7 @@ function session(row, q) {
     const burn = q.subtitlestreamindex !== undefined ? subs.findIndex((s) => String(s.Index) === String(q.subtitlestreamindex) && !isTextSub(s)) : -1;
     const dir = path.join(ROOT, crypto.randomBytes(8).toString('hex'));
     fs.mkdirSync(dir, { recursive: true });
-    ss = { key, row, dir, burn, audio: Math.max(0, ordinal), maxrate: Number(q.maxstreamingbitrate || 0) > 1_000_000 ? Math.round(Number(q.maxstreamingbitrate) * 0.9) : 0, ff: null, running: false, paused: false, seen: Date.now(), first: 0 };
+    ss = { key, row, dir, burn, useGpu: gpu.ok, playSession: q.playsessionid || '', device: q.deviceid || '', audio: Math.max(0, ordinal), maxrate: Number(q.maxstreamingbitrate || 0) > 1_000_000 ? Math.round(Number(q.maxstreamingbitrate) * 0.9) : 0, ff: null, running: false, paused: false, seen: Date.now(), first: 0 };
     ss.stop = () => stop(ss);
     // ffmpeg stond stil: stoppen; de volgende vraag naar een stuk start hem vanzelf opnieuw (na 3 keer op de GPU gaat het op de processor)
     ss.unstick = () => {
@@ -232,17 +223,20 @@ function session(row, q) {
 async function ensure(ss, n) {
   if (sessions.get(ss.key) !== ss) return null; // de sessie is intussen gestopt (verlopen of verdrongen)
   if (n < 0 && ss.init) return ss.init;
+  if (n >= 0) {
+    ss.want = n;
+    pace(ss);
+  }
   const file = path.join(ss.dir, n < 0 ? 'init.mp4' : segName(n));
   // De init-file is pas compleet als het eerste stuk van deze run klaarstaat
   const ready = async () => fs.existsSync(file) && (n >= 0 || fs.existsSync(path.join(ss.dir, segName(ss.first))));
   const target = n < 0 ? 0 : n;
   if (!(await ready())) {
-    const ahead = ss.running && target >= ss.first && target <= Math.max(head(ss), ss.first) + 5;
+    // Wachten heeft alleen zin als ffmpeg het stuk nog gaat maken: het ligt net voor wat er al is.
+    // Een ontbrekend stuk vóór het laatst gemaakte is al opgeruimd (terugspoelen): dan opnieuw starten vanaf dat punt.
+    const h = head(ss);
+    const ahead = ss.running && target >= ss.first && target > h && target <= Math.max(h, ss.first) + 5;
     if (!ahead) start(ss, target);
-    else if (ss.paused) {
-      ss.ff.kill('SIGCONT');
-      ss.paused = false;
-    }
     if (!(await waitUntil(ss.dir, ready, ss, 90_000))) return null;
   }
   const buf = await fsp.readFile(file).catch(() => null); // kan intussen zijn opgeruimd
@@ -250,14 +244,10 @@ async function ensure(ss, n) {
   return buf;
 }
 
-// Niet te ver vooruit coderen en oude stukken opruimen
-function tidy(ss, n) {
-  const h = head(ss);
-  if (ss.running && !ss.paused && h - n > 25) {
-    ss.ff.kill('SIGSTOP');
-    ss.paused = true;
-  }
-  for (const i of segments(ss)) if (i < n - 10) fs.rmSync(path.join(ss.dir, segName(i)), { force: true });
+// Omzettingen stoppen die bij een afspeelsessie horen (de app meldt dat hij klaar is). Zonder PlaySessionId: per apparaat.
+export function stopEncodings({ playSessionId, deviceId } = {}) {
+  if (!playSessionId && !deviceId) return;
+  for (const ss of [...sessions.values()]) if (playSessionId ? ss.playSession === playSessionId : ss.device === deviceId) stop(ss);
 }
 
 // ---------- Routes ----------
@@ -311,13 +301,12 @@ export function registerTranscode({ route, send }) {
     const ss = session(row, c.q);
     const buf = await ensure(ss, n);
     if (!buf) return send(c.res, 500, { Message: 'Omzetten mislukt' });
-    if (n >= 0) tidy(ss, n);
     c.res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': buf.length, 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' });
     c.res.end(c.req.method === 'HEAD' ? undefined : buf);
   });
   // Apps melden dat de omzetting klaar is
   route('DELETE', /^\/videos\/activeencodings$/, (c) => {
-    for (const ss of [...sessions.values()]) if (!c.q.playsessionid || ss.key.includes(c.q.playsessionid)) stop(ss);
+    stopEncodings({ playSessionId: c.q.playsessionid, deviceId: c.q.deviceid });
     send(c.res, 204, '');
   });
 }
