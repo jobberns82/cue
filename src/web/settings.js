@@ -1,5 +1,5 @@
 // Pagina: Opruimen, Instellingen en Logboek
-import { api, confirmBox, dataTable, emptyState, fmtBytes, fmtDate, fmtDay, fmtRes, h, icon, modal, pageHead, state, toast } from './core.js';
+import { api, confirmBox, dataTable, emptyState, fmtBytes, fmtDate, fmtDay, fmtRes, h, icon, modal, pageHead, passkeys, state, tfaDialog, tfaState, toast } from './core.js';
 import { LANGS } from './player.js';
 import { listState } from './library.js';
 import { refreshStatus, render } from './router.js';
@@ -104,6 +104,14 @@ function passwordForm() {
     } }, 'Wachtwoord wijzigen'));
 }
 
+function securityForm(on) {
+  const row = (title, text, label, action) => h('div', { class: 'pk-rij' }, h('span', {}, h('b', {}, title), h('small', {}, text)),
+    h('button', { class: 'btn small', onclick: () => action().catch((e) => toast(e.message)) }, label));
+  return h('div', { class: 'pk-lijst', style: 'margin-top:0' },
+    row('Tweestapsverificatie', on ? 'Aan, met een code uit je authenticator-app' : 'Uit', on ? 'Uitzetten…' : 'Aanzetten…', async () => { await tfaDialog(on); render(true); }),
+    row('Passkeys', 'Inloggen met Face ID of Touch ID', 'Beheren…', () => passkeys.beheer()));
+}
+
 // ---------- API-sleutels ----------
 
 function showKey(key) {
@@ -168,6 +176,7 @@ function keysCard(keys) {
 export async function pageSettings() {
   const s = await api('/cue/api/settings');
   const keys = await api('/cue/api/keys');
+  const tfaOn = await tfaState();
   const name = h('input', { type: 'text', value: s.serverName, maxlength: 40 });
   const tmdbKey = h('input', { type: 'password', placeholder: s.hasTmdbKey ? 'Sleutel ingesteld, leeg laten om te behouden' : 'TMDB-sleutel', autocomplete: 'off' });
   const meta = state.status.meta;
@@ -191,6 +200,8 @@ export async function pageSettings() {
       h('div', { class: 'pad', style: 'max-width:520px' }, playForm(s.play))),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Wachtwoord')),
       h('div', { class: 'pad', style: 'max-width:520px' }, passwordForm())),
+    h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Inlogbeveiliging')),
+      h('div', { class: 'pad', style: 'max-width:520px' }, securityForm(tfaOn))),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Posters en informatie (TMDB)'), meta.running ? h('span', { class: 'pill accent' }, `Bezig ${meta.done}/${meta.total}`) : null),
       h('div', { class: 'pad', style: 'max-width:520px' },
         h('p', { style: 'margin-top:0;color:var(--muted)' }, 'Haalt posters, samenvattingen, genres en beoordelingen op via TMDB. Een gratis API-sleutel of leestoken is te maken op themoviedb.org onder Instellingen, API.'),
@@ -224,6 +235,7 @@ export async function pageSettings() {
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Verbinden met apps')),
       h('div', { class: 'pad' },
         h('p', { style: 'margin-top:0' }, 'Voeg CUE in een Jellyfin-app, zoals Infuse of Swiftfin, toe als server met dit adres en een gebruikersnaam en wachtwoord.'),
+        tfaOn ? h('p', {}, 'Tweestapsverificatie staat aan: log een nieuwe app in met Quick Connect, of typ de 6 cijfers van je code direct achter je wachtwoord.') : null,
         h('dl', { class: 'kv' }, h('dt', {}, 'Adres'), h('dd', {}, addr)))),
     keysCard(keys),
     h('div', { class: 'card' }, h('header', {}, h('h3', {}, 'Server')),

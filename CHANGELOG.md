@@ -2,6 +2,13 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.15.0
+
+- Tweestapsverificatie met een code uit een authenticator-app, met 8 herstelcodes en "Onthoud dit apparaat 30 dagen".
+- Inloggen met een passkey: Face ID, Touch ID of de toegangscode van je apparaat, zonder wachtwoord en code. Toevoegen en verwijderen bij Instellingen, Inlogbeveiliging. Werkt alleen via het https-adres; op een lokaal IP-adres log je in met wachtwoord en code.
+- Apps zoals Zuno hebben geen veld voor de code. Staat tweestapsverificatie aan, log een nieuwe app dan in met Quick Connect, of typ de 6 cijfers direct achter het wachtwoord. Apps die al zijn ingelogd blijven ingelogd.
+- Telefoon en herstelcodes kwijt: verwijder het bestand `tfa-*.json` uit de datamap en herstart CUE.
+
 ## 1.14.9
 
 Afspelen en omzetten nagelopen op betrouwbaarheid:

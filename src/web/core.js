@@ -110,9 +110,21 @@ export async function api(path, opts = {}) {
   } catch {
     data = text;
   }
-  if (!res.ok) throw new ApiError((data && data.Message) || `Fout ${res.status}`);
+  if (!res.ok) throw Object.assign(new ApiError((data && data.Message) || `Fout ${res.status}`), { need2fa: !!data?.need2fa });
   return data;
 }
+
+// Tweestapsverificatie en passkeys: de vensters staan in tweestaps.js en passkey-ui.js
+const securityPost = (path, body) => api(`/cue/api/${path}`, { method: 'POST', body: body || {} });
+const securityClasses = { ja: 'btn primary', nee: 'btn' };
+export const passkeys = window.passkeyUi({ app: 'CUE', post: securityPost, klas: securityClasses });
+export const tfaState = async () => (await securityPost('tfa/stand')).aan;
+export const tfaDialog = window.tweestaps({
+  start: () => securityPost('tfa/start'),
+  aan: (code) => securityPost('tfa/aan', { code }),
+  uit: (wachtwoord, code) => securityPost('tfa/uit', { wachtwoord, code }),
+  klas: securityClasses,
+});
 
 // Melding onderin beeld; klik om te sluiten. Met ms bepaal je hoe lang hij blijft staan.
 export function toast(msg, ms = 3000) {

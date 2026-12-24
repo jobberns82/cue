@@ -154,6 +154,8 @@ export function changePassword(user, current, next, keepToken) {
   return true;
 }
 
+export const userById = (id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+export const userIds = () => db.prepare('SELECT id FROM users').all().map((u) => u.id);
 export const hasUsers = () => db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0;
 
 export function createToken(userId, info) {

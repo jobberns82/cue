@@ -4,6 +4,7 @@ import { cfg, md5 } from '../config.js';
 import { checkLogin, createToken, revokeToken } from '../db.js';
 import { userDto } from '../dto.js';
 import { route, send } from '../http.js';
+import { deviceToken, lockOf, secondStep } from './security.js';
 
 // ---------- Publiek ----------
 
@@ -29,24 +30,49 @@ const failures = new Map();
 const FREE_TRIES = 5;
 const MAX_WAIT_MS = 300_000;
 
-route('POST', /^\/users\/authenticatebyname$/, (c) => {
-  const username = c.body.Username || c.body.username || '';
-  const pw = c.body.Pw ?? c.body.pw ?? c.body.Password ?? '';
-  const key = String(username).toLowerCase();
-  const fail = failures.get(key);
-  if (fail && fail.until > Date.now()) {
-    c.res.setHeader('Retry-After', Math.ceil((fail.until - Date.now()) / 1000));
-    return send(c.res, 429, { Message: 'Te veel foute pogingen, probeer het later opnieuw' });
-  }
-  const u = checkLogin(username, pw);
-  if (!u) {
-    const n = (fail?.n || 0) + 1;
+export const attempt = {
+  blocked(c, key) {
+    const f = failures.get(key);
+    if (!f || f.until <= Date.now()) return false;
+    c.res.setHeader('Retry-After', Math.ceil((f.until - Date.now()) / 1000));
+    send(c.res, 429, { Message: 'Te veel foute pogingen, probeer het later opnieuw' });
+    return true;
+  },
+  failed(key) {
+    const n = (failures.get(key)?.n || 0) + 1;
     failures.set(key, { n, until: n >= FREE_TRIES ? Date.now() + Math.min(MAX_WAIT_MS, 2000 * 2 ** (n - FREE_TRIES)) : 0 });
     if (failures.size > 1000) failures.delete(failures.keys().next().value);
+  },
+  ok: (key) => failures.delete(key),
+};
+
+route('POST', /^\/users\/authenticatebyname$/, (c) => {
+  const username = c.body.Username || c.body.username || '';
+  const pw = String(c.body.Pw ?? c.body.pw ?? c.body.Password ?? '');
+  const key = `naam:${String(username).toLowerCase()}`;
+  if (attempt.blocked(c, key)) return;
+  let code = c.body.Code;
+  let u = checkLogin(username, pw);
+  // Apps hebben geen apart veld voor de code van tweestapsverificatie: daar mag hij direct achter het wachtwoord staan
+  if (!u && !code && /\d{6}$/.test(pw)) {
+    const user = checkLogin(username, pw.slice(0, -6));
+    if (user && lockOf(user.id).tfa.aan()) {
+      u = user;
+      code = pw.slice(-6);
+    }
+  }
+  if (!u) {
+    attempt.failed(key);
     return send(c.res, 401, { Message: 'Onjuiste gebruikersnaam of wachtwoord' });
   }
-  failures.delete(key);
-  send(c.res, 200, loginResult(u, c.info));
+  const missing = secondStep(u, code, c.body.Apparaat);
+  if (missing === 'code') return send(c.res, 401, { Message: 'Vul ook de code uit je authenticator-app in', need2fa: true });
+  if (missing) {
+    attempt.failed(key);
+    return send(c.res, 401, { Message: 'De code klopt niet. Probeer de nieuwe code.' });
+  }
+  attempt.ok(key);
+  send(c.res, 200, { ...loginResult(u, c.info), ...(c.body.Onthoud === true ? { Apparaat: deviceToken(u) } : {}) });
 }, { auth: false });
 
 // Antwoord na het inloggen (met wachtwoord of met Quick Connect): nieuw token voor dit apparaat
