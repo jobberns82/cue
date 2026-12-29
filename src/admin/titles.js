@@ -4,6 +4,7 @@ import { libraries } from '../scanner.js';
 import { getUserData } from '../db.js';
 import { send, num, likeText } from '../http.js';
 import { A, rowOut } from './common.js';
+import { boxsets, boxsetById } from '../collections.js';
 
 const SORT = { name: 'i.sort_name', year: 'i.year', added: 'i.added', duration: 'i.runtime_ticks', size: 'i.size', episode: 'i.season, i.episode' };
 
@@ -208,4 +209,20 @@ A('GET', /^\/cue\/api\/search$/, (c) => {
     items: rows.map((r) => ({ id: r.id, type: r.type, name: r.name, year: r.year, seriesName: r.series_name || null, seriesId: r.series_id || null, season: r.season, episode: r.episode })),
     people: [...people.values()].sort((a, b) => b.count - a.count).slice(0, 6),
   });
+});
+
+// Collecties (filmreeksen van TMDB) in een bibliotheek, voor de webapp. Dezelfde groepen als de apps zien.
+A('GET', /^\/cue\/api\/collections$/, (c) => {
+  const lib = String(c.q.library || '');
+  const out = [];
+  for (const b of boxsets()) {
+    const movies = lib ? b.movies.filter((m) => m.library_id === lib) : b.movies;
+    if (movies.length > 1) out.push({ id: b.id, name: b.name, count: movies.length, poster: movies[0].id, years: [movies[0].year, movies.at(-1).year].filter(Boolean) });
+  }
+  send(c.res, 200, out);
+});
+A('GET', /^\/cue\/api\/collection\/([0-9a-f]{32})$/, (c) => {
+  const b = boxsetById(c.m[1]);
+  if (!b) return send(c.res, 404, { Message: 'Collectie niet gevonden' });
+  send(c.res, 200, { id: b.id, name: b.name, items: b.movies.map((m) => rowOut(m, c.user.id)) });
 });

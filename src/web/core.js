@@ -23,6 +23,7 @@ export const ICONS = {
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6h.01',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   x: 'M6 6l12 12M18 6L6 18',
+  stop: 'M7 7h10v10H7z',
   logout: 'M10 5H5v14h5M15 8l4 4-4 4M19 12H9',
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',

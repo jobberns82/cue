@@ -515,6 +515,33 @@ try {
     ok('Quick Connect: code, goedkeuren, inloggen, één keer geldig');
   }
 
+  // WebSocket: KeepAlive, melding bij gewijzigde kijkgegevens, stopopdracht vanuit Activiteit, geen toegang zonder token
+  {
+    const movie = (await json('/Items?Recursive=true&IncludeItemTypes=Movie&Limit=1')).Items[0];
+    const ws = new WebSocket(`${base.replace('http', 'ws')}/socket?api_key=${token}&deviceId=t1`);
+    const msgs = [];
+    ws.onmessage = (e) => msgs.push(JSON.parse(e.data));
+    await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    const until = async (type) => { for (let i = 0; i < 40 && !msgs.some((m) => m.MessageType === type); i++) await sleep(100); return msgs.find((m) => m.MessageType === type); };
+    assert.equal((await until('ForceKeepAlive')).Data, 60);
+    ws.send(JSON.stringify({ MessageType: 'KeepAlive' }));
+    assert.ok(await until('KeepAlive'));
+    await api(`/UserFavoriteItems/${movie.Id}`, { method: 'POST' });
+    const changed = await until('UserDataChanged');
+    assert.ok(changed.Data.UserDataList.some((d) => d.ItemId === movie.Id && d.IsFavorite));
+    await api(`/UserFavoriteItems/${movie.Id}`, { method: 'DELETE' });
+    await api('/Sessions/Playing', { method: 'POST', body: { ItemId: movie.Id, PositionTicks: 0, PlayMethod: 'DirectPlay' } });
+    const act = (await json('/cue/api/activity')).find((a) => a.item.id === movie.Id);
+    assert.equal(act.canStop, true);
+    assert.equal((await api('/cue/api/activity/stop', { method: 'POST', body: { id: act.id } })).status, 204);
+    assert.equal((await until('Playstate')).Data.Command, 'Stop');
+    await api('/Sessions/Playing/Stopped', { method: 'POST', body: { ItemId: movie.Id, PositionTicks: 0 } });
+    ws.close();
+    const bad = new WebSocket(`${base.replace('http', 'ws')}/socket?api_key=fout`);
+    assert.equal(await new Promise((r) => { bad.onopen = () => r('open'); bad.onerror = () => r('geweigerd'); }), 'geweigerd');
+    ok('WebSocket: KeepAlive, UserDataChanged, stoppen vanuit Activiteit, token verplicht');
+  }
+
   // geplande taken: standaard, wijzigen en controleren
   {
     const sched = async () => Object.fromEntries((await json('/cue/api/tasks')).tasks.map((t) => [t.id, t.schedule]));
@@ -595,6 +622,18 @@ try {
   assert.ok(kids.Items.every((i) => i.Type === 'Movie'));
   assert.equal((await json(`/Items/${boxes.Items[0].Id}`)).Name, 'Test Collectie');
   assert.equal((await api(`/Items/${boxes.Items[0].Id}/Images/Primary`)).status, 200);
+  // Collecties in de webapp: films uit dezelfde reeks, vanaf twee
+  {
+    const cols = await json('/cue/api/collections');
+    assert.ok(cols.length > 0);
+    for (const b of cols) {
+      assert.ok(b.count >= 2);
+      const d = await json(`/cue/api/collection/${b.id}`);
+      assert.equal(d.items.length, b.count);
+    }
+    assert.equal((await api(`/cue/api/collection/${'0'.repeat(32)}`)).status, 404);
+    ok(`collecties in de webapp (${cols.length})`);
+  }
   for (const r of saved) tdb.prepare('UPDATE items SET extra = ? WHERE id = ?').run(r.extra, r.id);
   tdb.close();
   assert.equal((await json('/UserViews')).Items.some((v) => v.CollectionType === 'boxsets'), false);
@@ -782,6 +821,7 @@ try {
   assert.deepEqual(await pick(), { audio: 'nld', sub: 'nld' });
   ok('voorkeur voor audio en ondertitels: taal, modi en bescherming tegen onbekende waarden');
   }
+
 
   // ongeldige invoer geeft geen serverfout
   assert.equal((await api('/Items?Limit=abc&StartIndex=xyz&Recursive=true')).status, 200);

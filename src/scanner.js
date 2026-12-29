@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process';
 import { md5, TICKS } from './config.js';
 import { db } from './db.js';
 import { carryOver } from './renames.js';
+import { bus } from './bus.js';
 import { defineTask, runAfterScan } from './tasks.js';
 
 const VIDEO_EXT = new Set(['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.webm', '.wmv', '.mpg', '.mpeg']);
@@ -288,6 +289,7 @@ export async function scanAll() {
       const res = db.prepare('DELETE FROM items WHERE library_id = ? AND seen <> ?').run(id, runId);
       stats.removed += Number(res.changes);
     }
+    if (stats.added || stats.removed) bus.emit('library', libraries.map((l) => l.id));
     console.log(`[scan] klaar in ${((Date.now() - started) / 1000).toFixed(1)}s, ${stats.added} nieuw, ${stats.removed} verwijderd`);
   } finally {
     scanState.running = false;

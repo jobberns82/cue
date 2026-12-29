@@ -2,7 +2,7 @@
 import { ApiError, api, emptyState, h, state } from './core.js';
 import { pageHome } from './home.js';
 import { pageLibraries } from './libraries.js';
-import { pageLibrary } from './library.js';
+import { pageCollection, pageLibrary } from './library.js';
 import { loginScreen } from './login.js';
 import { sidebar, tabbar } from './nav.js';
 import { pageOverview } from './overview.js';
@@ -48,6 +48,7 @@ export async function render(keepScroll) {
     else if (parts[0] === 'libraries') page = await pageLibraries();
     else if (parts[0] === 'lib') page = await pageLibrary(parts[1], parts[2] === 'series' ? parts[3] : null);
     else if (parts[0] === 'title') page = await pageTitle(parts[1]);
+    else if (parts[0] === 'collection') page = await pageCollection(parts[1]);
     else if (parts[0] === 'person') page = await pagePerson(parts[1], decodeURIComponent(parts[2] || ''));
     else if (parts[0] === 'cleanup') page = await pageCleanup();
     else if (parts[0] === 'tasks') page = await pageTasks();

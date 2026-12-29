@@ -10,6 +10,7 @@ import { registerPlay } from './play.js';
 import { registerTranscode } from './transcode.js';
 import { route, send, handle } from './http.js';
 import { stopAll } from './sessions.js';
+import { attachSocket, closeSockets } from './socket.js';
 import './routes/system.js';
 import './routes/security.js';
 import './routes/quickconnect.js';
@@ -29,6 +30,7 @@ registerPlay({ route, send });
 registerTranscode({ route, send });
 
 const server = http.createServer(handle);
+attachSocket(server);
 
 // ---------- Start ----------
 
@@ -36,6 +38,7 @@ const server = http.createServer(handle);
 function shutdown(signal) {
   console.log(`[cue] ${signal} ontvangen, afsluiten`);
   stopAll();
+  closeSockets();
   server.close(() => {
     db.close();
     process.exit(0);

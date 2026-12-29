@@ -15,6 +15,7 @@ export async function pageLibrary(libId, seriesId) {
   const key = `${libId}/${seriesId || ''}`;
   const st = (listState[key] ||= { type: lib.kind === 'tvshows' ? 'Series' : 'Movie', q: '', sort: 'name', order: 'asc', filter: '', genre: '', decade: '' });
   if (seriesId) st.type = 'Episode';
+  if (st.type === 'BoxSet') return pageCollections(lib, st);
 
   const params = new URLSearchParams({ library: libId, type: st.type, q: st.q, sort: st.sort, order: st.order, limit: 100000 });
   const filterable = st.type !== 'Episode' && !seriesId;
@@ -71,10 +72,7 @@ export async function pageLibrary(libId, seriesId) {
   const content = h('div', { class: 'content' });
   if (seriesId) content.append(h('div', { class: 'crumbs' }, h('a', { href: `#/lib/${libId}` }, lib.name), icon('chev'), seriesFilter.name));
   const bar = h('div', { class: 'toolbar' }, h('div', { class: 'grow' }, search));
-  if (lib.kind === 'tvshows' && !seriesId) {
-    bar.append(h('div', { class: 'seg' }, [['Series', 'Series'], ['Episode', 'Afleveringen']].map(([t, label]) =>
-      h('button', { class: st.type === t ? 'on' : '', onclick: () => { st.type = t; st.sort = 'name'; reload(); } }, label))));
-  }
+  if (!seriesId) bar.append(typeSeg(lib, st, reload));
   if (st.type !== 'Episode') {
     bar.append(h('div', { class: 'seg viewseg' }, [['posters', 'Posters'], ['table', 'Tabel']].map(([v, label]) =>
       h('button', { class: (posterView ? 'posters' : 'table') === v ? 'on' : '', onclick: () => { localStorage.setItem('cue_view', v); reload(); } }, label))));
@@ -108,6 +106,45 @@ export async function pageLibrary(libId, seriesId) {
   }
   content.append(card, sel.bar);
   wrap.append(content);
+  return wrap;
+}
+
+// Keuze tussen de soorten in een bibliotheek: Series en Afleveringen, of Films en Collecties
+function typeSeg(lib, st, reload) {
+  const kinds = lib.kind === 'tvshows' ? [['Series', 'Series'], ['Episode', 'Afleveringen']] : [['Movie', 'Films'], ['BoxSet', 'Collecties']];
+  return h('div', { class: 'seg' }, kinds.map(([t, label]) =>
+    h('button', { class: st.type === t ? 'on' : '', onclick: () => { st.type = t; st.sort = 'name'; reload(); } }, label)));
+}
+
+// Collecties van een filmbibliotheek: films uit dezelfde reeks (TMDB), vanaf twee films
+async function pageCollections(lib, st) {
+  const list = await api(`/cue/api/collections?library=${lib.id}`);
+  const reload = () => render(true);
+  const wrap = h('div', {}, pageHead(lib.name, `${list.length} ${list.length === 1 ? 'collectie' : 'collecties'}`,
+    [h('button', { class: 'btn', onclick: () => libraryDialog(lib) }, icon('edit'), 'Bibliotheek wijzigen')], true));
+  const shown = st.q ? list.filter((b) => b.name.toLowerCase().includes(st.q.toLowerCase())) : list;
+  const search = h('input', { type: 'search', placeholder: 'Zoeken op titel', value: st.q, onkeydown: (e) => {
+    if (e.key === 'Enter') { st.q = e.target.value; reload(); }
+  } });
+  const card = h('div', { class: 'card' }, shown.length
+    ? h('div', { class: 'posters' }, shown.map((b) =>
+      h('div', { class: 'poster', onclick: () => { location.hash = `#/collection/${b.id}`; } },
+        h('div', { class: 'img' }, h('img', { loading: 'lazy', alt: '', onerror: (e) => e.target.remove(), src: imgUrl(b.poster, 'Primary', 400) })),
+        h('div', { class: 't', title: b.name }, b.name),
+        h('div', { class: 's' }, [`${b.count} films`, b.years.length === 2 && b.years[0] !== b.years[1] ? `${b.years[0]}–${b.years[1]}` : b.years[0]].filter(Boolean).join(' · ')))))
+    : emptyState(st.q ? 'Niets gevonden' : 'Geen collecties'));
+  wrap.append(h('div', { class: 'content' }, h('div', { class: 'toolbar' }, h('div', { class: 'grow' }, search), typeSeg(lib, st, reload)), card));
+  return wrap;
+}
+
+// Pagina van één collectie: de films op volgorde van verschijnen
+export async function pageCollection(id) {
+  const d = await api(`/cue/api/collection/${id}`);
+  const wrap = h('div', {}, pageHead(d.name, `${d.items.length} films`, h('button', { class: 'btn', onclick: () => history.back() }, '← Terug')));
+  const card = h('div', { class: 'card' });
+  const sel = selector(() => card, () => render(true));
+  card.append(posterGrid(d.items, null, sel));
+  wrap.append(h('div', { class: 'content' }, h('div', { class: 'toolbar', style: 'justify-content:flex-end' }, sel.toggle), card, sel.bar));
   return wrap;
 }
 

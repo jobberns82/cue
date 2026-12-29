@@ -2,6 +2,12 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.16.0
+
+- WebSocket zoals in Jellyfin: apps horen direct als iets verandert (gezien, voortgang, favoriet, nieuwe titels na een scan), in plaats van pas bij het verversen.
+- Activiteit: een stopknop bij elke app die via de WebSocket verbonden is. De app krijgt de opdracht om te stoppen, zoals in het dashboard van Jellyfin. De browserspeler heeft geen stopknop.
+- Collecties in de webapp: een filmbibliotheek heeft naast Films nu Collecties, met de filmreeksen (vanaf twee films) en per collectie de films op volgorde.
+
 ## 1.15.1
 
 Controleronde:

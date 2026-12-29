@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { cfg, md5, normId } from './config.js';
+import { bus } from './bus.js';
 
 // Een installatie van vóór de naam CUE heeft nog iplay.db: die wordt één keer hernoemd
 const dbFile = path.join(cfg.dataDir, 'cue.db');
@@ -238,6 +239,7 @@ export function setUserData(userId, itemId, patch) {
        position=excluded.position, played=excluded.played, play_count=excluded.play_count,
        favorite=excluded.favorite, last_played=excluded.last_played`,
   ).run(userId, itemId, next.position, next.played, next.play_count, next.favorite, next.last_played);
+  bus.emit('userdata', userId, itemId);
   return next;
 }
 

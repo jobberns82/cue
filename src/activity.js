@@ -2,6 +2,7 @@
 import { TICKS } from './config.js';
 import { itemById } from './db.js';
 import { liveSessions } from './sessions.js';
+import { commandDevice, deviceConnected } from './socket.js';
 
 // Apps melden elke paar seconden hun voortgang; blijft dat langer dan dit weg, dan is de app weg zonder af te melden
 const STALE_MS = 3 * 60_000;
@@ -17,6 +18,8 @@ export function reportPlayback(c, kind, row) {
   const now = Date.now();
   const prev = active.get(key);
   active.set(key, {
+    userId: c.user.id,
+    deviceId: c.info.deviceid || '',
     user: c.user.name,
     device: c.info.device || '',
     client: c.info.client || '',
@@ -77,8 +80,16 @@ export function activityList() {
       user: a.user, device: a.device, client: a.client, version: a.version,
       item: { id: row.id, type: row.type, name: row.name, year: row.year, season: row.season, episode: row.episode, seriesName: series?.name || null, seriesId: row.series_id || null, runtime: (row.runtime_ticks || 0) / TICKS },
       position: a.position, paused: a.paused, since: a.since,
+      // Stoppen kan alleen als de app via de WebSocket verbonden is
+      canStop: !!a.deviceId && deviceConnected(a.userId, a.deviceId),
       method: methodOf(how, a.reported), how, source: sourceOf(row), targetHeight: how && how.video !== 'copy' ? targetHeight(row) : null,
     });
   }
   return out.sort((x, y) => x.since - y.since);
+}
+
+// Stuurt een app de opdracht om te stoppen (zoals Stoppen in het dashboard van Jellyfin)
+export function stopActivity(id) {
+  const a = active.get(id);
+  return !!a && !!a.deviceId && commandDevice(a.userId, a.deviceId, 'Stop');
 }

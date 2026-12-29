@@ -1,5 +1,5 @@
 // Pagina: Activiteit, wat er nu gespeeld wordt
-import { api, emptyState, fmtClock, h, imgUrl, pageHead } from './core.js';
+import { api, emptyState, fmtClock, h, icon, imgUrl, pageHead, toast } from './core.js';
 
 let timer = null;
 // Stopt het verversen als je de pagina verlaat
@@ -69,7 +69,11 @@ function card(s) {
         h('span', {}, sourceText(s.source) + (s.target ? ` → ${s.target}` : ''))),
       ...details(s).map((t) => h('small', {}, t)),
       h('div', { class: 'tbar' }, h('div', { style: `width:${pct}%` })),
-      h('small', {}, `${s.paused ? 'Gepauzeerd' : 'Speelt'} · ${fmtClock(s.position)} van ${fmtClock(s.item.runtime)}`)));
+      h('small', {}, `${s.paused ? 'Gepauzeerd' : 'Speelt'} · ${fmtClock(s.position)} van ${fmtClock(s.item.runtime)}`)),
+    s.canStop ? h('button', { class: 'btn small icon act-stop', title: 'Afspelen stoppen', onclick: async (e) => {
+      e.currentTarget.disabled = true;
+      try { await api('/cue/api/activity/stop', { method: 'POST', body: { id: s.id } }); toast('Stopopdracht verstuurd'); } catch (err) { toast(err.message); e.currentTarget.disabled = false; }
+    } }, icon('stop')) : null);
 }
 
 export async function pageActivity() {
@@ -82,7 +86,7 @@ export async function pageActivity() {
     if (!content.isConnected && content.dataset.drawn) { stopActivityTimer(); return; }
     content.dataset.drawn = '1';
     // Alleen opnieuw tekenen als er iets verandert, zodat niets knippert
-    const key = JSON.stringify(list.map((s) => [s.id, s.item.id, s.method, s.how, s.paused, Math.floor(s.position / 5)]));
+    const key = JSON.stringify(list.map((s) => [s.id, s.item.id, s.method, s.how, s.paused, s.canStop, Math.floor(s.position / 5)]));
     if (content.dataset.key === key) return;
     content.dataset.key = key;
     content.replaceChildren(list.length ? h('div', { class: 'card' }, list.map(card)) : emptyState('Niets aan het afspelen'));

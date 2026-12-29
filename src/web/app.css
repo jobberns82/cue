@@ -615,6 +615,7 @@ tr.picked td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .act-how { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 6px; color: var(--muted); font-size: 0.85rem; }
 .act-how .pill { margin: 0; white-space: nowrap; font-size: 0.75rem; }
 .act .tbar { margin: 10px 0 6px; }
+.act-stop { flex: none; align-self: flex-start; }
 
 /* tweestapsverificatie */
 .tfa-dlg { box-sizing: border-box; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; margin: auto; padding: 22px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; }
