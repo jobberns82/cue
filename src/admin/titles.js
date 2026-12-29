@@ -2,7 +2,7 @@ import { md5, normId } from '../config.js';
 import { db } from '../db.js';
 import { libraries } from '../scanner.js';
 import { getUserData } from '../db.js';
-import { send, num } from '../http.js';
+import { send, num, likeText } from '../http.js';
 import { A, rowOut } from './common.js';
 
 const SORT = { name: 'i.sort_name', year: 'i.year', added: 'i.added', duration: 'i.runtime_ticks', size: 'i.size', episode: 'i.season, i.episode' };
@@ -29,8 +29,9 @@ A('GET', /^\/cue\/api\/items$/, (c) => {
     args.push(c.q.type);
   }
   if (c.q.q) {
-    where.push('(i.name LIKE ? OR i.file_name LIKE ? OR i.tmdb_orig LIKE ?)');
-    args.push(`%${c.q.q}%`, `%${c.q.q}%`, `%${c.q.q}%`);
+    const like = `%${likeText(c.q.q)}%`;
+    where.push("(i.name LIKE ? ESCAPE '\\' OR i.file_name LIKE ? ESCAPE '\\' OR i.tmdb_orig LIKE ? ESCAPE '\\')");
+    args.push(like, like, like);
   }
   if (c.q.genre) {
     where.push('i.genres LIKE ?');

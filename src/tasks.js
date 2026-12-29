@@ -67,10 +67,14 @@ export function migrateSchedules() {
 }
 
 // Eén taak tegelijk, zodat ze de schijf en de processor niet samen belasten
+// Een taak die al wacht of loopt, komt er niet nog eens bij (anders stapelt een scan elke 30 minuten zich op achter een lange taak)
 let queue = Promise.resolve();
+const waiting = new Set();
 const enqueue = (def) => {
+  if (waiting.has(def.id)) return;
+  waiting.add(def.id);
   queue = queue.then(async () => {
-    try { await def.run(); } catch (e) { console.error(`[taak] ${def.id}`, e); }
+    try { await def.run(); } catch (e) { console.error(`[taak] ${def.id}`, e); } finally { waiting.delete(def.id); }
   });
 };
 const byOrder = () => [...defs.values()].sort((a, b) => a.order - b.order);

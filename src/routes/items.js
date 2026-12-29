@@ -6,7 +6,7 @@ import { segmentsOf } from '../segments.js';
 import { itemDto, listContext, libraryDto, nameItemDto, findLibrary, posterOf } from '../dto.js';
 import { index as peopleIndex, namesOfIds } from '../people.js';
 import { allStreams, subtitleBuffer } from '../subs.js';
-import { route, send, num } from '../http.js';
+import { route, send, num, likeText } from '../http.js';
 import { BOXSETS_VIEW, boxsets, boxsetById, boxsetsViewDto, boxsetDto, boxsetList } from '../collections.js';
 
 // ---------- Bibliotheken en items ----------
@@ -79,8 +79,8 @@ function listItems(user, q, extra = {}) {
   }
   const term = q.searchterm || q.namestartswith;
   if (term) {
-    where.push('i.name LIKE ?');
-    args.push(q.namestartswith ? `${term}%` : `%${term}%`);
+    where.push("i.name LIKE ? ESCAPE '\\'");
+    args.push(q.namestartswith ? `${likeText(term)}%` : `%${likeText(term)}%`);
   }
   if (q.years) {
     const years = q.years.split(',').map(Number).filter(Boolean);
@@ -270,7 +270,7 @@ route('GET', /^\/search\/hints$/, (c) => {
   const types = (c.q.includeitemtypes || '').split(',').filter(Boolean);
   const wantsItems = !types.length || types.some((t) => ['Movie', 'Series', 'Episode'].includes(t));
   const wantsPeople = (!types.length || types.includes('Person')) && !/video/i.test(c.q.mediatypes || '');
-  const like = `%${term}%`;
+  const like = `%${likeText(term)}%`;
   const hints = [];
   if (wantsItems) {
     const kinds = types.length ? types.filter((t) => ['Movie', 'Series', 'Episode'].includes(t)) : ['Movie', 'Series', 'Episode'];
@@ -278,7 +278,7 @@ route('GET', /^\/search\/hints$/, (c) => {
     let extra = '';
     const parent = normId(c.q.parentid);
     if (parent) { extra = 'AND library_id = ?'; args.push(parent); }
-    const rows = db.prepare(`SELECT * FROM items WHERE name LIKE ? AND type IN (${kinds.map(() => '?').join(',')}) ${extra} ORDER BY (name LIKE ?) DESC, sort_name LIMIT ?`).all(...args, `${term}%`, limit);
+    const rows = db.prepare(`SELECT * FROM items WHERE name LIKE ? ESCAPE '\\' AND type IN (${kinds.map(() => '?').join(',')}) ${extra} ORDER BY (name LIKE ? ESCAPE '\\') DESC, sort_name LIMIT ?`).all(...args, `${likeText(term)}%`, limit);
     for (const r of rows) {
       const series = r.type === 'Episode' ? itemById(r.series_id)?.name : undefined;
       hints.push({

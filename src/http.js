@@ -55,6 +55,9 @@ export const num = (v, fallback = 0) => {
   return Number.isFinite(n) ? n : fallback;
 };
 
+// Zoektekst veilig in een LIKE-patroon: % en _ tellen als gewone tekens (gebruik met ESCAPE '\\')
+export const likeText = (s) => String(s).replace(/[\\%_]/g, (ch) => '\\' + ch);
+
 export function send(res, status, body, headers = {}) {
   // Tekst en bytes gaan zoals ze zijn; al het andere (objecten, lijsten, true en false) als JSON
   const isObj = body !== undefined && body !== null && typeof body !== 'string' && !Buffer.isBuffer(body);

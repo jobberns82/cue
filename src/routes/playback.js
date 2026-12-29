@@ -30,6 +30,12 @@ export function serveFile(c, file, mime) {
     'Access-Control-Allow-Origin': '*',
     'Last-Modified': st.mtime.toUTCString(),
   };
+  // Ongewijzigd sinds de vorige keer (posters, webapp): alleen een 304, geen bestand opnieuw sturen
+  const since = Date.parse(c.req.headers['if-modified-since'] || '');
+  if (!range && since && Math.floor(st.mtimeMs / 1000) <= Math.floor(since / 1000)) {
+    c.res.writeHead(304, { 'Last-Modified': headers['Last-Modified'], 'Access-Control-Allow-Origin': '*' });
+    return c.res.end();
+  }
   let start = 0;
   let end = st.size - 1;
   let status = 200;
@@ -53,7 +59,8 @@ export function serveFile(c, file, mime) {
   headers['Content-Length'] = end - start + 1;
   c.res.writeHead(status, headers);
   if (c.req.method === 'HEAD') return c.res.end();
-  const stream = fs.createReadStream(file, { start, end });
+  // Grotere leesblokken voor video: minder schijf- en netwerkrondes bij hoge bitrates (4K remux)
+  const stream = fs.createReadStream(file, { start, end, highWaterMark: st.size > 8 * 1024 * 1024 ? 1024 * 1024 : 64 * 1024 });
   pipeline(stream, c.res, () => {});
 }
 

@@ -93,10 +93,11 @@ const seasonFromDirName = (name) => {
 // Aantal mappen dat tijdens deze scan niet te lezen was; dan is het resultaat onvolledig en verwijderen we niets
 let unreadable = 0;
 
-function walk(dir, out = []) {
+// Leest de mappen zonder de server op te houden (een grote of trage schijf blokkeert zo geen afspelen of API)
+async function walk(dir, out = []) {
   let entries;
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = await fs.promises.readdir(dir, { withFileTypes: true });
   } catch (err) {
     unreadable++;
     console.warn(`[scan] map niet leesbaar: ${dir} (${err.code || err.message})`);
@@ -105,17 +106,28 @@ function walk(dir, out = []) {
   for (const e of entries) {
     if (e.name.startsWith('.')) continue;
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) walk(full, out);
+    if (e.isDirectory()) await walk(full, out);
     else if (e.isFile() && VIDEO_EXT.has(path.extname(e.name).toLowerCase())) out.push(full);
   }
   return out;
 }
 
+// Afbeeldingen naast een bestand: elke map wordt per scan één keer gelezen, in plaats van tientallen losse controles per bestand
+let dirCache = new Map();
+function filesIn(dir) {
+  if (!dirCache.has(dir)) {
+    let names;
+    try { names = fs.readdirSync(dir); } catch { names = []; }
+    dirCache.set(dir, new Map(names.map((n) => [n.toLowerCase(), n])));
+  }
+  return dirCache.get(dir);
+}
 function findImage(dir, names) {
+  const have = filesIn(dir);
   for (const n of names) {
     for (const ext of IMAGE_EXT) {
-      const p = path.join(dir, n + ext);
-      if (fs.existsSync(p)) return p;
+      const hit = have.get((n + ext).toLowerCase());
+      if (hit) return path.join(dir, hit);
     }
   }
   return null;
@@ -244,6 +256,7 @@ export async function scanAll() {
   const started = Date.now();
   Object.assign(scanState, { startedAt: started, library: null, done: 0, total: 0 });
   const stats = { added: 0, updated: 0, removed: 0 };
+  dirCache = new Map();
   try {
     const runId = started;
     const cleanable = []; // bibliotheken waarvan de verdwenen items na de scan worden verwijderd
@@ -281,6 +294,7 @@ export async function scanAll() {
     scanState.finishedAt = Date.now();
     scanState.stats = stats;
     scanState.library = null;
+    dirCache = new Map();
     // Eerst het vaste werk, daarna de geplande taken die op een scan wachten. Ook na meerdere scans vlak na elkaar:
     // de volgende ronde wacht tot de vorige klaar is
     afterScanQueue = afterScanQueue.then(async () => {
@@ -337,21 +351,24 @@ async function* factsAhead(files) {
   const fill = () => {
     while (queue.length < PROBE_PARALLEL && next < files.length) {
       const file = files[next++];
-      const p = fileFacts(file).then((f) => [file, f]);
-      p.catch(() => {}); // de fout komt bij het afleveren alsnog naar boven
-      queue.push(p);
+      // Een bestand dat tijdens de scan verdwijnt of niet te lezen is, wordt overgeslagen; dan wordt er na de scan niets verwijderd
+      queue.push(fileFacts(file).then((f) => [file, f], (err) => {
+        unreadable++;
+        console.warn(`[scan] bestand niet leesbaar: ${file} (${err.code || err.message})`);
+        return null;
+      }));
     }
   };
   fill();
   while (queue.length) {
     const item = await queue.shift();
     fill();
-    yield item;
+    if (item) yield item;
   }
 }
 
 async function scanMovies(lib, root, runId, stats) {
-  const files = walk(root);
+  const files = await walk(root);
   scanState.total += files.length;
   for await (const [file, f] of factsAhead(files)) {
     scanState.done++;
@@ -368,7 +385,7 @@ async function scanMovies(lib, root, runId, stats) {
 
 async function scanTv(lib, root, runId, stats) {
   // losse bestanden direct in de map worden overgeslagen
-  const files = walk(root).filter((file) => path.relative(root, file).split(path.sep).length >= 2);
+  const files = (await walk(root)).filter((file) => path.relative(root, file).split(path.sep).length >= 2);
   scanState.total += files.length;
   const seriesSeen = new Map();
   for await (const [file, f] of factsAhead(files)) {

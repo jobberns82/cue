@@ -2,6 +2,16 @@
 
 Versienummers: 0.MINOR.PATCH. Een nieuwe functie verhoogt het middelste getal, een reparatie het laatste. Het nummer staat in package.json, in de zijbalk van het beheerscherm en als Docker-tag (naast latest).
 
+## 1.15.1
+
+Controleronde:
+
+- Scannen houdt de server niet meer op: mappen worden gelezen zonder het afspelen en de API te blokkeren, en afbeeldingen naast bestanden worden per map één keer opgezocht in plaats van tientallen losse controles per bestand. Een scan van een grote bibliotheek is daardoor sneller en lichter voor de schijf. Afbeeldingen worden nu ook gevonden als de bestandsnaam hoofdletters heeft (Poster.JPG), zoals in Jellyfin.
+- Een bestand dat tijdens een scan verdwijnt of niet te lezen is, breekt de scan niet meer af. Het wordt overgeslagen en die keer wordt er niets verwijderd.
+- Geplande taken stapelen niet meer op: een scan die elke 30 minuten komt terwijl een lange taak loopt, wacht één keer in plaats van tientallen keren.
+- Zoeken met % of _ in de zoektekst zoekt nu letterlijk op die tekens.
+- Direct afspelen leest grote bestanden in grotere blokken, wat soepeler is bij hoge bitrates. Posters en de webapp worden niet opnieuw verstuurd als ze niet zijn veranderd.
+
 ## 1.15.0
 
 - Tweestapsverificatie met een code uit een authenticator-app, met 8 herstelcodes en "Onthoud dit apparaat 30 dagen".
